@@ -158,3 +158,16 @@ vite.config.ts.timestamp-*
 
 # Local agent tooling
 /.atl/
+
+# Next.js / tooling
+next-env.d.ts
+/build
+.vercel
+*.pem
+.DS_Store
+
+# Test output
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
