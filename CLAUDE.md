@@ -1,3 +1,5 @@
+@AGENTS.md
+
 # Gestiona Equipo — guía para Claude Code
 
 App web instalable (PWA, primero el móvil) para entrenadores de fútbol: controla los minutos que juega cada jugador para repartirlos de forma equilibrada, lleva el marcador y los goles, y genera al final del partido un informe de minutos para el club. Uso cerrado dentro de un club; equipo de origen: Benjamín, fútbol 7, 4ª Andaluza Grupo 4 (RFAF, delegación de Granada).
@@ -37,12 +39,12 @@ Next.js 16 (App Router) + React 19 + TypeScript estricto + Tailwind 4 · pnpm ·
 
 | Comando | Estado |
 |---|---|
-| `pnpm dev` | planificado (paso 0.2) |
-| `pnpm build` | planificado (paso 0.2) |
-| `pnpm lint` | planificado (paso 0.2) |
-| `pnpm typecheck` | planificado (paso 0.2) |
-| `pnpm test` | planificado (paso 0.2) |
-| `pnpm test:e2e` | planificado (paso 0.2) |
+| `pnpm dev` | disponible |
+| `pnpm build` | disponible |
+| `pnpm lint` | disponible |
+| `pnpm typecheck` | disponible |
+| `pnpm test` | disponible |
+| `pnpm test:e2e` | disponible |
 | `pnpm db:start` / `pnpm db:reset` | planificado (paso 0.3) |
 
 ## Registro obligatorio
