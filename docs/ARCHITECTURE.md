@@ -2,7 +2,7 @@
 
 Arquitectura hexagonal: núcleo de gestión puro en el centro, independiente de la fuente de los datos; los adaptadores de importación (entrada manual, RFAF) y de persistencia (Supabase, IndexedDB) quedan fuera. Fuente de verdad del plan: `docs/ROADMAP.md`.
 
-> **Estado (paso 0.2).** Existe el esqueleto Next.js con las cuatro carpetas de capas y las reglas de dependencia comprobadas por ESLint. Todavía no hay lógica de negocio: lo demás de este documento está **planificado** y se confirma (o se corrige) en el paso que lo construye.
+> **Estado (paso 0.3).** Existe el esqueleto Next.js con las cuatro carpetas de capas y las reglas de dependencia comprobadas por ESLint, y el stack local de Supabase con su primera migración (sin tablas de dominio). Todavía no hay lógica de negocio: lo demás de este documento está **planificado** y se confirma (o se corrige) en el paso que lo construye.
 
 ## Capas y reglas de dependencia
 
@@ -18,7 +18,7 @@ Las dependencias apuntan hacia dentro. Estas reglas son vinculantes.
 - El dominio no lee el reloj: recibe los instantes como datos (D-04, D-11). ESLint prohíbe `Date.now()` y `new Date()` sin argumentos en `src/domain/`.
 - Ningún tipo de la RFAF sale de su adaptador; el importador entrega modelos del dominio (D-04, D-06).
 
-## Mapa de carpetas (confirmado en el paso 0.2)
+## Mapa de carpetas (confirmado en los pasos 0.2 y 0.3)
 
 | Ruta | Contenido |
 |---|---|
@@ -26,11 +26,13 @@ Las dependencias apuntan hacia dentro. Estas reglas son vinculantes.
 | `src/application/` | Casos de uso y puertos |
 | `src/infrastructure/` | Adaptadores: `supabase/`, `local-store/` (IndexedDB), `rfaf/` (solo servidor), `pdf/` |
 | `src/app/` | Rutas y UI (App Router) |
-| `supabase/migrations/` | Migraciones versionadas |
+| `supabase/config.toml` | Configuración del stack local (Postgres 17, puertos por defecto, registro público desactivado; D-25) |
+| `supabase/migrations/` | Migraciones versionadas `<14 dígitos UTC>_<nombre>.sql`; hoy solo `baseline` (esquema `app_private` y `set_updated_at()`) |
 | `tests/e2e/` | Pruebas E2E con Playwright (proyecto móvil de Chromium) |
 | `tests/architecture/` | Pruebas de las reglas de capas: ejecutan ESLint sobre código de ejemplo en memoria |
+| `tests/infra/` | Pruebas estáticas de la infraestructura local (`.env.example`, `.gitignore`, scripts, `config.toml`, migraciones, secretos): leen archivos, sin Docker ni red |
 
-Los tests unitarios viven junto al código (`*.test.ts(x)`). En el paso 0.2 solo existen `src/app/` y las carpetas vacías (`.gitkeep`) de las tres capas; `supabase/` llega en el paso 0.3.
+Los tests unitarios viven junto al código (`*.test.ts(x)`). En el paso 0.2 solo existen `src/app/` y las carpetas vacías (`.gitkeep`) de las tres capas; `supabase/` y `tests/infra/` llegan en el paso 0.3.
 
 ## Reglas de importación comprobadas
 
@@ -89,10 +91,25 @@ El spike del paso 0.6 crea el adaptador aislado (`src/infrastructure/rfaf/`); la
 - Entrenadores: gestionan sus equipos y partidos; RLS por equipo.
 - Familias: sin cuenta; enlace `/familias/<token>` de solo lectura por equipo, con token largo, aleatorio y regenerable (D-07).
 
+## Base de datos local (paso 0.3)
+
+- El CLI de Supabase es una `devDependency` con versión exacta; los scripts son `pnpm db:start`, `db:stop`, `db:reset` y `db:status` y necesitan Docker.
+- Puertos por defecto: API 54321, base de datos 54322, Studio 54323, correo de pruebas 54324 (sección `[local_smtp]` del CLI 3.5). Postgres 17. Registro público, `analytics`, `storage` y semilla desactivados (D-25).
+- `app_private` es un esquema interno que la API no expone (no figura en `[api] schemas`). Toda tabla de `public` debe activar RLS en su migración; una prueba estática lo vigila.
+- Dos proyectos de Supabase local no pueden estar levantados a la vez con los puertos por defecto: hay que parar el otro (`supabase stop` en su carpeta) antes de `pnpm db:start`.
+
 ## Secretos y datos personales
 
 - Las claves solo existen en el entorno del servidor y nunca usan el prefijo `NEXT_PUBLIC_`.
 - `.env.local` se ignora en git y `.env.example` solo contiene nombres de variables.
+
+| Variable (nuestro nombre) | Qué es | Origen en local |
+|---|---|---|
+| `SUPABASE_URL` | URL de la API del proyecto | URL de la API que imprime `pnpm exec supabase status -o env` |
+| `SUPABASE_PUBLISHABLE_KEY` | Clave publicable (`sb_publishable_...`), solo servidor hasta cerrar el paso 1.5 | clave publicable de la misma salida |
+| `SUPABASE_SECRET_KEY` | Clave secreta (`sb_secret_...`), nunca sale del servidor | clave secreta de la misma salida |
+
+Los nombres que imprime el CLI son suyos y se copian a mano a los nuestros en `.env.local` (los valores no se escriben en documentos ni en el repositorio). La tabla exacta de nombres del CLI se confirma en la comprobación manual del paso 0.3.
 - Datos de menores: campos mínimos y alojamiento en la UE (Supabase y funciones de Vercel). Fotos y documentos, bloqueados hasta cerrar D-17.
 
 ## Abierto
@@ -105,7 +122,7 @@ Nada de esto está decidido. No se adelanta en ningún documento.
 | Librería de PDF | Paso 1.10 |
 | Estrategia de caché del service worker | Paso 3.1 |
 | Permiso de la RFAF (D-19) | Paso 0.6 |
-| Raíz de composición (D-23): dónde `src/app/` ensambla los adaptadores sin importar `@/infrastructure` | Paso 0.3 o 1.5 |
+| Raíz de composición (D-23): dónde `src/app/` ensambla los adaptadores sin importar `@/infrastructure` | Paso 1.5 |
 | Cache Components de Next.js (D-22, desactivado de momento) | Fase de familias |
 | Si limitar la UI a tipos del dominio es demasiado estricto para ayudas de formato (D-24) | Paso 1.6 |
 
