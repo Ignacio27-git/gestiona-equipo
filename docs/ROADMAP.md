@@ -217,7 +217,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ## [ ] 0.4 · Integración continua
 
-**Objetivo.** GitHub Actions que ejecuta lint, typecheck y tests en cada PR.
+**Objetivo.** GitHub Actions que ejecuta lint, typecheck, tests, build y e2e en cada PR (dos trabajos, `checks` y `e2e`).
 
 **Cambio SDD.** `ci-pipeline`
 
@@ -228,27 +228,28 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 **Revisar.**
 - Abrir el PR de la fase en GitHub y ver la CI en verde.
-- Comprobar en el registro de la CI que se ejecutan lint, typecheck y test.
+- Comprobar en el registro de la CI que `checks` ejecuta lint, typecheck, test y build, y que `e2e` ejecuta Playwright.
 
 **Prompt de arranque.**
 
 ```text
 /gentle-sdd-new ci-pipeline
 Paso 0.4 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
-Objetivo: flujo de GitHub Actions en .github/workflows/ que ejecute pnpm lint, pnpm typecheck
-y pnpm test en cada PR, con Node 22 y la versión de pnpm fijada (.nvmrc y packageManager).
-Plantéame si el flujo incluye también pnpm build y pnpm test:e2e.
+Objetivo: flujo de GitHub Actions en .github/workflows/ que siga el estándar de CI común:
+trabajos `checks` (pnpm lint, typecheck, test y build) y `e2e` (pnpm test:e2e) en cada PR a main,
+con Node 22 y la versión de pnpm fijada (.nvmrc y packageManager).
 Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
 ```
 
-**Notas:** 2026-12-03 · Implementado en `feature-0-foundations` (cambio SDD `ci-pipeline`, un PR). Decisión: D-26.
-- Construido: `.github/workflows/ci.yml` con el trabajo `verify` (instalación con `--frozen-lockfile`, lint, typecheck, test y build), disparado en `pull_request` y en `push` a `main`; prueba estática `tests/infra/ci-workflow.test.ts` con `tests/infra/helpers/workflow.ts` (lee el YAML como texto, sin dependencias nuevas).
-- Versiones de las acciones comprobadas el 2026-12-03 contra sus últimas publicaciones: `actions/checkout` v7 (7.0.1), `actions/setup-node` v7 (7.2.0), `pnpm/action-setup` v6 (6.1.1). Son mayores más nuevas que las previstas en el diseño (v6, v6 y v4). `pnpm/action-setup` v6 admite pnpm 11 leído de `packageManager` sin `version`.
-- Node se lee de `.nvmrc` (22); `engines` de `package.json` no se toca. `NEXT_TELEMETRY_DISABLED: "1"` en el trabajo.
+**Notas:** 2026-12-03 · Implementado en `feature-0-foundations` (cambio SDD `ci-pipeline`, un PR). Decisión: D-26. El alcance cambió tras la verificación (ver el registro de desviaciones): el flujo final tiene dos trabajos, `checks` y `e2e`.
+- Construido: `.github/workflows/ci.yml` con los trabajos `checks` (instalación con `--frozen-lockfile`, lint, typecheck, test y build) y `e2e` (Playwright con caché del navegador y artefacto `test-results/` si falla), disparados en `pull_request` a `main`, `push` a `main` y `workflow_dispatch`; `playwright.config.ts` añade `retries: 2` y `trace: "on-first-retry"` en CI; prueba estática `tests/infra/ci-workflow.test.ts` con `tests/infra/helpers/workflow.ts` (lee el YAML como texto, sin dependencias nuevas).
+- Versiones de las acciones comprobadas el 2026-12-03 contra sus últimas publicaciones: `actions/checkout` v7 (7.0.1), `actions/setup-node` v7 (7.2.0), `pnpm/action-setup` v6 (6.1.1); tras el cambio de alcance, también `actions/cache` v6 (6.1.0) y `actions/upload-artifact` v7 (7.0.2). Son mayores más nuevas que las previstas en el diseño (v6, v6 y v4). `pnpm/action-setup` v6 admite pnpm 11 leído de `packageManager` sin `version`.
+- Node se lee de `.nvmrc` (22); `engines` de `package.json` no se toca. `NEXT_TELEMETRY_DISABLED: "1"` en ambos trabajos.
 - RED→GREEN (Strict TDD): sin `ci.yml`, `tests/infra/ci-workflow.test.ts` falló 3 pruebas (existencia y dos sobre el flujo real; las de fixtures pasaron); tras crear el flujo pasaron las 15. Con el flujo creado, `pnpm lint`, `pnpm typecheck`, `pnpm test` (114 pruebas) y `pnpm build` en verde en local. Una ejecución de `pnpm test` en paralelo con la suite nueva falló un test de `layer-boundaries` (ESLint) y pasó al repetirlo solo; parece un agotamiento de tiempo intermitente, no relacionado.
-- Pendiente de la persona: hacer `push`, abrir el PR de la fase y comprobar que `verify` queda en verde (la prueba real de la CI). Protección de la rama (exigir `verify`) es un ajuste manual en GitHub.
-- Fuera de alcance, para el paso 0.5 o posterior: e2e en CI, `dependabot` y fijado por SHA.
+- Pendiente de la persona: hacer `push`, abrir el PR de la fase y comprobar que `checks` y `e2e` quedan en verde (la prueba real de la CI). Protección manual de la rama en GitHub: conjunto de reglas sobre `main` que restringe borrados, bloquea `force push`, exige PR con 0 aprobaciones, exige los comprobantes `checks` y `e2e` y exige la rama al día antes de fusionar.
+- RED→GREEN del cambio de alcance: la prueba ampliada falló 2 pruebas contra el `verify` anterior (las del flujo real) y pasaron las 19 tras adoptar `checks` y `e2e`; `pnpm lint`, `pnpm typecheck`, `pnpm test` (118 pruebas), `pnpm build` y `pnpm test:e2e` en verde en local.
+- Fuera de alcance, para el paso 0.5 o posterior: `dependabot` y fijado por SHA.
 
 
 
@@ -1066,3 +1067,4 @@ completa, incluidos Revisar y Prompt de arranque.
 | 2026-12-03 | 0.2 | Tailwind se compila con `@tailwindcss/turbopack`, no con `@tailwindcss/postcss` como decía la especificación; y pnpm añadió Next 16.5.0 a `minimumReleaseAgeExclude`. | Es lo que genera `create-next-app@16.5.0`; se mantiene el esqueleto oficial. Next 16.5.0 es una versión demasiado reciente para la política por defecto. |
 | 2026-12-03 | 0.3 | El PR supera el umbral de 400 líneas y el presupuesto de 800 (unas 1000 añadidas, sin contar `pnpm-lock.yaml`) y se entrega como un único PR de 9 commits. | Excepción de tamaño (`size:exception`) autorizada de antemano por D-01; un PR por fase. La mayor parte son pruebas estáticas y ayudantes. |
 | 2026-12-03 | 0.3 | La sección del servidor de correo de pruebas del `config.toml` se llama `[local_smtp]`, no `[inbucket]` como decía la especificación; se desactivaron también `storage.s3_protocol` y `storage.vector`. | Es lo que genera `supabase@3.5.0`; el resto de los puertos y valores no cambia. |
+| 2026-12-03 | 0.4 | El alcance cambió tras la verificación: el único trabajo `verify` pasa a dos trabajos, `checks` y `e2e`, con disparo también en `workflow_dispatch`, y e2e deja de aplazarse al paso 0.5. | El usuario quiere un único estándar de CI para todos sus proyectos y decidió adoptarlo. Se ajustó `playwright.config.ts` (`retries`, `trace`) para que el artefacto lleve trazas. |

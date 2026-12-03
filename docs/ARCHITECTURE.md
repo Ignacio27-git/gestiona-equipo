@@ -100,10 +100,11 @@ El spike del paso 0.6 crea el adaptador aislado (`src/infrastructure/rfaf/`); la
 
 ## Integración continua (paso 0.4)
 
-- Flujo: `.github/workflows/ci.yml`, un único trabajo `verify` (D-26). Se ejecuta en `pull_request` y en `push` a `main`, con permisos `contents: read`.
-- Comandos, en orden: `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`.
+- Flujo: `.github/workflows/ci.yml`, estándar de CI compartido con otros proyectos del usuario (D-26). Dos trabajos paralelos, `checks` y `e2e`, sin dependencia entre sí. Se ejecuta en `pull_request` y `push` a `main` y en `workflow_dispatch`, con permisos `contents: read` y cancelación de ejecuciones superadas.
+- `checks`, en orden: `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`.
+- `e2e`: instala Chromium con `playwright install --with-deps chromium` (con caché de `~/.cache/ms-playwright`), ejecuta `pnpm test:e2e` y, si falla, sube `test-results/` como artefacto. `playwright.config.ts` activa `retries: 2` y `trace: "on-first-retry"` en CI.
 - Versiones: Node sale de `.nvmrc` y pnpm de `packageManager` en `package.json`; el flujo no repite ninguna.
-- Fuera de la CI: `pnpm test:e2e` (Playwright), Supabase y Docker, y cualquier secreto.
+- Fuera de la CI: Supabase y Docker, y cualquier secreto.
 - Guardia: `tests/infra/ci-workflow.test.ts` (con `tests/infra/helpers/workflow.ts`) comprueba el contrato del flujo sin red.
 
 ## Secretos y datos personales
