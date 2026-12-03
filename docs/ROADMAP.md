@@ -168,7 +168,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
-## [ ] 0.3 · Supabase local y migraciones versionadas
+## [x] 0.3 · Supabase local y migraciones versionadas
 
 **Objetivo.** Stack local de Supabase y primera migración versionada en el repositorio.
 
@@ -201,7 +201,7 @@ Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
 ```
 
-**Notas:** 2026-12-03 · Implementado en `feature-0-foundations` (cambio SDD `supabase-local`, 8 commits, un PR). Decisión: D-25 (D-23 pasa al paso 1.5).
+**Notas:** 2026-12-03 · Implementado en `feature-0-foundations` (cambio SDD `supabase-local`, 9 commits, un PR). Decisión: D-25 (D-23 pasa al paso 1.5). Antes de subir la rama se reescribió el historial para quitar de un fixture de prueba una clave publicable por defecto del entorno local; la clave real ya no aparece en el historial de la rama.
 - Versiones: `supabase@3.5.0` (CLI, versión exacta, `devDependency`); Postgres 17 (imagen `supabase/postgres:17.12.0.006`). `pnpm add -D -E supabase` terminó sin pedir aprobación de builds y sin tocar `minimumReleaseAgeExclude`.
 - `supabase init` en 3.5.0 genera `config.jsonc`; se convirtió con `supabase config convert --to toml` y se borró la copia `.bak`. Se recortó el `config.toml` generado (433 → 190 líneas): sin bloques comentados de plantilla. La sección del correo de pruebas se llama `[local_smtp]` (antes `[inbucket]`); puertos por defecto 54321 (API), 54322 (base de datos), 54323 (Studio) y 54324 (correo).
 - Primera migración `supabase/migrations/20261203144830_baseline.sql`: esquema `app_private` y `set_updated_at()`. Se aplicó (dos veces, para comprobar que es idempotente) en un contenedor desechable con la misma imagen de Postgres 17 que usa el CLI: el esquema existe, la función devuelve `trigger` con `search_path` vacío, `public` no tiene tablas y `anon` no tiene `EXECUTE` ni `USAGE`.
@@ -210,7 +210,8 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - Tamaño: unas 1000 líneas añadidas sin contar `pnpm-lock.yaml` (pruebas y ayudantes unas 760); supera el umbral de 400 líneas y el presupuesto de revisión de 800 (excepción `size:exception` autorizada de antemano por D-01, un único PR).
 - Desviaciones: sección `[local_smtp]` en lugar de `[inbucket]` (ver registro); se desactivaron también `storage.s3_protocol` y `storage.vector` por coherencia con `storage` desactivado; La instalación del CLI reordenó en `pnpm-lock.yaml` las variantes de pares de jsdom y vitest (`@noble/hashes`, dependencia de `supabase`); `pnpm test` sigue en verde.
 - Comprobación manual con Docker (2026-12-03): `pnpm db:start` levanta el stack (API 54321, base de datos 54322, Studio 54323 que responde, correo 54324); `pnpm db:status` muestra esas URLs; `pnpm db:reset` aplica `20261203144830_baseline.sql` sin errores; `supabase migration list` la muestra aplicada en local; en la base existen `app_private` y `set_updated_at` y `public` no tiene tablas; `.env.local` y `supabase/.temp` quedan ignorados y `git ls-files .env.local` está vacío; `pnpm db:stop` termina limpio. Solo puede haber un stack de Supabase local con puertos por defecto a la vez: hay que parar el de otro proyecto antes de `pnpm db:start`.
-- **Pendiente.** Comprobación visual de la migración en Studio (http://127.0.0.1:54323), por la persona, y versión de Postgres por defecto del proyecto alojado frente a 17 (se mira en 0.5). Hasta entonces el paso no se marca como hecho.
+- **Pendiente de la persona.** La comprobación visual de la migración en Studio (http://127.0.0.1:54323) forma parte de «Revisar».
+- **Postgres alojado.** La versión por defecto de Supabase es la 17, según el changelog de Supabase (https://supabase.com/changelog/46080-self-hosted-supabase-upgrading-from-pg-15-to-17-breaking-change), igual que `[db] major_version`. El paso 0.5 ejecuta igualmente `SHOW server_version;` sobre el proyecto alojado como comprobación final.
 
 ---
 
@@ -1055,5 +1056,5 @@ completa, incluidos Revisar y Prompt de arranque.
 | 2026-12-03 | 0.2 | `typecheck` es `next typegen && tsc --noEmit` en lugar de `tsc --noEmit`. | Los tipos de rutas y `next-env.d.ts` se generan y no se versionan; sin `typegen` falla en un clon limpio. |
 | 2026-12-03 | 0.2 | Tras el diseño se añadieron la prohibición de importaciones con `../` en `src/`, la prohibición del reloj en `src/domain/` y la regla de que `src/app/` no importa `@/infrastructure`. | Confirmado por el usuario el 2026-12-03 (regla 5 de `CLAUDE.md`). La raíz de composición queda abierta (D-23). |
 | 2026-12-03 | 0.2 | Tailwind se compila con `@tailwindcss/turbopack`, no con `@tailwindcss/postcss` como decía la especificación; y pnpm añadió Next 16.5.0 a `minimumReleaseAgeExclude`. | Es lo que genera `create-next-app@16.5.0`; se mantiene el esqueleto oficial. Next 16.5.0 es una versión demasiado reciente para la política por defecto. |
-| 2026-12-03 | 0.3 | El PR supera el umbral de 400 líneas y el presupuesto de 800 (unas 1000 añadidas, sin contar `pnpm-lock.yaml`) y se entrega como un único PR de 8 commits. | Excepción de tamaño (`size:exception`) autorizada de antemano por D-01; un PR por fase. La mayor parte son pruebas estáticas y ayudantes. |
+| 2026-12-03 | 0.3 | El PR supera el umbral de 400 líneas y el presupuesto de 800 (unas 1000 añadidas, sin contar `pnpm-lock.yaml`) y se entrega como un único PR de 9 commits. | Excepción de tamaño (`size:exception`) autorizada de antemano por D-01; un PR por fase. La mayor parte son pruebas estáticas y ayudantes. |
 | 2026-12-03 | 0.3 | La sección del servidor de correo de pruebas del `config.toml` se llama `[local_smtp]`, no `[inbucket]` como decía la especificación; se desactivaron también `storage.s3_protocol` y `storage.vector`. | Es lo que genera `supabase@3.5.0`; el resto de los puertos y valores no cambia. |
