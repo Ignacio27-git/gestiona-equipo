@@ -96,7 +96,7 @@ El spike del paso 0.6 crea el adaptador aislado (`src/infrastructure/rfaf/`); la
 - El CLI de Supabase es una `devDependency` con versión exacta; los scripts son `pnpm db:start`, `db:stop`, `db:reset` y `db:status` y necesitan Docker.
 - Puertos por defecto: API 54321, base de datos 54322, Studio 54323, correo de pruebas 54324 (sección `[local_smtp]` del CLI 3.5). Postgres 17. Registro público, `analytics`, `storage` y semilla desactivados (D-25).
 - `app_private` es un esquema interno que la API no expone (no figura en `[api] schemas`). Toda tabla de `public` debe activar RLS en su migración; una prueba estática lo vigila.
-- Dos proyectos de Supabase local no pueden estar levantados a la vez con los puertos por defecto: hay que parar el otro (`supabase stop` en su carpeta) antes de `pnpm db:start`.
+- Solo puede estar levantado un stack de Supabase local con los puertos por defecto: hay que parar el de otro proyecto (`supabase stop` en su carpeta) antes de `pnpm db:start`.
 
 ## Secretos y datos personales
 
@@ -105,11 +105,11 @@ El spike del paso 0.6 crea el adaptador aislado (`src/infrastructure/rfaf/`); la
 
 | Variable (nuestro nombre) | Qué es | Origen en local |
 |---|---|---|
-| `SUPABASE_URL` | URL de la API del proyecto | URL de la API que imprime `pnpm exec supabase status -o env` |
-| `SUPABASE_PUBLISHABLE_KEY` | Clave publicable (`sb_publishable_...`), solo servidor hasta cerrar el paso 1.5 | clave publicable de la misma salida |
-| `SUPABASE_SECRET_KEY` | Clave secreta (`sb_secret_...`), nunca sale del servidor | clave secreta de la misma salida |
+| `SUPABASE_URL` | URL de la API del proyecto | `API_URL` |
+| `SUPABASE_PUBLISHABLE_KEY` | Clave publicable (`sb_publishable_...`), solo servidor hasta cerrar el paso 1.5 | `PUBLISHABLE_KEY` |
+| `SUPABASE_SECRET_KEY` | Clave secreta (`sb_secret_...`), nunca sale del servidor | `SECRET_KEY` |
 
-Los nombres que imprime el CLI son suyos y se copian a mano a los nuestros en `.env.local` (los valores no se escriben en documentos ni en el repositorio). La tabla exacta de nombres del CLI se confirma en la comprobación manual del paso 0.3.
+`pnpm exec supabase status -o env` (CLI 3.5.0) imprime estos nombres: `ANON_KEY`, `API_URL`, `DB_URL`, `FUNCTIONS_URL`, `GRAPHQL_URL`, `JWT_SECRET`, `MAILPIT_URL`, `MCP_URL`, `PUBLISHABLE_KEY`, `REST_URL`, `SECRET_KEY`, `SERVICE_ROLE_KEY` y `STUDIO_URL`. Solo se copian a mano los tres de la tabla a `.env.local`; los valores no se escriben en documentos ni en el repositorio.
 - Datos de menores: campos mínimos y alojamiento en la UE (Supabase y funciones de Vercel). Fotos y documentos, bloqueados hasta cerrar D-17.
 
 ## Abierto
