@@ -1,0 +1,163 @@
+# Decisiones
+
+Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión de planificación del 2026-12-03 y confirmación del usuario.
+
+**Cómo añadir una decisión.** Añadir una entrada con el siguiente ID (`D-NN`) con contexto, decisión, alternativas descartadas y consecuencias, y una fila en el índice. Si una decisión sustituye a otra, indicarlo en ambas. Al cerrar una decisión abierta, pasarla a «Tomadas» con su resultado y conservar el ID.
+
+**Estados:** `Tomada` · `Abierta` · `Sustituida`
+
+## Índice
+
+| ID | Decisión | Estado | Fecha |
+|---|---|---|---|
+| D-01 | Método de trabajo | Tomada | 2026-12-03 |
+| D-02 | Idioma de la documentación y del código | Tomada | 2026-12-03 |
+| D-03 | Stack | Tomada | 2026-12-03 |
+| D-04 | Núcleo de gestión transversal y adaptadores de importación | Tomada | 2026-12-03 |
+| D-05 | Multiequipo y roles desde el primer día | Tomada | 2026-12-03 |
+| D-06 | Importador automático de la RFAF | Tomada | 2026-12-03 |
+| D-07 | Acceso de las familias con enlace secreto | Tomada | 2026-12-03 |
+| D-08 | Jugadores: dorsal por equipación, sin posiciones, invitados | Tomada | 2026-12-03 |
+| D-09 | Formato de partido configurable | Tomada | 2026-12-03 |
+| D-10 | Reglas de cambios configurables | Tomada | 2026-12-03 |
+| D-11 | Partido en vivo basado en eventos | Tomada | 2026-12-03 |
+| D-12 | Primero sin conexión | Tomada | 2026-12-03 |
+| D-13 | Goles y marcador | Tomada | 2026-12-03 |
+| D-14 | Informe de minutos en PDF | Tomada | 2026-12-03 |
+| D-15 | `gestorMinutosRFAF` solo como referencia de ideas | Tomada | 2026-12-03 |
+| D-16 | Estadísticas visibles para las familias | Abierta | Paso 4.2 |
+| D-17 | Foto de la ficha federativa y privacidad | Abierta | Candidatas |
+| D-18 | Cuentas de entrenadores: individuales o compartidas | Abierta | Paso 1.5 |
+| D-19 | Solicitar permiso a la RFAF | Abierta | Paso 0.6 |
+| D-20 | Versionar o no `AGENTS.md` | Abierta | Paso 0.2 |
+
+---
+
+## Tomadas
+
+### D-01 · Método de trabajo
+
+- **Contexto.** El usuario aprobó una metodología unificada para todos sus proyectos; este proyecto la aplica desde el paso 0.1.
+- **Decisión.**
+  - **Pasos.** Un paso por sesión, cada uno con su ciclo SDD completo (`/gentle-sdd-new`) y su propio prompt de arranque.
+  - **Preflight SDD por defecto:** modo `auto`, almacén `engram` (los artefactos SDD solo van a Engram), entrega `single-pr` y presupuesto de revisión de 800 líneas. La excepción de tamaño está autorizada de antemano y se anota en el registro de desviaciones.
+  - **Preguntas bloqueantes** con `AskUserQuestion`, antes de la propuesta y después del diseño.
+  - **Strict TDD** desde el paso 0.2, con tabla de evidencias RED→GREEN en la verificación.
+  - **Git.** Una rama ASCII `feature-N-nombre` por fase; un PR por fase y, como mucho, un PR `-closeout`. Commits convencionales en inglés con ámbito, sin atribución a IA. El `push` lo hace el usuario.
+  - **Cierre.** Un paso está hecho cuando su cambio está archivado; una fase, cuando su PR está fusionado.
+  - **Documentos.** `CLAUDE.md`, `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/DESIGN-ROADMAP.md` y `docs/PROMPTS.md` (opcional, solo lecciones). Se actualizan según el registro obligatorio de `CLAUDE.md`.
+  - **Formato de este registro.** Índice en tabla más entradas largas (contexto, decisión, alternativas, consecuencias). El índice permite ver todas las decisiones de un vistazo; las entradas largas conservan el porqué y lo que se descartó, que en una sola fila de tabla se pierde.
+- **Alternativas descartadas.** Artefactos en `openspec/` o híbridos: duplican la fuente de verdad. Registro de decisiones solo en tabla (formato de proyectos anteriores): pierde el contexto y las alternativas.
+- **Consecuencias.** Trazabilidad y revisión humana en cada paso. El repositorio no lleva carpetas de artefactos SDD. Cada paso declara cómo se revisa.
+
+### D-02 · Idioma de la documentación y del código
+
+- **Contexto.** Convención de los proyectos anteriores.
+- **Decisión.** Documentación del proyecto en español neutro; código, identificadores, nombres de archivo, artefactos SDD y mensajes de commit en inglés.
+- **Alternativas descartadas.** Todo en un único idioma.
+- **Consecuencias.** Los textos de la interfaz, en español, viven separados del código.
+
+### D-03 · Stack
+
+- **Contexto.** Hace falta servidor propio para el importador de la RFAF, Auth con permisos por fila y una app instalable que funcione sin cobertura.
+- **Decisión.** Next.js 16 (App Router), React 19, TypeScript estricto, Tailwind 4, pnpm y Node 22. Supabase (Postgres, Auth, RLS, migraciones versionadas) en región UE. PWA con IndexedDB (p. ej., Dexie). El importador de la RFAF es una ruta de servidor de Next.js. Despliegue en Vercel con funciones en región UE. Vitest + Testing Library, Playwright y Strict TDD.
+- **Alternativas descartadas.** SPA con Vite: necesitaría un servidor aparte para el importador.
+- **Consecuencias.** Un único proyecto para interfaz y servidor; los datos (de menores) quedan alojados en la UE.
+
+### D-04 · Núcleo de gestión transversal y adaptadores de importación
+
+- **Contexto.** Los datos pueden llegar a mano o desde la RFAF, y en el futuro de otras fuentes.
+- **Decisión.** Núcleo de gestión independiente de la fuente y adaptadores de importación (entrada manual, importador RFAF). Arquitectura hexagonal en `src/{domain,application,infrastructure,app}` con dominio puro.
+- **Alternativas descartadas.** Modelo de datos acoplado a las páginas de la RFAF.
+- **Consecuencias.** La app funciona entera solo con entrada manual; el importador se puede cambiar o quitar sin tocar el núcleo. El dominio se prueba con TDD sin red.
+
+### D-05 · Multiequipo y roles desde el primer día
+
+- **Contexto.** La app se compartirá con otros equipos del mismo club (uso cerrado).
+- **Decisión.** Varios equipos desde el inicio. Roles: administrador (el usuario; da acceso a mano, sin registro público), entrenadores (miembros del club invitados; gestionan sus equipos y partidos) y familias (solo lectura, ver D-07).
+- **Alternativas descartadas.** Un solo equipo y añadir multiequipo después: obligaría a migrar datos y permisos.
+- **Consecuencias.** Todas las tablas llevan el equipo y las políticas RLS se diseñan desde el paso 1.5.
+
+### D-06 · Importador automático de la RFAF
+
+- **Contexto.** La RFAF no tiene API pública. `rfaf.es` usa la plataforma Novanet NOVA (páginas `/pnfg/NPcd/NFG_*`: `NFG_VisEquipos`, `NFG_VisCalendario_Vis`, `NFG_CmpJornada`, `NFG_CmpPartido`, `NFG_VisClasificacion`), codificación ISO-8859-15 y cookie de sesión obligatoria. Su `robots.txt` tiene `Disallow: /` para bots genéricos y el aviso legal prohíbe la reproducción sin autorización.
+- **Decisión.** Robot de servidor. El usuario elige delegación → competición → grupo → equipo; se importan plantilla (nombre, dorsal) y calendario UNA vez a nuestra base de datos y después la app solo usa nuestra base de datos. Botón opcional «Actualizar desde la RFAF» para refrescar calendario y plantilla. **El usuario acepta el riesgo legal a sabiendas.** Mitigaciones: solo bajo demanda y por equipo, sin rastreo, ritmo bajo, User-Agent honesto, campos mínimos, importador aislado, entrada manual siempre disponible y, opcionalmente, pedir permiso a la RFAF (D-19).
+- **Alternativas descartadas.** Copiar y pegar o bookmarklet (demasiado difícil para entrenadores no técnicos); solo entrada manual.
+- **Consecuencias.** El importador puede romperse si cambia la web de la RFAF; se prueba con fixtures guardados y nunca bloquea el resto de la app.
+
+### D-07 · Acceso de las familias con enlace secreto
+
+- **Contexto.** Las familias quieren ver calendario y estadísticas sin gestionar cuentas.
+- **Decisión.** Enlace secreto de solo lectura por equipo con un token largo y aleatorio (p. ej., `/familias/<token>`), regenerable por el entrenador o el administrador. Sin login. Ven el calendario y las estadísticas del equipo (alcance exacto en D-16).
+- **Alternativas descartadas.** Usuario y contraseña compartidos («12345»): adivinables, datos de menores y no revocables.
+- **Consecuencias.** Regenerar el token revoca el acceso al instante; las páginas de familias no se indexan.
+
+### D-08 · Jugadores: dorsal por equipación, sin posiciones, invitados
+
+- **Contexto.** El equipo tiene dos equipaciones con dorsales distintos y a veces juegan jugadores de otros equipos.
+- **Decisión.** El nombre es obligatorio. El dorsal se modela por equipación. Sin posiciones. Se pueden añadir jugadores invitados solo para un partido.
+- **Alternativas descartadas.** Un único dorsal por jugador; posiciones.
+- **Consecuencias.** El partido registra qué equipación se usa. La foto de la ficha federativa queda aplazada (D-17).
+
+### D-09 · Formato de partido configurable
+
+- **Contexto.** Fútbol 7 y fútbol 11 tienen jugadores y tiempos distintos.
+- **Decisión.** Por equipo (y modificable en cada partido): jugadores en el campo, número de periodos y duración del periodo. Los valores predefinidos solo son sugerencias: F7 = 7 jugadores, 2×30'; F11 = 11 jugadores, 2×45'.
+- **Alternativas descartadas.** Formato fijo (como el 11×45 de la referencia, D-15).
+- **Consecuencias.** El cálculo de minutos no asume ningún formato.
+
+### D-10 · Reglas de cambios configurables
+
+- **Contexto.** En F7 hay cambios ilimitados con reentrada; en F11, no.
+- **Decisión.** Por equipo: reentrada sí/no y número máximo de cambios (cifra o ilimitado). Por defecto: F7 con reentrada e ilimitados; F11 sin reentrada y límite que fija el entrenador. Las reglas avisan, nunca bloquean las correcciones manuales.
+- **Alternativas descartadas.** Reglas que bloquean.
+- **Consecuencias.** El dominio devuelve avisos junto al resultado, no errores.
+
+### D-11 · Partido en vivo basado en eventos
+
+- **Contexto.** El reloj debe sobrevivir a recargas y al bloqueo de pantalla, y los cambios olvidados se apuntan después.
+- **Decisión.** Alineación inicial; reloj con pausa y reanudación manuales, fin de periodo y el siguiente periodo empieza en 0; se puede deshacer un fin de periodo accidental. Los jugadores solo suman minutos con el reloj en marcha. La vista en vivo muestra el tiempo acumulado de cada jugador y resalta con color a los que menos llevan. Cambios en vivo o a mano después con un minuto manual. Eventos que solo se añaden (alineación, inicio/pausa/reanudación/fin de periodo, cambio, gol y correcciones como eventos nuevos); minutos derivados de eventos → intervalos; reloj calculado a partir de instantes guardados; wake lock.
+- **Alternativas descartadas.** Contador en memoria; editar o borrar eventos.
+- **Consecuencias.** Historial completo y auditable; cualquier vista se recalcula desde los eventos.
+
+### D-12 · Primero sin conexión
+
+- **Contexto.** En los campos suele faltar cobertura.
+- **Decisión.** El partido en vivo funciona sin conexión: los eventos se guardan en local (IndexedDB) y se sincronizan al volver la red. Un único dispositivo registra cada partido. La importación de la RFAF y la administración necesitan conexión.
+- **Alternativas descartadas.** App solo en línea; edición simultánea desde varios dispositivos.
+- **Consecuencias.** Sin conflictos de fusión: cada partido tiene un único escritor.
+
+### D-13 · Goles y marcador
+
+- **Contexto.** El informe necesita el resultado y los goleadores.
+- **Decisión.** Gol propio = goleador + minuto (los invitados pueden marcar). Gol rival = solo minuto. Marcador derivado. Sin asistencias.
+- **Alternativas descartadas.** Asistencias; goleadores del rival.
+- **Consecuencias.** Datos mínimos del rival.
+
+### D-14 · Informe de minutos en PDF
+
+- **Contexto.** El club pide los minutos al terminar el partido, normalmente por WhatsApp.
+- **Decisión.** PDF generado en el cliente (funciona sin conexión) y compartido con la Web Share API con archivo; si no está disponible, se descarga.
+- **Alternativas descartadas.** PDF generado en el servidor (necesita red).
+- **Consecuencias.** La librería de PDF va en el cliente; se elige en el paso 1.10.
+
+### D-15 · `gestorMinutosRFAF` solo como referencia de ideas
+
+- **Contexto.** Se estudió `github.com/jpersan07/gestorMinutosRFAF`: datos solo manuales, 11×45 fijo, basado en eventos y reloj por instantes.
+- **Decisión.** Se reutilizan ideas, nunca código: el repositorio no tiene licencia.
+- **Alternativas descartadas.** Partir de su código.
+- **Consecuencias.** Todo el código se escribe desde cero.
+
+---
+
+## Abiertas
+
+Sin resultado decidido. Cada una se cierra en el paso indicado. No se adelanta en ningún documento.
+
+| ID | Tema | Detalle | Estado | Se decide en |
+|---|---|---|---|---|
+| D-16 | Estadísticas para las familias | Qué ven exactamente (minutos por jugador, goles, resultados) | Abierta | Paso 4.2 |
+| D-17 | Foto de la ficha federativa | Datos de menores: consentimiento de los padres para menores de 14 (LOPDGDD, art. 7), alojamiento en la UE, quién la ve y cuánto se conserva | Abierta | Candidatas |
+| D-18 | Cuentas de los entrenadores | Una cuenta por entrenador o una cuenta compartida del club | Abierta | Paso 1.5 |
+| D-19 | Permiso de la RFAF | Si se solicita autorización para el importador y cómo | Abierta | Paso 0.6 |
+| D-20 | `AGENTS.md` | Si se versiona en el repositorio o se ignora | Abierta | Paso 0.2 |

@@ -1,0 +1,1037 @@
+# Hoja de ruta
+
+Secuencia de pasos para desarrollar Gestiona Equipo con Claude Code: objetivo de cada paso,
+cambio SDD, entregables, dependencias, cómo revisarlo, prompt de arranque y espacio para
+anotar lo ocurrido.
+
+Es un documento vivo. Los pasos se reordenan, se parten o se descartan según avance el
+desarrollo. Cuando eso pase, se anota el motivo en la propia entrada y en el registro de
+desviaciones del final.
+
+**Estados:** `[ ]` pendiente · `[~]` en curso · `[x]` hecho · `[-]` descartado
+
+**Plantilla de paso.** Campos en este orden: Objetivo · Cambio SDD · Entregables · Depende de ·
+Revisar · Prompt de arranque · Notas.
+
+**Diseño.** El plan visual (pasos `D.n`) vive en `docs/DESIGN-ROADMAP.md`, con su propio
+registro de desviaciones.
+
+> **Orden de las fases.** Aprobado por el usuario el 2026-12-03: despliegue y spike del
+> importador en la Fase 0, importador antes que el modo sin conexión (ver el registro de
+> desviaciones).
+
+---
+
+# Contexto
+
+**El producto.** App web instalable (PWA, primero el móvil) para entrenadores de fútbol.
+Controla los minutos de cada jugador para repartir el tiempo de juego, lleva marcador y
+goles y genera al final del partido un informe de minutos en PDF para el club (D-11, D-13,
+D-14). Equipo de origen: Benjamín, fútbol 7, 4ª Andaluza Grupo 4 (RFAF, delegación de
+Granada). Uso cerrado dentro del club.
+
+**Usuarios.** Administrador (da acceso a mano), entrenadores invitados y familias con un
+enlace secreto de solo lectura (D-05, D-07).
+
+**Datos.** Núcleo de gestión independiente de la fuente; los datos llegan a mano o con el
+importador de la RFAF, que copia plantilla y calendario una vez a nuestra base de datos
+(D-04, D-06).
+
+**Partido.** Formato y reglas de cambios configurables (D-09, D-10). El partido se guarda
+como eventos y funciona sin conexión (D-11, D-12).
+
+**Stack.** Next.js + React + TypeScript + Tailwind, Supabase en la UE, PWA con IndexedDB y
+Vercel (D-03).
+
+---
+
+# Cómo trabajamos
+
+Metodología unificada de todos los proyectos (D-01).
+
+- **Un paso por sesión**, con su ciclo SDD completo (`/gentle-sdd-new <cambio>`).
+- **Preflight SDD por defecto:** modo de ejecución `auto`, almacén de artefactos `engram`,
+  entrega `single-pr` y presupuesto de revisión de 800 líneas. La excepción de tamaño está
+  autorizada de antemano: no se pregunta y se anota en el registro de desviaciones.
+- **Preguntas bloqueantes** con `AskUserQuestion`, antes de la propuesta y después del diseño.
+- **Strict TDD** en cuanto exista el runner (paso 0.2). En la verificación es obligatoria la
+  tabla de evidencias RED→GREEN.
+- **Estados:** un paso pasa a `[x]` cuando su cambio SDD está archivado. Una fase se cierra
+  cuando su PR está fusionado.
+- **Ramas y commits:** una rama ASCII `feature-N-nombre` por fase (indicada bajo el título de
+  cada fase), un PR por fase y, como mucho, un PR `-closeout`. Commits convencionales en
+  inglés con ámbito (`docs(roadmap): ...`, `docs(decisions): ...`), sin atribución a IA. El
+  `push` lo hace el usuario.
+- **Despliegue continuo:** desde el paso 0.5, cada fusión en `main` se despliega, así que cada
+  fase se prueba en una URL real.
+- **Prompts de arranque:** cada paso lleva el suyo, listo para pegar en una sesión nueva,
+  también los pasos que se añadan más adelante. Si el paso cambia, se actualiza su prompt en
+  el mismo commit. Una candidata que pasa a paso recibe su prompt de arranque.
+- **Revisar:** cada paso indica las comprobaciones que hace el usuario para aceptarlo.
+- **Documentos:** al terminar cada paso, el agente actualiza los documentos según el registro
+  obligatorio de `CLAUDE.md` y dice cuáles ha actualizado. Lo que hizo mal sin darse cuenta lo
+  anotan las personas tras la revisión.
+- **Orden:** el dominio (pasos 1.1–1.4) va antes que la interfaz para que las reglas de
+  minutos queden probadas con TDD sin red.
+
+---
+
+# Fase 0 — Cimientos
+
+**Rama:** `feature-0-foundations`
+
+## [x] 0.1 · Documentos de planificación
+
+**Objetivo.** Escribir la documentación que Claude Code leerá antes de cada sesión. Sin código.
+
+**Cambio SDD.** Ninguno: solo documentación.
+
+**Entregables.**
+- `CLAUDE.md`, `README.md`, `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`,
+  `docs/DESIGN-ROADMAP.md` y `docs/PROMPTS.md` (opcional).
+- Las decisiones confirmadas quedan como «Tomada» y las pendientes como «Abierta» con su paso.
+
+**Depende de.** Nada.
+
+**Revisar.**
+- Leer `docs/DECISIONS.md` y confirmar que cada decisión refleja lo acordado.
+- Revisar el orden de las fases y los nombres de las ramas.
+- Comprobar que cada paso tiene Revisar y Prompt de arranque.
+
+**Prompt de arranque.** Ya ejecutado (2026-12-03); se conserva como referencia.
+
+```text
+Paso 0.1 de docs/ROADMAP.md: documentos de planificación de Gestiona Equipo. Sin código.
+Sigue el formato de los proyectos anteriores (worth4team): CLAUDE.md con registro obligatorio,
+docs/ROADMAP.md con fases y pasos numerados, docs/ARCHITECTURE.md, docs/DECISIONS.md (D-NN),
+docs/DESIGN-ROADMAP.md y docs/PROMPTS.md (opcional). Documentación en español; código en
+inglés (D-02). Las decisiones confirmadas quedan como «Tomada» y las pendientes como «Abierta»
+con su paso.
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:** 2026-12-03 · Documentos redactados; orden de las fases aprobado por el usuario
+(despliegue y spike de la RFAF adelantados). Pendiente de la revisión final de las personas.
+
+---
+
+## [ ] 0.2 · Esqueleto Next.js y herramientas
+
+**Objetivo.** Proyecto Next.js con TypeScript estricto, ESLint, Vitest y Playwright, sin
+lógica de negocio.
+
+**Cambio SDD.** `app-skeleton`
+
+**Entregables.**
+- Next.js 16 (App Router) + React 19 + Tailwind 4 con pnpm y Node 22 (`.nvmrc`,
+  `packageManager`); carpetas de capas según `docs/ARCHITECTURE.md`.
+- Un test de ejemplo de Vitest y otro de Playwright en verde.
+- `dev`, `build`, `lint`, `typecheck` y `test` pasan en limpio.
+- Cierra D-20 (versionar o no `AGENTS.md`).
+- Después: ejecutar `/gentle-sdd-init` para activar Strict TDD con las herramientas ya
+  instaladas.
+
+**Depende de.** 0.1.
+
+**Revisar.**
+- Ejecutar `pnpm dev` y abrir la página de inicio en el navegador.
+- Ejecutar `pnpm lint`, `pnpm typecheck`, `pnpm test` y `pnpm test:e2e` y verlos en verde.
+- Comprobar que existen las carpetas `src/domain`, `src/application`, `src/infrastructure` y `src/app`.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new app-skeleton
+Paso 0.2 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
+Trabaja en la rama de la Fase 0: feature-0-foundations.
+Antes de nada, pídeme que cierre D-20 (versionar o no AGENTS.md) y regístralo en
+docs/DECISIONS.md con mi respuesta; no sigas sin ella.
+Objetivo: esqueleto Next.js 16 (App Router) + React 19 + TypeScript estricto + Tailwind 4 con
+pnpm y Node 22 (.nvmrc y packageManager), ESLint, Vitest + Testing Library y Playwright, sin
+lógica de negocio (D-03).
+Entregables: carpetas de capas src/{domain,application,infrastructure,app} según
+docs/ARCHITECTURE.md; un test de ejemplo de Vitest y otro de Playwright en verde; dev, build,
+lint, typecheck y test en limpio. Al acabar, recuérdame ejecutar /gentle-sdd-init.
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+
+---
+
+## [ ] 0.3 · Supabase local y migraciones versionadas
+
+**Objetivo.** Stack local de Supabase y primera migración versionada en el repositorio.
+
+**Cambio SDD.** `supabase-local`
+
+**Entregables.**
+- `supabase/config.toml` y `supabase/migrations/`.
+- Comandos `db:start`, `db:stop` y `db:reset`.
+- `.env.example` solo con nombres de variables.
+
+**Depende de.** 0.2.
+
+**Revisar.**
+- Con Docker en marcha, ejecutar `pnpm db:start` y luego `pnpm db:reset` sin errores.
+- Abrir Supabase Studio local y ver la migración aplicada.
+- Comprobar que `.env.example` solo tiene nombres y que `.env.local` no está en git.
+
+**Prompt de arranque.**
+
+Antes, en la misma sesión: `/gentle-sdd-init` para activar Strict TDD (ver Notas de 0.2).
+
+```text
+/gentle-sdd-new supabase-local
+Paso 0.3 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
+Objetivo: stack local de Supabase y primera migración versionada en el repositorio.
+Entregables: supabase/config.toml, supabase/migrations/ con la primera migración, scripts
+db:start, db:stop y db:reset en package.json y .env.example solo con nombres de variables.
+Ninguna clave llega al repositorio (.env.local se ignora). El proyecto alojado irá en la UE (D-03).
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+
+---
+
+## [ ] 0.4 · Integración continua
+
+**Objetivo.** GitHub Actions que ejecuta lint, typecheck y tests en cada PR.
+
+**Cambio SDD.** `ci-pipeline`
+
+**Entregables.**
+- Flujo de CI en `.github/workflows/` en verde.
+
+**Depende de.** 0.2.
+
+**Revisar.**
+- Abrir el PR de la fase en GitHub y ver la CI en verde.
+- Comprobar en el registro de la CI que se ejecutan lint, typecheck y test.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new ci-pipeline
+Paso 0.4 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
+Objetivo: flujo de GitHub Actions en .github/workflows/ que ejecute pnpm lint, pnpm typecheck
+y pnpm test en cada PR, con Node 22 y la versión de pnpm fijada (.nvmrc y packageManager).
+Plantéame si el flujo incluye también pnpm build y pnpm test:e2e.
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+
+---
+
+## [ ] 0.5 · Despliegue en Vercel y Supabase (UE)
+
+**Objetivo.** Publicar la app, todavía vacía, con datos y funciones en la UE y despliegue
+continuo desde `main`, para probar cada fase en una URL real.
+
+**Cambio SDD.** `deploy`
+
+**Entregables.**
+- Proyecto de Vercel con funciones en región UE y despliegue continuo desde `main`.
+- Proyecto de Supabase en región UE con las migraciones aplicadas desde el repositorio.
+- Variables solo de servidor; límites de los planes comprobados.
+- Prueba de humo de Playwright contra la URL desplegada (sustituye al antiguo paso de E2E de
+  humo).
+
+**Depende de.** 0.3, 0.4.
+
+**Revisar.**
+- Abrir la URL de producción en el móvil y ver la página de inicio.
+- Comprobar en los paneles de Vercel y Supabase que la región es de la UE.
+- Fusionar un cambio trivial en `main` y ver que se despliega solo.
+- Ver en verde la prueba de humo contra la URL desplegada.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new deploy
+Paso 0.5 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
+Objetivo: publicar la app (todavía vacía) en Vercel y Supabase con datos y funciones en la UE
+y despliegue continuo desde main (D-03).
+Antes de nada, comprueba los límites y condiciones actuales de los planes que vayamos a usar y
+cuéntamelos.
+Entregables: proyecto de Vercel con funciones en región UE y despliegue continuo desde main;
+proyecto de Supabase en región UE con las migraciones aplicadas desde el repositorio;
+variables solo de servidor; y una prueba de humo de Playwright contra la URL desplegada.
+Plantéame si la prueba de humo corre en la CI tras cada despliegue o a mano. No crees cuentas,
+proyectos ni despliegues sin mi confirmación.
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+
+---
+
+## [ ] 0.6 · Spike del importador de la RFAF
+
+**Objetivo.** Demostrar con un script y un adaptador aislados la navegación delegación →
+competición → grupo → equipo y la extracción de plantilla y calendario del equipo del usuario
+(Granada, Benjamín, 4ª Andaluza Grupo 4) (D-06).
+
+**Cambio SDD.** `rfaf-spike`
+
+**Entregables.**
+- Adaptador aislado en `src/infrastructure/rfaf/` y script de prueba solo de servidor.
+- Sesión (cookie), decodificación ISO-8859-15 y páginas `NFG_*` necesarias resueltas.
+- Plantilla (nombre, dorsal) y calendario del equipo extraídos y traducidos a modelos propios.
+- Fixtures HTML guardados para los tests; número de peticiones por importación.
+- Cierra D-19.
+
+**Depende de.** 0.2.
+
+**Revisar.**
+- Leer en `docs/DECISIONS.md` cómo quedó D-19.
+- Ejecutar el script y comparar plantilla y calendario con la web de la RFAF.
+- Abrir un fixture guardado y ver acentos y eñes bien decodificados.
+- Comprobar el número de peticiones por importación anotado en las Notas.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new rfaf-spike
+Paso 0.6 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
+Trabaja en la rama de la Fase 0: feature-0-foundations.
+Antes de nada, pídeme que cierre D-19 (si se solicita permiso a la RFAF y cómo) y regístralo en
+docs/DECISIONS.md con mi respuesta; no hagas ninguna petición a rfaf.es sin ella.
+Objetivo: script y adaptador aislados (src/infrastructure/rfaf/) que demuestren la navegación
+delegación → competición → grupo → equipo y extraigan plantilla (nombre, dorsal) y calendario
+de mi equipo: Granada, Benjamín, 4ª Andaluza Grupo 4 (D-06). Resuelve la cookie de sesión, la
+codificación ISO-8859-15 y las páginas NFG_* necesarias (NFG_VisEquipos, NFG_VisCalendario_Vis
+y las que hagan falta). La Fase 2 reutilizará este adaptador.
+Mitigaciones obligatorias: solo bajo demanda y para un equipo, sin rastreo, ritmo bajo, User-Agent
+honesto y campos mínimos; solo código de servidor; ningún tipo de la RFAF sale del adaptador (D-04).
+Entregables: fixtures HTML guardados para los tests y número de peticiones por importación.
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+
+---
+
+# Fase D — Diseño
+
+**Rama:** `feature-d-design` (declarada en `docs/DESIGN-ROADMAP.md`)
+
+El detalle de cada paso, con su Revisar y su prompt de arranque, está en
+`docs/DESIGN-ROADMAP.md`.
+
+- [ ] **D.1 · Dirección visual.** Personalidad, referencias, tipografía y color.
+- [ ] **D.2 · Sistema de diseño.** Tokens, componentes base, tema claro y oscuro.
+
+D.1 y D.2 tienen que estar terminados antes de la primera interfaz (paso 1.6).
+
+---
+
+# Fase 1 — Núcleo (MVP)
+
+**Rama:** `feature-1-core`
+
+Al terminar esta fase un entrenador puede gestionar su equipo, registrar un partido completo
+con conexión y compartir el informe de minutos. Antes de cargar datos reales de menores en
+producción tienen que estar hechos el acceso con RLS (1.5) y las copias de seguridad (1.11).
+
+## [ ] 1.1 · Equipo, formato y reglas de cambios
+
+**Objetivo.** Modelo puro del equipo con su formato de partido y sus reglas de cambios
+(D-09, D-10).
+
+**Cambio SDD.** `team-domain`
+
+**Entregables.**
+- Formato (jugadores en el campo, periodos, duración) con sugerencias F7 y F11.
+- Reglas de cambios (reentrada, máximo) con sus valores por defecto.
+- Tests unitarios del dominio.
+
+**Depende de.** 0.2.
+
+**Revisar.**
+- Ejecutar `pnpm test` y ver en verde los tests del dominio del equipo.
+- Leer los nombres de los tests y confirmar los valores por defecto de F7 y F11.
+- Comprobar que `src/domain/` no importa React, Next.js ni Supabase.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new team-domain
+Paso 1.1 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
+Es el primer paso de la Fase 1: trabaja en una rama nueva de fase, feature-1-core.
+Objetivo: modelo puro del equipo con su formato de partido y sus reglas de cambios (D-09, D-10).
+Entregables: formato configurable (jugadores en el campo, periodos, duración) con sugerencias
+F7 = 7 jugadores 2×30' y F11 = 11 jugadores 2×45', modificable por partido; reglas de cambios
+(reentrada sí/no, máximo o ilimitado) con valores por defecto F7 (reentrada, ilimitados) y F11
+(sin reentrada, límite del entrenador). Dominio en TypeScript puro, sin dependencias externas.
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+
+---
+
+## [ ] 1.2 · Jugadores, dorsales e invitados
+
+**Objetivo.** Modelo puro del jugador con dorsal por equipación e invitados por partido
+(D-08).
+
+**Cambio SDD.** `player-domain`
+
+**Entregables.**
+- Jugador con nombre obligatorio y dorsal por equipación; sin posiciones.
+- Invitado ligado a un único partido.
+
+**Depende de.** 1.1.
+
+**Revisar.**
+- Ejecutar `pnpm test` y ver en verde los tests del jugador.
+- Confirmar en los tests que un jugador tiene un dorsal distinto en cada equipación.
+- Confirmar que un invitado solo existe en su partido.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new player-domain
+Paso 1.2 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
+Objetivo: modelo puro del jugador con dorsal por equipación e invitados por partido (D-08).
+Entregables: jugador con nombre obligatorio y un dorsal por cada equipación del equipo, sin
+posiciones; jugador invitado (de otro equipo) ligado a un único partido. Sin foto ni ficha
+federativa (D-17 abierta). Datos de menores: solo los campos imprescindibles.
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+
+---
+
+## [ ] 1.3 · Motor de minutos basado en eventos
+
+**Objetivo.** Derivar reloj, intervalos y minutos a partir de los eventos del partido
+(D-11).
+
+**Cambio SDD.** `match-events`
+
+**Entregables.**
+- Eventos: alineación, inicio/pausa/reanudación/fin de periodo, cambio y correcciones.
+- Reloj calculado desde instantes recibidos como datos; deshacer fin de periodo.
+- Minutos por jugador y orden de menos a más tiempo.
+- Avisos de reglas de cambios que nunca bloquean.
+- Puerto del almacén de eventos, para que la Fase 3 solo cambie el adaptador.
+
+**Depende de.** 1.1, 1.2.
+
+**Revisar.**
+- Ejecutar `pnpm test` y ver en verde los tests del motor de minutos.
+- Revisar un test de un partido completo con pausas y cambios y comprobar a mano los minutos.
+- Confirmar que un cambio fuera de las reglas genera un aviso y no un error.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new match-events
+Paso 1.3 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
+Objetivo: derivar reloj, intervalos y minutos a partir de los eventos del partido (D-11).
+Entregables: eventos que solo se añaden (alineación, inicio, pausa, reanudación y fin de
+periodo, cambio y correcciones como eventos nuevos); reloj calculado desde instantes recibidos
+como datos (el dominio no lee relojes), cada periodo empieza en 0 y se puede deshacer un fin de
+periodo; minutos solo con el reloj en marcha y orden de menos a más tiempo; avisos de las
+reglas de cambios que nunca bloquean (D-10); y el puerto del almacén de eventos, para que la
+Fase 3 solo cambie el adaptador (D-12). Referencia de ideas, nunca código: gestorMinutosRFAF (D-15).
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+
+---
+
+## [ ] 1.4 · Goles y marcador
+
+**Objetivo.** Goles propios y del rival y marcador derivado (D-13).
+
+**Cambio SDD.** `goals`
+
+**Entregables.**
+- Gol propio con goleador (también invitados) y minuto; gol rival solo con minuto.
+
+**Depende de.** 1.3.
+
+**Revisar.**
+- Ejecutar `pnpm test` y ver en verde los tests de goles.
+- Confirmar en los tests que el marcador sale de los eventos y que un invitado puede marcar.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new goals
+Paso 1.4 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
+Objetivo: goles como eventos del partido y marcador derivado (D-13).
+Entregables: gol propio con goleador (también invitados) y minuto; gol rival solo con minuto;
+marcador calculado desde los eventos, nunca guardado. Sin asistencias.
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+
+---
+
+## [ ] 1.5 · Acceso, roles y multiequipo
+
+**Objetivo.** Auth de Supabase sin registro público, roles y aislamiento por equipo
+(D-05).
+
+**Cambio SDD.** `auth-teams`
+
+**Entregables.**
+- Administrador que invita a mano a los entrenadores; políticas RLS por equipo.
+- Cierra D-18.
+
+**Depende de.** 0.3.
+
+**Revisar.**
+- Entrar como administrador y dar acceso a un entrenador de prueba.
+- Entrar como ese entrenador y comprobar que solo ve sus equipos.
+- Comprobar que no existe ninguna página de registro público.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new auth-teams
+Paso 1.5 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
+Antes de nada, pídeme que cierre D-18 (una cuenta por entrenador o una cuenta compartida del
+club) y regístralo en docs/DECISIONS.md con mi respuesta; no sigas sin ella.
+Objetivo: Auth de Supabase sin registro público, roles y aislamiento por equipo (D-05).
+Entregables: administrador que da acceso a mano a los entrenadores; entrenadores que solo ven y
+gestionan sus equipos; políticas RLS por equipo con tests; decisión de si el navegador habla con
+Supabase o todo pasa por el servidor. Las familias no tienen cuenta (D-07).
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+
+---
+
+## [ ] 1.6 · Gestión de equipos y plantilla
+
+**Objetivo.** Primera interfaz: crear equipos, configurar formato y reglas y gestionar
+jugadores.
+
+**Cambio SDD.** `team-management`
+
+**Entregables.**
+- Pantallas de equipo y plantilla con persistencia en Supabase.
+- Comprobación visual con el MCP de Playwright.
+
+**Depende de.** 1.2, 1.5, D.1, D.2.
+
+**Revisar.**
+- Abrir la app en el móvil, crear un equipo de F7 y comprobar los valores sugeridos.
+- Añadir jugadores con dorsales distintos en cada equipación.
+- Recargar la página y comprobar que todo sigue guardado.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new team-management
+Paso 1.6 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
+Antes de nada, comprueba que D.1 y D.2 están hechos en docs/DESIGN-ROADMAP.md; si no, para y avísame.
+Objetivo: primera interfaz para crear equipos, configurar formato y reglas de cambios y
+gestionar la plantilla (D-08, D-09, D-10).
+Entregables: pantallas de equipo y plantilla (dorsal por equipación) con persistencia en
+Supabase y RLS de 1.5. La interfaz usa el sistema de diseño de D.2, primero el móvil, y se
+comprueba con el MCP de Playwright en tema claro y oscuro y en anchos de móvil y escritorio.
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+
+---
+
+## [ ] 1.7 · Partidos y calendario manual
+
+**Objetivo.** Crear partidos a mano (rival, fecha, local/visitante, equipación) y ver el
+calendario.
+
+**Cambio SDD.** `match-calendar`
+
+**Entregables.**
+- Calendario del equipo con partidos próximos y jugados.
+- Formato del partido heredado del equipo y modificable.
+
+**Depende de.** 1.6.
+
+**Revisar.**
+- Abrir la app en el móvil y crear dos partidos, uno pasado y otro futuro.
+- Ver cada uno en su lista (próximos o jugados) del calendario.
+- Cambiar la duración de un partido y comprobar que el equipo conserva la suya.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new match-calendar
+Paso 1.7 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
+Objetivo: crear partidos a mano y ver el calendario del equipo.
+Entregables: partido con rival, fecha, local o visitante y equipación; formato heredado del
+equipo y modificable en el partido (D-09); calendario con partidos próximos y jugados. El
+modelo no depende de la RFAF: el importador (Fase 2) solo será otra fuente (D-04).
+Comprobación visual con el MCP de Playwright en móvil y escritorio.
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+
+---
+
+## [ ] 1.8 · Alineación y partido en vivo
+
+**Objetivo.** Registrar un partido en directo (D-11).
+
+**Cambio SDD.** `live-match`
+
+**Entregables.**
+- Alineación inicial, reloj con pausa y fin de periodo, cambios en vivo.
+- Tiempo de cada jugador con colores para los que menos llevan; wake lock.
+- El reloj sobrevive a recargas y al bloqueo de pantalla.
+
+**Depende de.** 1.3, 1.7.
+
+**Revisar.**
+- Abrir la app en el móvil, poner la alineación, arrancar el reloj y hacer dos cambios.
+- Bloquear la pantalla un minuto, desbloquear y comprobar que el reloj sigue bien.
+- Pausar, terminar el periodo, deshacerlo y comprobar los minutos y los colores.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new live-match
+Paso 1.8 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
+Objetivo: registrar un partido en directo con el motor de eventos de 1.3 (D-11).
+Entregables: alineación inicial; reloj con pausa y reanudación manuales, fin de periodo y
+deshacer fin de periodo; cambios en vivo; tiempo acumulado de cada jugador con color para los
+que menos llevan (no solo por color); wake lock; el reloj sobrevive a recargas y al bloqueo de
+pantalla porque se calcula desde instantes guardados. Las reglas de cambios avisan, no
+bloquean (D-10). Comprobación con el MCP de Playwright en ancho de móvil.
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+
+---
+
+## [ ] 1.9 · Goles en vivo y correcciones manuales
+
+**Objetivo.** Apuntar goles y corregir cambios olvidados con un minuto manual.
+
+**Cambio SDD.** `match-corrections`
+
+**Entregables.**
+- Goles en vivo y marcador; correcciones como eventos nuevos.
+
+**Depende de.** 1.4, 1.8.
+
+**Revisar.**
+- Abrir la app en el móvil y apuntar un gol propio (de un invitado) y uno del rival.
+- Añadir después del partido un cambio olvidado con su minuto y comprobar los minutos recalculados.
+- Comprobar que una corrección fuera de las reglas avisa pero se guarda.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new match-corrections
+Paso 1.9 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
+Objetivo: apuntar goles en vivo y corregir cambios olvidados con un minuto manual (D-11, D-13).
+Entregables: botones de gol propio (goleador, también invitados) y gol rival; marcador en
+vivo; cambios añadidos después con su minuto; toda corrección es un evento nuevo, nunca una
+edición ni un borrado. Las reglas de cambios avisan, nunca bloquean las correcciones (D-10).
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+
+---
+
+## [ ] 1.10 · Informe de minutos en PDF
+
+**Objetivo.** Generar el informe en el cliente y compartirlo (D-14).
+
+**Cambio SDD.** `minutes-report`
+
+**Entregables.**
+- PDF con resultado, goleadores y minutos por jugador.
+- Compartir con la Web Share API; descarga como alternativa.
+- Elección de la librería de PDF registrada en `docs/DECISIONS.md`.
+
+**Depende de.** 1.9.
+
+**Revisar.**
+- Abrir la app en el móvil, terminar un partido y compartir el PDF por WhatsApp.
+- Abrir el PDF y comprobar resultado, goleadores y minutos.
+- En el ordenador, comprobar que el PDF se descarga.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new minutes-report
+Paso 1.10 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
+Objetivo: informe de minutos del partido en PDF, generado en el cliente y compartible (D-14).
+Antes de nada, propónme dos o tres librerías de PDF para el cliente con sus pros y contras y
+registra la elegida en docs/DECISIONS.md solo cuando yo la confirme.
+Entregables: PDF con resultado, goleadores y minutos por jugador, generado sin conexión;
+compartir con la Web Share API con archivo (WhatsApp) y descarga como alternativa.
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+
+---
+
+## [ ] 1.11 · Copias de seguridad
+
+**Objetivo.** Copias periódicas de la base de datos de producción y ensayo de restauración,
+antes de cargar datos reales de menores.
+
+**Cambio SDD.** `backups`
+
+**Entregables.**
+- Copia programada en la UE y un ensayo de restauración documentado.
+
+**Depende de.** 0.5, 1.5.
+
+**Revisar.**
+- Ver la última copia y su fecha.
+- Seguir el ensayo de restauración documentado en un entorno de prueba y comprobar los datos.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new backups
+Paso 1.11 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
+Objetivo: copias periódicas de la base de datos de producción y ensayo de restauración, antes
+de cargar datos reales de menores.
+Antes de nada, propónme el mecanismo (según el plan de Supabase) con su coste. Las copias
+contienen datos de menores: deben quedar en la UE y con acceso restringido.
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+
+---
+
+# Fase 2 — Importador de la RFAF
+
+**Rama:** `feature-2-rfaf-importer`
+
+Al terminar esta fase un entrenador importa su plantilla y su calendario desde la RFAF
+(D-06). Reutiliza el adaptador del spike 0.6.
+
+## [ ] 2.1 · Selección del equipo
+
+**Objetivo.** Elegir delegación → competición → grupo → equipo desde una ruta de servidor.
+
+**Cambio SDD.** `rfaf-team-picker`
+
+**Entregables.**
+- Selector encadenado servido por el adaptador de 0.6 y probado con fixtures.
+
+**Depende de.** 0.6, 1.6.
+
+**Revisar.**
+- Abrir la app en el móvil y llegar a mi equipo: Granada → 4ª Andaluza → Grupo 4 → equipo.
+- Sin conexión con la RFAF, comprobar que aparece un aviso y la entrada manual sigue disponible.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new rfaf-team-picker
+Paso 2.1 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
+Es el primer paso de la Fase 2: trabaja en una rama nueva de fase, feature-2-rfaf-importer.
+Objetivo: elegir delegación → competición → grupo → equipo desde una ruta de servidor de
+Next.js (D-06).
+Entregables: selector que reutiliza el adaptador aislado de 0.6 (src/infrastructure/rfaf/),
+probado con sus fixtures; ningún tipo de la RFAF sale del adaptador (D-04); una petición por
+elección del usuario, sin rastreo; si la RFAF falla, la entrada manual sigue disponible.
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+
+---
+
+## [ ] 2.2 · Importar plantilla y calendario
+
+**Objetivo.** Copiar una vez nombre, dorsal y calendario a nuestra base de datos.
+
+**Cambio SDD.** `rfaf-import`
+
+**Entregables.**
+- Importación de servidor de plantilla y calendario probada con fixtures.
+
+**Depende de.** 2.1, 1.7.
+
+**Revisar.**
+- Importar mi equipo y comparar la plantilla y el calendario con la web de la RFAF.
+- Comprobar que, tras importar, la app funciona sin volver a consultar la RFAF.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new rfaf-import
+Paso 2.2 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
+Objetivo: copiar una vez la plantilla (nombre y dorsal) y el calendario del equipo elegido a
+nuestra base de datos (D-06), con el adaptador de 0.6.
+Entregables: importación de servidor probada con fixtures; después la app solo lee nuestra base
+de datos; solo los campos mínimos (datos de menores). Plantéame en qué equipación se guarda el
+dorsal importado (D-08).
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+
+---
+
+## [ ] 2.3 · Actualizar desde la RFAF
+
+**Objetivo.** Refresco opcional, lanzado por el usuario, de calendario y plantilla sin
+pisar los datos propios.
+
+**Cambio SDD.** `rfaf-refresh`
+
+**Entregables.**
+- Botón «Actualizar desde la RFAF» con vista previa de los cambios.
+
+**Depende de.** 2.2.
+
+**Revisar.**
+- Pulsar «Actualizar desde la RFAF» y revisar la vista previa antes de aplicar.
+- Comprobar que los partidos jugados y sus minutos no cambian.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new rfaf-refresh
+Paso 2.3 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
+Objetivo: botón «Actualizar desde la RFAF», lanzado solo por el usuario, que refresca
+calendario y plantilla (D-06).
+Entregables: nunca pisa datos propios (partidos jugados, eventos, cambios manuales); muestra
+qué cambia antes de aplicarlo. Plantéame las reglas de fusión antes de implementarlas.
+Sin refrescos automáticos ni programados.
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+
+---
+
+# Fase 3 — Sin conexión y PWA
+
+**Rama:** `feature-3-offline-pwa`
+
+Al terminar esta fase la app se instala en el móvil y el partido en vivo funciona sin
+cobertura (D-12).
+
+## [ ] 3.1 · PWA instalable
+
+**Objetivo.** Manifiesto, iconos y service worker; la interfaz del partido carga sin red.
+
+**Cambio SDD.** `pwa`
+
+**Entregables.**
+- Manifiesto, iconos y service worker con la estrategia de caché acordada.
+
+**Depende de.** 1.10.
+
+**Revisar.**
+- Abrir la app en el móvil, instalarla en la pantalla de inicio y abrirla desde el icono.
+- Activar el modo avión y comprobar que la pantalla del partido carga.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new pwa
+Paso 3.1 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
+Es el primer paso de la Fase 3: trabaja en una rama nueva de fase, feature-3-offline-pwa.
+Objetivo: app instalable en el móvil con manifiesto, iconos y service worker; la interfaz del
+partido carga sin red (D-12). Plantéame la estrategia de caché antes de implementarla.
+Usa la skill mobile-native para la sensación nativa.
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+
+---
+
+## [ ] 3.2 · Almacén local de eventos
+
+**Objetivo.** Adaptador de IndexedDB para el puerto de eventos del paso 1.3.
+
+**Cambio SDD.** `local-event-store`
+
+**Entregables.**
+- Partido completo registrado sin conexión.
+
+**Depende de.** 3.1.
+
+**Revisar.**
+- Con el modo avión activado, registrar un partido completo con cambios y goles.
+- Cerrar y volver a abrir la app sin conexión y comprobar que el partido sigue intacto.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new local-event-store
+Paso 3.2 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
+Objetivo: adaptador de IndexedDB (p. ej., Dexie) para el puerto del almacén de eventos de 1.3 (D-12).
+Entregables: los eventos se escriben primero en local y el partido nunca espera a la red; un
+partido completo se registra sin conexión y sobrevive a recargas. El dominio no cambia.
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+
+---
+
+## [ ] 3.3 · Sincronización
+
+**Objetivo.** Subir los eventos pendientes al volver la red, con un único dispositivo por
+partido.
+
+**Cambio SDD.** `event-sync`
+
+**Entregables.**
+- Cola de envío idempotente y estado visible de sincronización.
+
+**Depende de.** 3.2.
+
+**Revisar.**
+- Registrar un partido sin conexión, desactivar el modo avión y ver el estado «sincronizado».
+- Abrir el mismo partido en otro dispositivo y comprobar que los minutos coinciden.
+- Cortar la red a mitad del envío y comprobar que no se duplican eventos.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new event-sync
+Paso 3.3 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
+Objetivo: subir a Supabase los eventos pendientes al volver la red (D-12).
+Entregables: cola de envío idempotente (reintentar no duplica eventos); un único dispositivo
+registra cada partido, así que no hay fusiones; estado de sincronización visible para el
+entrenador. Plantéame cómo se asigna y se libera el dispositivo de un partido.
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+
+---
+
+# Fase 4 — Familias y estadísticas
+
+**Rama:** `feature-4-families-stats`
+
+## [ ] 4.1 · Enlace secreto de familias
+
+**Objetivo.** Vista de solo lectura por equipo con token regenerable (D-07).
+
+**Cambio SDD.** `family-link`
+
+**Entregables.**
+- Enlace `/familias/<token>` de solo lectura con el calendario y regeneración del token.
+
+**Depende de.** 1.7, 0.5.
+
+**Revisar.**
+- Abrir el enlace de familias en un móvil sin sesión y ver el calendario.
+- Regenerar el token y comprobar que el enlace antiguo deja de funcionar.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new family-link
+Paso 4.1 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
+Es el primer paso de la Fase 4: trabaja en una rama nueva de fase, feature-4-families-stats.
+Objetivo: enlace secreto de solo lectura por equipo (p. ej., /familias/<token>) (D-07).
+Entregables: token largo y aleatorio, regenerable por el entrenador o el administrador (el
+anterior deja de funcionar al instante); sin login; muestra el calendario; páginas no
+indexables. Nada de usuario y contraseña compartidos.
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+
+---
+
+## [ ] 4.2 · Estadísticas del equipo
+
+**Objetivo.** Minutos y goles acumulados por jugador en la temporada.
+
+**Cambio SDD.** `team-stats`
+
+**Entregables.**
+- Estadísticas de temporada para el entrenador y, según D-16, para las familias.
+- Cierra D-16.
+
+**Depende de.** 4.1.
+
+**Revisar.**
+- Abrir las estadísticas y comprobar a mano los minutos de un jugador en dos partidos.
+- Abrir el enlace de familias y comprobar que muestra solo lo acordado en D-16.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new team-stats
+Paso 4.2 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
+Antes de nada, pídeme que cierre D-16 (qué estadísticas ven las familias) y regístralo en
+docs/DECISIONS.md con mi respuesta; no sigas sin ella.
+Objetivo: minutos y goles acumulados por jugador en la temporada, para el entrenador y, según
+D-16, en el enlace de familias (D-07).
+Entregables: estadísticas derivadas de los eventos de los partidos, nunca guardadas a mano.
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+
+---
+
+## Candidatas
+
+Lista sin orden. Se priorizan más adelante. Al convertir una en paso, recibe la plantilla
+completa, incluidos Revisar y Prompt de arranque.
+
+- [ ] **Foto de la ficha federativa.** Requiere cerrar antes D-17.
+- [ ] **Clasificación del grupo** desde la RFAF (`NFG_VisClasificacion`).
+- [ ] **Exportar a CSV** los minutos de la temporada.
+
+---
+
+# Registro de desviaciones
+
+| Fecha | Paso | Qué cambió | Por qué |
+|---|---|---|---|
+| 2026-12-03 | Fases 0–4 | Nuevo orden: despliegue (0.5) y spike del importador de la RFAF (0.6) pasan a la Fase 0; copias de seguridad pasan a 1.11; el importador pasa a ser la Fase 2 y el modo sin conexión la Fase 3; familias y estadísticas, Fase 4. Se elimina la fase de Producción y su E2E de humo se integra en 0.5 como prueba de humo de la URL desplegada. | El usuario pidió desplegar pronto para probar cada fase en una URL real, y adelantar el importador de la RFAF porque sin datos la app no sirve y el importador es la parte con más riesgo. |
