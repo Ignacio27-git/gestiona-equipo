@@ -116,7 +116,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
-## [ ] 0.2 · Esqueleto Next.js y herramientas
+## [x] 0.2 · Esqueleto Next.js y herramientas
 
 **Objetivo.** Proyecto Next.js con TypeScript estricto, ESLint, Vitest y Playwright, sin
 lógica de negocio.
