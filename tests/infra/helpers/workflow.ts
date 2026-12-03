@@ -56,3 +56,24 @@ export function stepUsing(text: string, action: string): string {
   }
   return body.join("\n");
 }
+
+/** Names of the jobs under `jobs:`, in file order. */
+export function jobNames(text: string): string[] {
+  return topLevelBlock(text, "jobs")
+    .split("\n")
+    .map((line) => /^ {2}([\w-]+):\s*$/.exec(line)?.[1])
+    .filter((name): name is string => name !== undefined);
+}
+
+/** Text of one job (header line excluded), up to the next job. Empty when the job does not exist. */
+export function jobBlock(text: string, name: string): string {
+  const lines = topLevelBlock(text, "jobs").split("\n");
+  const start = lines.findIndex((line) => line === `  ${name}:`);
+  if (start === -1) return "";
+  const body: string[] = [];
+  for (const line of lines.slice(start + 1)) {
+    if (line.trim() !== "" && line.search(/\S/) <= 2) break;
+    body.push(line);
+  }
+  return body.join("\n");
+}
