@@ -32,8 +32,9 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 | D-20 | Versionar `AGENTS.md` | Tomada | 2026-12-03 |
 | D-21 | Herramientas del esqueleto (paso 0.2) | Tomada | 2026-12-03 |
 | D-22 | Cache Components de Next.js | Abierta | Fase de familias |
-| D-23 | Raíz de composición de la aplicación | Abierta | Paso 0.3 o 1.5 |
+| D-23 | Raíz de composición de la aplicación | Abierta | Paso 1.5 |
 | D-24 | Interfaz limitada a tipos del dominio | Abierta | Paso 1.6 |
+| D-25 | Supabase local y migraciones (paso 0.3) | Tomada | 2026-12-03 |
 
 ---
 
@@ -173,6 +174,19 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 - **Alternativas descartadas.** `eslint-plugin-boundaries` (dependencia extra); la regla base `no-restricted-imports` (no distingue `import type`); un archivo de ejemplo que infringe las reglas dentro de `src/` (rompería `pnpm lint`).
 - **Consecuencias.** Las reglas de arquitectura fallan en `pnpm lint` y están protegidas por `pnpm test`. El tamaño del PR superó el umbral de 400 líneas con la excepción autorizada por D-01.
 
+### D-25 · Supabase local y migraciones (paso 0.3)
+
+- **Contexto.** El paso 0.3 levanta el stack local de Supabase y fija las convenciones de migraciones y de variables de entorno. No hay tablas de dominio todavía.
+- **Decisión.**
+  - CLI de Supabase como `devDependency` con versión exacta (`supabase@3.5.0`; se exige 3.x ≥ 3.3.0 porque `supabase config convert` aparece en 3.1 y las versiones recientes generan `config.jsonc`). Los scripts `db:start`, `db:stop`, `db:reset` y `db:status` llaman a ese binario local (pnpm añade `node_modules/.bin` al PATH del script). No hay `minimumReleaseAgeExclude` para `supabase`.
+  - `supabase/config.toml` (generado por `supabase init`, convertido de `config.jsonc` y sin comentarios de plantilla): `project_id = "gestiona-equipo"`, puertos por defecto (API 54321, base de datos 54322, Studio 54323, correo de pruebas 54324), Postgres 17, registro público desactivado (`enable_signup = false`, D-05), `analytics` y `storage` desactivados (sin fotos ni documentos hasta cerrar D-17) y semilla desactivada hasta el paso 1.6 (solo datos ficticios, D-17). Los secretos solo se escriben como `env(...)`.
+  - Primera migración (`baseline`): esquema `app_private` (no expuesto por la API: no está en `[api] schemas` y se le retiran los permisos a `anon` y `authenticated`) y la función `app_private.set_updated_at()` para disparadores, con `search_path` vacío y sin `EXECUTE` para los roles de la API. Sin tablas de dominio.
+  - Nombres de migración `<14 dígitos UTC>_<snake_case>.sql`. Toda tabla creada en `public` debe activar RLS en el mismo archivo; una prueba estática lo comprueba (límites: no entiende SQL dinámico ni `create table ... as`).
+  - Variables de entorno solo de servidor: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` y `SUPABASE_SECRET_KEY` (claves nuevas `sb_publishable_`/`sb_secret_`), nunca con `NEXT_PUBLIC_`. `.env.example` solo lleva los nombres.
+  - Las pruebas estáticas de `tests/infra/` (sin Docker ni red) protegen todo lo anterior; `pnpm test` las ejecuta.
+- **Alternativas descartadas.** CLI global (versión distinta en cada máquina); `config.jsonc` (el resto del ecosistema y la documentación usan TOML); nombres `NEXT_PUBLIC_` (exponen claves al navegador); tablas de dominio ya (no hay paso que las use; cada tabla llega con su paso); dependencia de un analizador TOML o SQL (una función pequeña basta para estos archivos).
+- **Consecuencias.** `pnpm db:start` necesita Docker. Las claves locales salen de `pnpm exec supabase status -o env` y se copian a `.env.local` (ignorado). Las migraciones siguientes añaden su RLS en el mismo archivo. Postgres alojado: la versión por defecto de los proyectos nuevos no se ha comprobado todavía contra la 17 local; se vuelve a comprobar en el paso 0.5 (con `SHOW server_version;`) antes de crear el proyecto. Los puertos por defecto chocan con cualquier otro proyecto de Supabase local que esté levantado: hay que pararlo antes de `pnpm db:start`. D-23 pasa al paso 1.5. El CLI 3.5.0 llama `[local_smtp]` a la sección del servidor de correo de pruebas que antes se llamaba `[inbucket]`.
+
 ---
 
 ## Abiertas
@@ -186,5 +200,5 @@ Sin resultado decidido. Cada una se cierra en el paso indicado. No se adelanta e
 | D-18 | Cuentas de los entrenadores | Una cuenta por entrenador o una cuenta compartida del club | Abierta | Paso 1.5 |
 | D-19 | Permiso de la RFAF | Si se solicita autorización para el importador y cómo | Abierta | Paso 0.6 |
 | D-22 | Cache Components de Next.js | El esqueleto los deja desactivados (no hay datos que cachear). Revisar si compensan cuando haya páginas de lectura, como el enlace de las familias | Abierta | Fase de familias |
-| D-23 | Raíz de composición de la aplicación | `src/app/` no puede importar `@/infrastructure`, pero alguien debe ensamblar adaptadores y casos de uso. Dónde vive esa raíz (carpeta propia, módulo de servidor en `src/application`, otra) queda por decidir | Abierta | Paso 0.3 o 1.5 |
+| D-23 | Raíz de composición de la aplicación | `src/app/` no puede importar `@/infrastructure`, pero alguien debe ensamblar adaptadores y casos de uso. Dónde vive esa raíz (carpeta propia, módulo de servidor en `src/application`, otra) queda por decidir. El paso 0.3 no la necesita (no toca `src/`), así que se decide al conectar la primera pieza real, en el paso 1.5 | Abierta | Paso 1.5 |
 | D-24 | Interfaz limitada a tipos del dominio | La regla actual solo deja a `src/app/` importar tipos de `@/domain`; puede ser estricta para ayudas de formato. Revisar al construir la primera interfaz | Abierta | Paso 1.6 |
