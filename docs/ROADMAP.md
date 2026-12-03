@@ -145,8 +145,6 @@ lógica de negocio.
 /gentle-sdd-new app-skeleton
 Paso 0.2 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
 Trabaja en la rama de la Fase 0: feature-0-foundations.
-Antes de nada, pídeme que cierre D-20 (versionar o no AGENTS.md) y regístralo en
-docs/DECISIONS.md con mi respuesta; no sigas sin ella.
 Objetivo: esqueleto Next.js 16 (App Router) + React 19 + TypeScript estricto + Tailwind 4 con
 pnpm y Node 22 (.nvmrc y packageManager), ESLint, Vitest + Testing Library y Playwright, sin
 lógica de negocio (D-03).
@@ -157,7 +155,16 @@ Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
 ```
 
-**Notas:**
+**Notas:** 2026-12-03 · Implementado en `feature-0-foundations` (cambio SDD `app-skeleton`, 6 commits, un PR).
+- Versiones: `create-next-app@16.5.0` (Next 16.5.0, React 19.3.1, Tailwind 4.3.3, TypeScript 6.0.3, ESLint 10.16, Vitest 5.1.2, Playwright 1.65.2). `create-next-app` acepta `--skip-install`, `--no-agent-feedback`, `--no-cache-components` y `--no-react-compiler`, y escribe `pnpm-workspace.yaml` con `allowBuilds`.
+- `allowBuilds`: `sharp` y `unrs-resolver` en `false` (la instalación no los necesita). `pnpm install --frozen-lockfile` termina en 0. `minimumReleaseAge` queda por defecto; pnpm añadió solo las versiones exactas de Next 16.5.0 a `minimumReleaseAgeExclude`.
+- Tailwind: el esqueleto de 16.5 usa `@tailwindcss/turbopack` (reglas en `next.config.ts`), no `@tailwindcss/postcss`. Se mantiene tal cual y la compilación genera las clases.
+- `next typegen` existe y genera `next-env.d.ts` y los tipos de rutas, por eso `typecheck` es `next typegen && tsc --noEmit`.
+- `next dev` no modifica `AGENTS.md` tras el puntero a `CLAUDE.md`. Responde 200 en `/`.
+- RED→GREEN: `page.test.tsx` falló contra la página de ejemplo y pasó tras reescribirla; `home.spec.ts` se vio fallar con un texto incorrecto y luego pasar; las 14 reglas prohibidas de `layer-boundaries.test.ts` fallaron sin reglas en ESLint y pasaron al añadirlas. Quitar una regla hace fallar `pnpm test`.
+- Tamaño: unas 660 líneas añadidas sin contar `pnpm-lock.yaml`; supera el umbral de 400 líneas (excepción de D-01).
+- Decisiones: D-20 cerrada; abiertas D-22 (Cache Components), D-23 (raíz de composición) y D-24 (interfaz solo con tipos del dominio).
+- Pendiente para la persona: ejecutar `/gentle-sdd-init` para activar Strict TDD con las herramientas ya instaladas.
 
 ---
 
@@ -1035,3 +1042,7 @@ completa, incluidos Revisar y Prompt de arranque.
 | Fecha | Paso | Qué cambió | Por qué |
 |---|---|---|---|
 | 2026-12-03 | Fases 0–4 | Nuevo orden: despliegue (0.5) y spike del importador de la RFAF (0.6) pasan a la Fase 0; copias de seguridad pasan a 1.11; el importador pasa a ser la Fase 2 y el modo sin conexión la Fase 3; familias y estadísticas, Fase 4. Se elimina la fase de Producción y su E2E de humo se integra en 0.5 como prueba de humo de la URL desplegada. | El usuario pidió desplegar pronto para probar cada fase en una URL real, y adelantar el importador de la RFAF porque sin datos la app no sirve y el importador es la parte con más riesgo. |
+| 2026-12-03 | 0.2 | El PR supera el umbral de 400 líneas (unas 660 añadidas, sin contar `pnpm-lock.yaml`) y se entrega como un único PR de 6 commits. | Excepción de tamaño autorizada de antemano por D-01; un PR por fase. |
+| 2026-12-03 | 0.2 | `typecheck` es `next typegen && tsc --noEmit` en lugar de `tsc --noEmit`. | Los tipos de rutas y `next-env.d.ts` se generan y no se versionan; sin `typegen` falla en un clon limpio. |
+| 2026-12-03 | 0.2 | Tras el diseño se añadieron la prohibición de importaciones con `../` en `src/`, la prohibición del reloj en `src/domain/` y la regla de que `src/app/` no importa `@/infrastructure`. | Confirmado por el usuario el 2026-12-03 (regla 5 de `CLAUDE.md`). La raíz de composición queda abierta (D-23). |
+| 2026-12-03 | 0.2 | Tailwind se compila con `@tailwindcss/turbopack`, no con `@tailwindcss/postcss` como decía la especificación; y pnpm añadió Next 16.5.0 a `minimumReleaseAgeExclude`. | Es lo que genera `create-next-app@16.5.0`; se mantiene el esqueleto oficial. Next 16.5.0 es una versión demasiado reciente para la política por defecto. |

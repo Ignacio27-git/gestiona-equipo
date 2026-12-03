@@ -29,7 +29,11 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 | D-17 | Foto de la ficha federativa y privacidad | Abierta | Candidatas |
 | D-18 | Cuentas de entrenadores: individuales o compartidas | Abierta | Paso 1.5 |
 | D-19 | Solicitar permiso a la RFAF | Abierta | Paso 0.6 |
-| D-20 | Versionar o no `AGENTS.md` | Abierta | Paso 0.2 |
+| D-20 | Versionar `AGENTS.md` | Tomada | 2026-12-03 |
+| D-21 | Herramientas del esqueleto (paso 0.2) | Tomada | 2026-12-03 |
+| D-22 | Cache Components de Next.js | Abierta | Fase de familias |
+| D-23 | Raíz de composición de la aplicación | Abierta | Paso 0.3 o 1.5 |
+| D-24 | Interfaz limitada a tipos del dominio | Abierta | Paso 1.6 |
 
 ---
 
@@ -49,6 +53,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
   - **Formato de este registro.** Índice en tabla más entradas largas (contexto, decisión, alternativas, consecuencias). El índice permite ver todas las decisiones de un vistazo; las entradas largas conservan el porqué y lo que se descartó, que en una sola fila de tabla se pierde.
 - **Alternativas descartadas.** Artefactos en `openspec/` o híbridos: duplican la fuente de verdad. Registro de decisiones solo en tabla (formato de proyectos anteriores): pierde el contexto y las alternativas.
 - **Consecuencias.** Trazabilidad y revisión humana en cada paso. El repositorio no lleva carpetas de artefactos SDD. Cada paso declara cómo se revisa.
+- **Aclaración (2026-12-03, paso 0.2).** Se versiona `openspec/config.yaml` con `sdd.artifact_store: engram`. Ese archivo solo indica dónde están los artefactos y nunca guarda ninguno. Sin él, `gentle-ai sdd-status` usa `openspec` por defecto, no encuentra el cambio y bloquea las fases. Se aplica a este proyecto y a todos los siguientes.
 
 ### D-02 · Idioma de la documentación y del código
 
@@ -148,6 +153,26 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 - **Alternativas descartadas.** Partir de su código.
 - **Consecuencias.** Todo el código se escribe desde cero.
 
+### D-20 · Versionar `AGENTS.md`
+
+- **Contexto.** Abierta desde el paso 0.1 y cerrada en el paso 0.2. Las versiones recientes de `create-next-app` pueden generar un `AGENTS.md` con instrucciones para agentes.
+- **Decisión.** `AGENTS.md` se versiona en el repositorio (confirmación del usuario el 2026-12-03).
+- **Alternativas descartadas.** Ignorarlo en `.gitignore` como archivo local de cada persona.
+- **Consecuencias.** Cualquier agente que lea `AGENTS.md` recibe las mismas reglas del proyecto. Debe mantenerse alineado con `CLAUDE.md`, que sigue siendo la guía principal; si se cambia una regla en uno, se revisa el otro en el mismo commit. `CLAUDE.md` empieza con `@AGENTS.md`, así que Claude Code también carga las reglas de Next.js que `next dev` mantiene en `AGENTS.md`; el puntero de `AGENTS.md` a `CLAUDE.md` es un enlace normal (sin `@`) para no crear un bucle de importación.
+
+### D-21 · Herramientas del esqueleto (paso 0.2)
+
+- **Contexto.** El paso 0.2 fija las herramientas con las que se construye el resto. Se generó con `create-next-app@16.5.0` y se aplicaron las decisiones confirmadas del paso.
+- **Decisión.**
+  - Node `>=22.22.2` y `pnpm@11.25.0` fijados (`.nvmrc`, `engines`, `packageManager`); `minimumReleaseAge` de pnpm se mantiene por defecto; sin Prettier.
+  - TypeScript `~6.0` con `strict`, `noUncheckedIndexedAccess`, `noImplicitOverride` y `noFallthroughCasesInSwitch`; alias `@/*` → `src/*`.
+  - `lint` ejecuta `eslint` (no `next lint`); `typecheck` ejecuta `next typegen && tsc --noEmit` porque los tipos de rutas se generan y no se versionan.
+  - Vitest con jsdom y Testing Library; Playwright solo con Chromium móvil (Pixel 7), contra `pnpm build && pnpm start` en el puerto 3100.
+  - Reglas de capas con `@typescript-eslint/no-restricted-imports` por carpeta, sin dependencias nuevas, probadas con ESLint desde Vitest. Entre carpetas solo se importa con `@/`; `../` está prohibido en `src/`. El dominio no puede usar `Date.now()` ni `new Date()` sin argumentos.
+  - Sin `next/font` ni imágenes de ejemplo: lo visual lo deciden los pasos D.1 y D.2.
+- **Alternativas descartadas.** `eslint-plugin-boundaries` (dependencia extra); la regla base `no-restricted-imports` (no distingue `import type`); un archivo de ejemplo que infringe las reglas dentro de `src/` (rompería `pnpm lint`).
+- **Consecuencias.** Las reglas de arquitectura fallan en `pnpm lint` y están protegidas por `pnpm test`. El tamaño del PR superó el umbral de 400 líneas con la excepción autorizada por D-01.
+
 ---
 
 ## Abiertas
@@ -160,4 +185,6 @@ Sin resultado decidido. Cada una se cierra en el paso indicado. No se adelanta e
 | D-17 | Foto de la ficha federativa | Datos de menores: consentimiento de los padres para menores de 14 (LOPDGDD, art. 7), alojamiento en la UE, quién la ve y cuánto se conserva | Abierta | Candidatas |
 | D-18 | Cuentas de los entrenadores | Una cuenta por entrenador o una cuenta compartida del club | Abierta | Paso 1.5 |
 | D-19 | Permiso de la RFAF | Si se solicita autorización para el importador y cómo | Abierta | Paso 0.6 |
-| D-20 | `AGENTS.md` | Si se versiona en el repositorio o se ignora | Abierta | Paso 0.2 |
+| D-22 | Cache Components de Next.js | El esqueleto los deja desactivados (no hay datos que cachear). Revisar si compensan cuando haya páginas de lectura, como el enlace de las familias | Abierta | Fase de familias |
+| D-23 | Raíz de composición de la aplicación | `src/app/` no puede importar `@/infrastructure`, pero alguien debe ensamblar adaptadores y casos de uso. Dónde vive esa raíz (carpeta propia, módulo de servidor en `src/application`, otra) queda por decidir | Abierta | Paso 0.3 o 1.5 |
+| D-24 | Interfaz limitada a tipos del dominio | La regla actual solo deja a `src/app/` importar tipos de `@/domain`; puede ser estricta para ayudas de formato. Revisar al construir la primera interfaz | Abierta | Paso 1.6 |

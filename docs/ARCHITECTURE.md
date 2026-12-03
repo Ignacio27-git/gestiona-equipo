@@ -2,7 +2,7 @@
 
 Arquitectura hexagonal: núcleo de gestión puro en el centro, independiente de la fuente de los datos; los adaptadores de importación (entrada manual, RFAF) y de persistencia (Supabase, IndexedDB) quedan fuera. Fuente de verdad del plan: `docs/ROADMAP.md`.
 
-> **Estado.** Todavía no hay código. Todo lo de este documento está **planificado** y se confirma (o se corrige) en el paso que lo construye.
+> **Estado (paso 0.2).** Existe el esqueleto Next.js con las cuatro carpetas de capas y las reglas de dependencia comprobadas por ESLint. Todavía no hay lógica de negocio: lo demás de este documento está **planificado** y se confirma (o se corrige) en el paso que lo construye.
 
 ## Capas y reglas de dependencia
 
@@ -15,10 +15,10 @@ Las dependencias apuntan hacia dentro. Estas reglas son vinculantes.
 | Infraestructura | Adaptadores: Supabase, IndexedDB, importador RFAF, PDF | Aplicación, Dominio | UI |
 | UI | Páginas y componentes de Next.js | Aplicación; tipos del dominio | Adaptadores de servidor, claves secretas |
 
-- El dominio no lee el reloj: recibe los instantes como datos (D-04, D-11).
+- El dominio no lee el reloj: recibe los instantes como datos (D-04, D-11). ESLint prohíbe `Date.now()` y `new Date()` sin argumentos en `src/domain/`.
 - Ningún tipo de la RFAF sale de su adaptador; el importador entrega modelos del dominio (D-04, D-06).
 
-## Mapa de carpetas (planificado)
+## Mapa de carpetas (confirmado en el paso 0.2)
 
 | Ruta | Contenido |
 |---|---|
@@ -27,9 +27,24 @@ Las dependencias apuntan hacia dentro. Estas reglas son vinculantes.
 | `src/infrastructure/` | Adaptadores: `supabase/`, `local-store/` (IndexedDB), `rfaf/` (solo servidor), `pdf/` |
 | `src/app/` | Rutas y UI (App Router) |
 | `supabase/migrations/` | Migraciones versionadas |
-| `tests/e2e/` | Pruebas E2E con Playwright |
+| `tests/e2e/` | Pruebas E2E con Playwright (proyecto móvil de Chromium) |
+| `tests/architecture/` | Pruebas de las reglas de capas: ejecutan ESLint sobre código de ejemplo en memoria |
 
-Los tests unitarios viven junto al código (`*.test.ts(x)`). Los nombres finales se fijan en el paso 0.2.
+Los tests unitarios viven junto al código (`*.test.ts(x)`). En el paso 0.2 solo existen `src/app/` y las carpetas vacías (`.gitkeep`) de las tres capas; `supabase/` llega en el paso 0.3.
+
+## Reglas de importación comprobadas
+
+- Entre carpetas se importa siempre con el alias `@/` (`@/domain/...`). Las rutas relativas con `../` están prohibidas en `src/`; `./` solo sirve dentro de la misma carpeta.
+- Las reglas viven en `eslint.config.mjs` y fallan en `pnpm lint`. `tests/architecture/layer-boundaries.test.ts` las prueba con casos permitidos y prohibidos, de modo que quitar una regla hace fallar `pnpm test`.
+
+| Carpeta | Prohibido importar |
+|---|---|
+| `src/domain/` | `react`, `react-dom`, `next`, SDK de almacenamiento (`@supabase/*`, `dexie`, `idb`), `@/application`, `@/infrastructure`, `@/app`, rutas con `../`; también el reloj (`Date.now()`, `new Date()`) |
+| `src/application/` | `react`, `next`, SDK de almacenamiento, `@/infrastructure`, `@/app`, rutas con `../` |
+| `src/infrastructure/` | `react`, `react-dom`, `@/app`, rutas con `../` (`next/*` se permite: los adaptadores de servidor usarán `next/headers`) |
+| `src/app/` | `@/infrastructure`, rutas con `../`; de `@/domain` solo `import type` |
+
+`src/app/` no puede importar `@/infrastructure`: dónde se ensamblan los adaptadores (raíz de composición) es una decisión abierta (D-23, ver «Abierto»).
 
 ## Partido en vivo (planificado)
 
@@ -90,5 +105,8 @@ Nada de esto está decidido. No se adelanta en ningún documento.
 | Librería de PDF | Paso 1.10 |
 | Estrategia de caché del service worker | Paso 3.1 |
 | Permiso de la RFAF (D-19) | Paso 0.6 |
+| Raíz de composición (D-23): dónde `src/app/` ensambla los adaptadores sin importar `@/infrastructure` | Paso 0.3 o 1.5 |
+| Cache Components de Next.js (D-22, desactivado de momento) | Fase de familias |
+| Si limitar la UI a tipos del dominio es demasiado estricto para ayudas de formato (D-24) | Paso 1.6 |
 
 Ver también `docs/DECISIONS.md`.
