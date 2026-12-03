@@ -98,6 +98,14 @@ El spike del paso 0.6 crea el adaptador aislado (`src/infrastructure/rfaf/`); la
 - `app_private` es un esquema interno que la API no expone (no figura en `[api] schemas`). Toda tabla de `public` debe activar RLS en su migración; una prueba estática lo vigila.
 - Solo puede estar levantado un stack de Supabase local con los puertos por defecto: hay que parar el de otro proyecto (`supabase stop` en su carpeta) antes de `pnpm db:start`.
 
+## Integración continua (paso 0.4)
+
+- Flujo: `.github/workflows/ci.yml`, un único trabajo `verify` (D-26). Se ejecuta en `pull_request` y en `push` a `main`, con permisos `contents: read`.
+- Comandos, en orden: `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`.
+- Versiones: Node sale de `.nvmrc` y pnpm de `packageManager` en `package.json`; el flujo no repite ninguna.
+- Fuera de la CI: `pnpm test:e2e` (Playwright), Supabase y Docker, y cualquier secreto.
+- Guardia: `tests/infra/ci-workflow.test.ts` (con `tests/infra/helpers/workflow.ts`) comprueba el contrato del flujo sin red.
+
 ## Secretos y datos personales
 
 - Las claves solo existen en el entorno del servidor y nunca usan el prefijo `NEXT_PUBLIC_`.

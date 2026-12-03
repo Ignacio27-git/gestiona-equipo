@@ -242,7 +242,15 @@ Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
 ```
 
-**Notas:**
+**Notas:** 2026-12-03 · Implementado en `feature-0-foundations` (cambio SDD `ci-pipeline`, un PR). Decisión: D-26.
+- Construido: `.github/workflows/ci.yml` con el trabajo `verify` (instalación con `--frozen-lockfile`, lint, typecheck, test y build), disparado en `pull_request` y en `push` a `main`; prueba estática `tests/infra/ci-workflow.test.ts` con `tests/infra/helpers/workflow.ts` (lee el YAML como texto, sin dependencias nuevas).
+- Versiones de las acciones comprobadas el 2026-12-03 contra sus últimas publicaciones: `actions/checkout` v7 (7.0.1), `actions/setup-node` v7 (7.2.0), `pnpm/action-setup` v6 (6.1.1). Son mayores más nuevas que las previstas en el diseño (v6, v6 y v4). `pnpm/action-setup` v6 admite pnpm 11 leído de `packageManager` sin `version`.
+- Node se lee de `.nvmrc` (22); `engines` de `package.json` no se toca. `NEXT_TELEMETRY_DISABLED: "1"` en el trabajo.
+- RED→GREEN (Strict TDD): sin `ci.yml`, `tests/infra/ci-workflow.test.ts` falló 3 pruebas (existencia y dos sobre el flujo real; las de fixtures pasaron); tras crear el flujo pasaron las 15. Con el flujo creado, `pnpm lint`, `pnpm typecheck`, `pnpm test` (114 pruebas) y `pnpm build` en verde en local. Una ejecución de `pnpm test` en paralelo con la suite nueva falló un test de `layer-boundaries` (ESLint) y pasó al repetirlo solo; parece un agotamiento de tiempo intermitente, no relacionado.
+- Pendiente de la persona: hacer `push`, abrir el PR de la fase y comprobar que `verify` queda en verde (la prueba real de la CI). Protección de la rama (exigir `verify`) es un ajuste manual en GitHub.
+- Fuera de alcance, para el paso 0.5 o posterior: e2e en CI, `dependabot` y fijado por SHA.
+
+
 
 ---
 

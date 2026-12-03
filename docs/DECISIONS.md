@@ -35,6 +35,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 | D-23 | Raíz de composición de la aplicación | Abierta | Paso 1.5 |
 | D-24 | Interfaz limitada a tipos del dominio | Abierta | Paso 1.6 |
 | D-25 | Supabase local y migraciones (paso 0.3) | Tomada | 2026-12-03 |
+| D-26 | Integración continua (paso 0.4) | Tomada | 2026-12-03 |
 
 ---
 
@@ -186,6 +187,20 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
   - Las pruebas estáticas de `tests/infra/` (sin Docker ni red) protegen todo lo anterior; `pnpm test` las ejecuta.
 - **Alternativas descartadas.** CLI global (versión distinta en cada máquina); `config.jsonc` (el resto del ecosistema y la documentación usan TOML); nombres `NEXT_PUBLIC_` (exponen claves al navegador); tablas de dominio ya (no hay paso que las use; cada tabla llega con su paso); dependencia de un analizador TOML o SQL (una función pequeña basta para estos archivos).
 - **Consecuencias.** `pnpm db:start` necesita Docker. Las claves locales salen de `pnpm exec supabase status -o env` y se copian a `.env.local` (ignorado). Las migraciones siguientes añaden su RLS en el mismo archivo. Postgres alojado: la versión por defecto de Supabase es la 17, según el changelog de Supabase (https://supabase.com/changelog/46080-self-hosted-supabase-upgrading-from-pg-15-to-17-breaking-change), igual que la local. El paso 0.5 ejecuta igualmente `SHOW server_version;` sobre el proyecto alojado como comprobación final. Los puertos por defecto chocan con cualquier otro proyecto de Supabase local que esté levantado: hay que pararlo antes de `pnpm db:start`. D-23 pasa al paso 1.5. El CLI 3.5.0 llama `[local_smtp]` a la sección del servidor de correo de pruebas que antes se llamaba `[inbucket]`.
+
+### D-26 · Integración continua (paso 0.4)
+
+- **Contexto.** Hasta ahora ninguna puerta automática comprueba que la rama compila y pasa las pruebas; el paso 0.5 (despliegue) depende de ello.
+- **Decisión.**
+  - Un único flujo `.github/workflows/ci.yml` con un único trabajo `verify` en `ubuntu-latest` y `timeout-minutes: 15`. Se ejecuta en `pull_request` (todas las ramas) y en `push` a `main`; no se usa `pull_request_target`.
+  - Pasos en este orden: `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm test` y `pnpm build`. Cada uno es un paso aparte y el primero que falla detiene el trabajo.
+  - Las versiones salen del repositorio: Node con `node-version-file: .nvmrc` (22) y pnpm con `pnpm/action-setup` sin `version`, que lee `packageManager` (`pnpm@11.25.0`). `pnpm/action-setup` va antes de `actions/setup-node` para que `cache: pnpm` encuentre pnpm.
+  - Permisos `contents: read`, sin secretos. Concurrencia por flujo y referencia (`${{ github.workflow }}-${{ github.ref }}`); solo se cancelan las ejecuciones superadas de los PR, nunca las de `main`.
+  - Acciones fijadas por etiqueta mayor (`@vN`), sin `dependabot`. Versiones comprobadas el 2026-12-03 contra sus últimas publicaciones: `actions/checkout` v7 (7.0.1), `actions/setup-node` v7 (7.2.0) y `pnpm/action-setup` v6 (6.1.1; su documentación admite omitir `version` cuando `packageManager` declara pnpm 11 o superior).
+  - `NEXT_TELEMETRY_DISABLED: "1"` en el trabajo para que `next build` no envíe telemetría desde la CI.
+  - Una prueba estática en `tests/infra/ci-workflow.test.ts` (sin red ni dependencias nuevas, con `tests/infra/helpers/workflow.ts`) lee el flujo como texto y falla si se incumple cualquiera de las reglas anteriores.
+- **Alternativas descartadas.** Ejecutar `pnpm test:e2e` ahora (aún no hay flujos reales y exige instalar navegadores; se revisa en el paso 0.5); fijar acciones por SHA con `dependabot` (más mantenimiento del que compensa hoy); matriz de versiones de Node (el proyecto fija una); `pull_request_target` (corre con token de escritura sobre código de bifurcaciones); una dependencia de analizador YAML (una función pequeña basta, como en D-21 y D-25).
+- **Consecuencias.** El paso 0.5 revisa si se añade e2e o una prueba de humo. La protección de la rama (exigir `verify` antes de fusionar) es un ajuste manual en GitHub que hace la persona. La prueba de que la CI funciona es ver `verify` en verde en el PR de la fase tras el `push`. Las versiones mayores de las acciones se volverán a comprobar cuando haga falta actualizarlas; `.nvmrc` (22) y `engines` no se tocan.
 
 ---
 
