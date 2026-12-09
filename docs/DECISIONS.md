@@ -28,7 +28,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 | D-16 | Estadísticas visibles para las familias | Abierta | Paso 4.2 |
 | D-17 | Foto de la ficha federativa y privacidad | Abierta | Candidatas |
 | D-18 | Cuentas de entrenadores: individuales o compartidas | Abierta | Paso 1.5 |
-| D-19 | Solicitar permiso a la RFAF | Abierta | Paso 0.6 |
+| D-19 | Solicitar permiso a la RFAF | Tomada | 2026-12-09 |
 | D-20 | Versionar `AGENTS.md` | Tomada | 2026-12-03 |
 | D-21 | Herramientas del esqueleto (paso 0.2) | Tomada | 2026-12-03 |
 | D-22 | Cache Components de Next.js | Abierta | Fase de familias |
@@ -37,6 +37,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 | D-25 | Supabase local y migraciones (paso 0.3) | Tomada | 2026-12-03 |
 | D-26 | Integración continua (paso 0.4) | Tomada | 2026-12-03 |
 | D-27 | Despliegue en Vercel y Supabase (paso 0.5) | Tomada | 2026-12-09 |
+| D-28 | El administrador importa los equipos desde URLs de la RFAF | Tomada | 2026-12-09 |
 
 ---
 
@@ -92,6 +93,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 - **Decisión.** Robot de servidor. El usuario elige delegación → competición → grupo → equipo; se importan plantilla (nombre, dorsal) y calendario UNA vez a nuestra base de datos y después la app solo usa nuestra base de datos. Botón opcional «Actualizar desde la RFAF» para refrescar calendario y plantilla. **El usuario acepta el riesgo legal a sabiendas.** Mitigaciones: solo bajo demanda y por equipo, sin rastreo, ritmo bajo, User-Agent honesto, campos mínimos, importador aislado, entrada manual siempre disponible y, opcionalmente, pedir permiso a la RFAF (D-19).
 - **Alternativas descartadas.** Copiar y pegar o bookmarklet (demasiado difícil para entrenadores no técnicos); solo entrada manual.
 - **Consecuencias.** El importador puede romperse si cambia la web de la RFAF; se prueba con fixtures guardados y nunca bloquea el resto de la app.
+- **Modificada por D-28 (2026-12-09).** Ya no se navega delegación → competición → grupo → equipo: el administrador importa cada equipo a partir de las URLs de la RFAF.
 
 ### D-07 · Acceso de las familias con enlace secreto
 
@@ -155,6 +157,13 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 - **Decisión.** Se reutilizan ideas, nunca código: el repositorio no tiene licencia.
 - **Alternativas descartadas.** Partir de su código.
 - **Consecuencias.** Todo el código se escribe desde cero.
+
+### D-19 · Solicitar permiso a la RFAF
+
+- **Contexto.** Abierta desde D-06 y cerrada al empezar el paso 0.6, antes de la primera petición a `rfaf.es`. El `robots.txt` de la RFAF tiene `Disallow: /` para bots genéricos y el aviso legal prohíbe la reproducción sin autorización.
+- **Decisión.** No se solicita permiso a la RFAF (respuesta del usuario el 2026-12-09). El importador se apoya solo en las mitigaciones de D-06: bajo demanda y para un equipo, sin rastreo, a ritmo bajo, con un User-Agent honesto y con los campos mínimos, en código de servidor aislado. El uso es privado y cerrado dentro del club.
+- **Alternativas descartadas.** Pedir permiso y esperar la respuesta antes de hacer ninguna petición (bloquea el paso 0.6 sin plazo). Pedir permiso y seguir mientras tanto (el usuario prefiere no abrir esa vía).
+- **Consecuencias.** Se mantiene el riesgo legal que el usuario aceptó en D-06. Si la RFAF se opone o bloquea el acceso, el importador se desactiva y la app sigue funcionando con entrada manual (D-04). Las mitigaciones de D-06 dejan de ser opcionales: el adaptador las aplica y sus pruebas las comprueban.
 
 ### D-20 · Versionar `AGENTS.md`
 
@@ -222,6 +231,13 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
   - Hasta crear a mano el Environment `production`, los secretos y la variable `PRODUCTION_URL`, no se puede fusionar el PR (la fusión lanza las migraciones). `repository_dispatch` solo se dispara si el flujo está en la rama por defecto; si el primer despliegue no lo lanza, se usa `workflow_dispatch`.
   - Verificación en el paso: el CLI 3.5.0 exige `--remote` para que `db push` apunte al proyecto enlazado (por defecto es local) y `--yes` para cambios alojados; ver el registro de desviaciones del ROADMAP.
 
+### D-28 · El administrador importa los equipos desde URLs de la RFAF
+
+- **Contexto.** Durante el paso 0.6 la captura real se hizo con URLs que el usuario copió tras navegar a mano por rfaf.es: el calendario (`NFG_VisCalendario_Vis`, que trae todas las jornadas de la temporada) y el equipo (`NFG_VisEquipos`). Las páginas de listas (delegación, competición, grupo) no se capturaron. El usuario, como administrador (D-05), ya da de alta a mano a los entrenadores.
+- **Decisión.** El administrador carga cada equipo pegando las URLs de la RFAF del calendario y del equipo. El importador no navega por las páginas de listas. Modifica D-06 en ese punto; el resto de D-06 (importación única, mitigaciones, entrada manual) sigue vigente. Las URLs (con sus códigos públicos) se guardan para poder refrescar sin volver a navegar.
+- **Alternativas descartadas.** Navegación delegación → competición → grupo → equipo para cualquier entrenador (D-06 original): más peticiones por importación (de 10 a 15 frente a unas 4), más parsers frágiles y entrada de datos de menores sin control del administrador.
+- **Consecuencias.** El administrador controla qué equipos y qué datos entran. Una importación mide 4 peticiones (2 páginas y 2 redirecciones dentro del mismo host). Cada equipo nuevo y cada temporada (los códigos cambian) pasan por el administrador. Si en el futuro hace falta la navegación, se añade dentro del adaptador sin tocar el núcleo (D-04). Quién puede pulsar «Actualizar desde la RFAF» se decide en la Fase 2.
+
 ---
 
 ## Abiertas
@@ -233,7 +249,6 @@ Sin resultado decidido. Cada una se cierra en el paso indicado. No se adelanta e
 | D-16 | Estadísticas para las familias | Qué ven exactamente (minutos por jugador, goles, resultados) | Abierta | Paso 4.2 |
 | D-17 | Foto de la ficha federativa | Datos de menores: consentimiento de los padres para menores de 14 (LOPDGDD, art. 7), alojamiento en la UE, quién la ve y cuánto se conserva | Abierta | Candidatas |
 | D-18 | Cuentas de los entrenadores | Una cuenta por entrenador o una cuenta compartida del club | Abierta | Paso 1.5 |
-| D-19 | Permiso de la RFAF | Si se solicita autorización para el importador y cómo | Abierta | Paso 0.6 |
 | D-22 | Cache Components de Next.js | El esqueleto los deja desactivados (no hay datos que cachear). Revisar si compensan cuando haya páginas de lectura, como el enlace de las familias | Abierta | Fase de familias |
 | D-23 | Raíz de composición de la aplicación | `src/app/` no puede importar `@/infrastructure`, pero alguien debe ensamblar adaptadores y casos de uso. Dónde vive esa raíz (carpeta propia, módulo de servidor en `src/application`, otra) queda por decidir. El paso 0.3 no la necesita (no toca `src/`), así que se decide al conectar la primera pieza real, en el paso 1.5 | Abierta | Paso 1.5 |
 | D-24 | Interfaz limitada a tipos del dominio | La regla actual solo deja a `src/app/` importar tipos de `@/domain`; puede ser estricta para ayudas de formato. Revisar al construir la primera interfaz | Abierta | Paso 1.6 |
