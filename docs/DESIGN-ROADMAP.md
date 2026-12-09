@@ -19,7 +19,7 @@ Pasos de diseño `D.n` de la Fase D de `docs/ROADMAP.md`. Aquí se anota el prog
 
 ---
 
-## [ ] D.1 · Dirección visual
+## [~] D.1 · Dirección visual
 
 **Objetivo.** Personalidad, referencias, tipografía y color con `impeccable`.
 
@@ -57,6 +57,30 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 ```
 
 **Notas:**
+- 2026-12-09. `PRODUCT.md` escrito con las respuestas del usuario: entrenadores titulados del club, trato de tú cercano y deportivo, sin colores ni escudo del club.
+- Pantalla de referencia acordada antes de diseñar: interactiva, 12 convocados (7 + 5), F7 2×30', y para cada jugador, minutos jugados (dato principal) y diferencia con el reparto justo (dato secundario). Reparto justo = tiempo transcurrido × jugadores en el campo ÷ convocados.
+- Ronda de decisión con `impeccable`: el sorteo asignó «Ficha técnica», y se ofrecieron también «Pizarra táctica», «Talonario de cupones», «Panel de salidas» y el estándar de la categoría. **El usuario eligió «Pizarra táctica»** (D-29).
+- `docs/design/reference.html` es un prototipo autocontenido con datos ficticios.
+  - Los minutos de partida salen de reproducir un acta sembrada.
+  - Reloj real con pausa y fin de periodo.
+  - Un cambio se hace tocando un jugador del banquillo y luego uno del campo, y las fichas se intercambian.
+  - Gol propio con selector de goleador y gol del rival.
+  - Cada acción se puede deshacer y queda en el acta como corrección.
+  - Selector de tema: automático, claro u oscuro, o `?theme=` en la URL.
+- Fuente Archivo variable (anchura 62–125 %, licencia OFL) alojada en `docs/design/fonts/`.
+- Comprobación con el MCP de Playwright a 390 px (y sin desbordamiento hasta 360 px) y a 1440 px, en claro y oscuro, con el flujo de cambio. Capturas en `docs/design/evidence/d1-*.png`.
+- Revisión final independiente (`impeccable-finish-reviewer`): dos rondas de correcciones y veredicto «ship». Se corrigieron:
+  - contraste de los minutos;
+  - deltas calculados con las cifras que se muestran;
+  - amarillo reservado para «necesita minutos»;
+  - anillo discontinuo como señal de forma;
+  - barras de la tabla retiradas;
+  - acta coherente con los minutos;
+  - fondo oscuro de pizarra;
+  - aviso de deshacer que tapaba el banquillo;
+  - botón de cambio activo.
+- Pendiente para el paso 1.8: el umbral de «necesita minutos» (provisional: 40 % del reparto justo, mínimo 2') y si el cambio admite arrastrar o pulsación larga.
+- Pendiente de la revisión del usuario: abrir la referencia en el móvil a pleno sol y confirmar la dirección en `DESIGN.md`.
 
 ---
 
@@ -101,3 +125,6 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 | Fecha | Paso | Qué cambió | Por qué |
 |---|---|---|---|
+| 2026-12-09 | D.1 | La pantalla de referencia es un prototipo interactivo (reloj, cambios, goles, deshacer y acta), no una maqueta estática. Además de los entregables pedidos, añade una tabla de minutos y el acta del partido (bajo el campo en el móvil y en columna lateral en escritorio). | El usuario eligió una referencia interactiva para probar el pulgar a pie de campo. La tabla y el acta muestran el modelo de eventos (D-11). |
+| 2026-12-09 | D.1 | Las comprobaciones de 390 px se hicieron con una ventana de 405 px, porque el navegador de escritorio de Playwright reserva 15 px para la barra de desplazamiento. También se comprobó que no hay desbordamiento a 360 px. | Así el contenido mide 390 px, como en un móvil, donde la barra de desplazamiento no ocupa sitio. |
+| 2026-12-09 | D.1 | `PRODUCT.md` y `DESIGN.md` mantienen los encabezados del esquema de `impeccable` en inglés, con el contenido en español. | La herramienta lee esos encabezados. Es una excepción acotada a D-02. |

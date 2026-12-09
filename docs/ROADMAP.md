@@ -377,7 +377,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 El detalle de cada paso, con su Revisar y su prompt de arranque, está en
 `docs/DESIGN-ROADMAP.md`.
 
-- [ ] **D.1 · Dirección visual.** Personalidad, referencias, tipografía y color.
+- [~] **D.1 · Dirección visual.** Personalidad, referencias, tipografía y color. Elegida «Pizarra táctica» (D-29); pendiente de la revisión del usuario.
 - [ ] **D.2 · Sistema de diseño.** Tokens, componentes base, tema claro y oscuro.
 
 D.1 y D.2 tienen que estar terminados antes de la primera interfaz (paso 1.6).
