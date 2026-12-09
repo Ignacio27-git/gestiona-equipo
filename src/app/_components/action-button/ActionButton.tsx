@@ -22,9 +22,8 @@ export function ActionButton({ tone, label, icon, pressed, disabled = false, dat
       aria-pressed={pressed}
       aria-disabled={disabled ? true : undefined}
       disabled={disabled}
-      onClick={() => {
-        if (!disabled) onPress?.();
-      }}
+      // No inline closure: a handler created here could not be serialised when a Server Component renders the button.
+      onClick={disabled ? undefined : onPress}
       {...data}
     >
       {icon ? <Icon name={icon} /> : null}
