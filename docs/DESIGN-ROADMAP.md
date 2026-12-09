@@ -118,6 +118,17 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 ```
 
 **Notas:**
+- 2026-12-09. Rama `feature-d-design`, cambio SDD `design-system` (solo en Engram). Decisiones previas confirmadas por el usuario (tema, muestrario, ubicación de componentes, fuente, tokens, contraste) y cuatro decisiones posteriores al diseño más el rótulo fijo «Cambio»; detalle en D-30.
+- Construido:
+  - `src/app/globals.css` con tokens de tema claro y oscuro (`--line-strong`, `--felt-2`, `--shadow`, `--lift`), `@theme inline`, utilidades `type-*`, base móvil y estilos de `.pitch`, `.action` y `.magnet`;
+  - Archivo en `public/fonts/` con precarga; `viewport` con `viewportFit: cover`, `colorScheme` y dos `theme-color`;
+  - componentes en `src/app/_components/`: Icon, ActionButton, SubstituteButton, MatchClock, Scoreboard, DeltaBadge, Magnet y PlayerRow;
+  - `src/app/_design/` (contraste) y la ruta `/muestrario`.
+- Pruebas (Strict TDD): 505 tests de Vitest en 50 archivos (60 de ellos del contraste, que vigilan cada par en los dos temas) y 17 de Playwright (la home más 16 del muestrario a 390 y 1440 px: sin desbordamiento, objetivos de 44/64 px, foco visible, resolución de tema, `noindex`, `theme-color` y fuentes propias).
+- Revisión con el MCP de Playwright sobre la compilación de producción, en claro y oscuro a 390 y 1440 px. Capturas en `docs/design/evidence/d2-mobile-light.png`, `d2-mobile-dark.png`, `d2-desktop-light.png` y `d2-desktop-dark.png`. Sin desbordamiento a 390 px, cifras estrechas de Archivo correctas, imanes, foco blanco en el campo, marca «PT», contorno discontinuo, insignias, banquillo de cinco y tabla (nombre largo recortado) correctos en ambos temas. Único error de consola: falta `/favicon.ico` (ya existía, fuera de alcance).
+- `DESIGN.md` y `.impeccable/design.json` actualizados (estado, tabla de contraste, `--line-strong`, foco blanco, «PT», «Cambio»). El JSON se actualizó a mano (sin pasar por el flujo de la skill) para que coincida con `DESIGN.md`.
+- Observación para el paso 1.6 (no se corrige en D.2): a 1440 px el marcador se estira por toda la fila y los nombres quedan lejos del resultado, y el muestrario usa solo la mitad izquierda.
+- Pendiente: verificar y archivar el cambio SDD; D.2 no se cierra hasta entonces.
 
 ---
 
@@ -128,3 +139,9 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 | 2026-12-09 | D.1 | La pantalla de referencia es un prototipo interactivo (reloj, cambios, goles, deshacer y acta), no una maqueta estática. Además de los entregables pedidos, añade una tabla de minutos y el acta del partido (bajo el campo en el móvil y en columna lateral en escritorio). | El usuario eligió una referencia interactiva para probar el pulgar a pie de campo. La tabla y el acta muestran el modelo de eventos (D-11). |
 | 2026-12-09 | D.1 | Las comprobaciones de 390 px se hicieron con una ventana de 405 px, porque el navegador de escritorio de Playwright reserva 15 px para la barra de desplazamiento. También se comprobó que no hay desbordamiento a 360 px. | Así el contenido mide 390 px, como en un móvil, donde la barra de desplazamiento no ocupa sitio. |
 | 2026-12-09 | D.1 | `PRODUCT.md` y `DESIGN.md` mantienen los encabezados del esquema de `impeccable` en inglés, con el contenido en español. | La herramienta lee esos encabezados. Es una excepción acotada a D-02. |
+| 2026-12-09 | D.2 | Cambio con `size:exception`: unas 2.100 líneas añadidas frente al presupuesto de 800, en un solo PR con siete commits de unidad de trabajo. | Autorizado de antemano en `docs/ROADMAP.md`; los componentes, los tests y el muestrario forman una unidad que no se reparte bien. |
+| 2026-12-09 | D.2 | `data-theme` se pone en un contenedor (`ThemeScope`) del muestrario y no en `html`, y el selector admite cualquier elemento. Es una desviación del texto de la especificación (R4 y R8-S2). | Así el servidor pinta el tema correcto sin parpadeo y sin script en línea. Las pruebas comprueban el contenedor. Anotar al archivar. |
+| 2026-12-09 | D.2 | `MatchClock` incluye solo el botón de pausa y reanudar; el botón de fin de periodo (silbato) queda para el paso 1.6. | El conjunto de iconos de D.2 es balón, cambio, pausa, reproducir y aspa. |
+| 2026-12-09 | D.2 | Ajustes de la lista de contraste: se quitaron «foco sobre `primary`» y «`ink` sobre `marker`» (no son superficies adyacentes al anillo) y se añadieron pares de foco blanco sobre campo e imanes, `line-strong`, marcas de estado y minutos como texto grande. El aro del banquillo en oscuro queda fuera por decisión (señal de apoyo + «PT»). | Reflejan lo que ve el usuario; sin mecanismo de fallo esperado porque todos los arreglos entran en D.2. |
+| 2026-12-09 | D.2 | Añadidos fuera del diseño: utilidad `type-team`, prop `goalkeeper` en `PlayerRow`, props `disabled` y `data` en `ActionButton`. El `onClick` de `ActionButton` no usa una función en línea. | Nombres de equipo, marca «PT» en la tabla, estado desactivado (R6-S4) y render desde un componente de servidor. |
+| 2026-12-09 | D.2 | Observación de la revisión: a 1440 px el marcador del muestrario se estira por toda la fila y el muestrario usa solo la mitad izquierda. | No es un fallo de componente; se resuelve con la maquetación de la pantalla en el paso 1.6. |
