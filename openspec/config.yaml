@@ -1,0 +1,15 @@
+# SDD cycle configuration.
+#
+# Declares where the cycle artifacts (proposal, spec, design, tasks, reports)
+# live. In this project they live in Engram, not in files: this folder holds
+# only this declaration, never artifacts (D-01).
+#
+# Without this key the native `gentle-ai sdd-status` defaults to `openspec`,
+# finds no `openspec/changes/` and reports every artifact as missing.
+#
+# Careful: a misspelled key is silently ignored and falls back to `openspec`.
+# Verified forms: `sdd.artifact_store` (this one), root-level `artifact_store`
+# and `artifactStore`.
+schema: spec-driven
+sdd:
+  artifact_store: engram
