@@ -177,3 +177,6 @@ next-env.d.ts
 /supabase/.temp/
 /supabase/.branches/
 supabase/.env
+
+# RFAF spike: raw captures contain personal data and stay local (D-06)
+/.rfaf-captures/

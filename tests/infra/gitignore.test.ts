@@ -16,6 +16,10 @@ describe(".gitignore", () => {
     },
   );
 
+  test("RP-10 ignores the raw RFAF capture folder", () => {
+    expect(lines).toContain("/.rfaf-captures/");
+  });
+
   test("S3.1 ignores .env.local through the .env.* rule", () => {
     expect(lines).toContain(".env.*");
   });

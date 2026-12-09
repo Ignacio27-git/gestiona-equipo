@@ -3,7 +3,12 @@ import { describe, expect, test } from "vitest";
 
 import { readRepoFile } from "./helpers/repo";
 
-const EXPECTED_NAMES = ["SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY"];
+const EXPECTED_NAMES = [
+  "SUPABASE_URL",
+  "SUPABASE_PUBLISHABLE_KEY",
+  "SUPABASE_SECRET_KEY",
+  "RFAF_CONTACT",
+];
 
 function assignments(): string[] {
   return readRepoFile(".env.example")
@@ -21,7 +26,7 @@ describe(".env.example", () => {
     }
   });
 
-  test("S1.2 lists exactly the three server-only Supabase names", () => {
+  test("S1.2 lists exactly the server-only names (Supabase plus RFAF_CONTACT)", () => {
     const names = assignments().map((line) => line.slice(0, -1));
     expect([...names].sort()).toEqual([...EXPECTED_NAMES].sort());
     expect(names.filter((name) => name.startsWith("NEXT_PUBLIC_"))).toEqual([]);

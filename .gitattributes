@@ -1,0 +1,2 @@
+# Anonymized RFAF fixtures are ISO-8859-15 bytes: never convert line endings or encoding
+src/infrastructure/rfaf/__fixtures__/** -text
