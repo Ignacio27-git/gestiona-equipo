@@ -313,17 +313,18 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ## [ ] 0.6 · Spike del importador de la RFAF
 
-**Objetivo.** Demostrar con un script y un adaptador aislados la navegación delegación →
-competición → grupo → equipo y la extracción de plantilla y calendario del equipo del usuario
-(Granada, Benjamín, 4ª Andaluza Grupo 4) (D-06).
+**Objetivo.** Demostrar con un script y un adaptador aislados la importación de un equipo a
+partir de las dos URLs de la RFAF que pega el administrador (calendario y equipo) y la extracción de
+su plantilla y su calendario, con el equipo del usuario (Granada, Benjamín, 4ª Andaluza Grupo 4)
+como caso de prueba (D-06, D-28). El importador no navega delegación → competición → grupo.
 
 **Cambio SDD.** `rfaf-spike`
 
 **Entregables.**
 - Adaptador aislado en `src/infrastructure/rfaf/` y script de prueba solo de servidor.
-- Sesión (cookie), decodificación ISO-8859-15 y páginas `NFG_*` necesarias resueltas.
-- Plantilla (nombre, dorsal) y calendario del equipo extraídos y traducidos a modelos propios.
-- Fixtures HTML guardados para los tests; número de peticiones por importación.
+- Sesión (cookie), decodificación ISO-8859-15 y las dos páginas `NFG_*` necesarias (`NFG_VisEquipos` y `NFG_VisCalendario_Vis`) resueltas a partir de las URLs pegadas (D-28).
+- Plantilla (nombre; dorsal si la página lo muestra) y calendario del equipo extraídos y traducidos a modelos propios.
+- Fixtures HTML anonimizados guardados para los tests; número de peticiones por importación.
 - Cierra D-19.
 
 **Depende de.** 0.2.
@@ -342,19 +343,30 @@ Paso 0.6 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de
 Trabaja en la rama de la Fase 0: feature-0-foundations.
 Antes de nada, pídeme que cierre D-19 (si se solicita permiso a la RFAF y cómo) y regístralo en
 docs/DECISIONS.md con mi respuesta; no hagas ninguna petición a rfaf.es sin ella.
-Objetivo: script y adaptador aislados (src/infrastructure/rfaf/) que demuestren la navegación
-delegación → competición → grupo → equipo y extraigan plantilla (nombre, dorsal) y calendario
-de mi equipo: Granada, Benjamín, 4ª Andaluza Grupo 4 (D-06). Resuelve la cookie de sesión, la
-codificación ISO-8859-15 y las páginas NFG_* necesarias (NFG_VisEquipos, NFG_VisCalendario_Vis
-y las que hagan falta). La Fase 2 reutilizará este adaptador.
+Objetivo: script y adaptador aislados (src/infrastructure/rfaf/) que, a partir de las dos URLs de
+la RFAF que pega el administrador (calendario NFG_VisCalendario_Vis y equipo NFG_VisEquipos),
+extraigan plantilla (nombre; dorsal si la página lo muestra) y calendario del equipo, con mi
+equipo como caso de prueba: Granada, Benjamín, 4ª Andaluza Grupo 4 (D-06, D-28). No navegues por
+delegación, competición ni grupo (D-28). Resuelve la cookie de sesión y la codificación
+ISO-8859-15. La Fase 2 reutilizará este adaptador.
 Mitigaciones obligatorias: solo bajo demanda y para un equipo, sin rastreo, ritmo bajo, User-Agent
 honesto y campos mínimos; solo código de servidor; ningún tipo de la RFAF sale del adaptador (D-04).
-Entregables: fixtures HTML guardados para los tests y número de peticiones por importación.
+Entregables: fixtures HTML anonimizados guardados para los tests y número de peticiones por
+importación. Ningún dato real de personas en el repositorio.
 Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
 ```
 
-**Notas:**
+**Notas:** 2026-12-09 · Implementado en `feature-0-foundations` (cambio SDD `rfaf-spike`, un único PR con `size:exception`); pendiente de la verificación y del archivo del cambio, por eso el paso sigue sin cerrar. Decisiones: D-19 (no se solicita permiso) y D-28 (el administrador pega las URLs; no hay navegación). El prompt de arranque se actualizó al nuevo alcance.
+- Construido: puerto `TeamImporter` en `src/application/importer/` con `importTeam(source)`, donde `source` lleva las dos URLs como valores opacos; adaptador en `src/infrastructure/rfaf/` con cliente protegido (host único `www.rfaf.es`, https, 3 s entre peticiones, máximo 15, sin reintentos, aborta ante 403, 429, captcha o 5xx, cookie solo en memoria, decodificación ISO-8859-15), validación de las URLs (host y rutas `NFG_VisEquipos` y `NFG_VisCalendario_Vis`, código de equipo numérico), parsers de plantilla y calendario con `node-html-parser`, anonimizador y script `pnpm rfaf:spike`.
+- Captura real (2026-12-09, con permiso expreso del usuario y las URLs que copió a mano): 2 páginas, **4 peticiones por importación** (cada página pasa por una redirección dentro del mismo host), 9 s, todo 200 y sin captcha. El host canónico es `www.rfaf.es`. La página del calendario trae **todas las jornadas de la temporada** (26 en este grupo, 13 equipos), da igual qué `CodJornada` se pida. Una importación completa cabe de sobra en el límite de 15.
+- Qué da cada página: la del equipo da el nombre del equipo y la lista de jugadores, técnicos y delegados solo por nombre, **sin dorsal**; por eso `shirtNumber` es siempre `null` con esta fuente y el dorsal tendrá que ser entrada manual o venir de otra página (decisión para la Fase 2, paso 2.2). La del calendario da, por jornada, la fecha (`dd-mm-aaaa`, pasada a ISO sin usar el reloj) y los cruces local-visitante; **no da hora de inicio** (`time` siempre `null`) y marca los descansos con el rival «Descansa» (se omiten esas jornadas). El equipo se localiza en el calendario por nombre normalizado (mayúsculas, acentos y comillas); si no aparece, el importador falla con una página inesperada.
+- Anonimización: los fixtures `calendar.html` y `team.html` en `src/infrastructure/rfaf/__fixtures__/` son las páginas completas, generadas con `pnpm rfaf:spike --anonymize <carpeta de capturas>` y guardadas en ISO-8859-15 real (`.gitattributes` evita conversiones de saltos de línea). Jugadores, técnicos y delegados pasan a `Player NN` y `Staff NN`; se conservan los nombres de clubes y equipos. La página del equipo lleva además datos de contacto (correo, teléfonos, domicilio de correspondencia): se sustituyen por valores ficticios. En las páginas de este paso no aparecen árbitros. Las capturas en bruto viven en `.rfaf-captures/` (ignorada por git) y no se suben nunca.
+- Pruebas de fuga: en CI, una prueba estructural comprueba que todos los nombres son marcadores, que no hay identificadores de sesión, correos ni teléfonos reales y que los acentos siguen en ISO-8859-15; solo en local, si existe `.rfaf-captures/`, otra comprueba que ningún nombre ni fragmento de nombre de 4 letras o más de las capturas en bruto aparece en los fixtures (sin imprimir nunca el nombre).
+- Detector de captcha afinado con las páginas reales: solo marcadores de widget o de desafío (`g-recaptcha`, `h-captcha`, `cf-turnstile`, scripts de reCAPTCHA, hCaptcha o Cloudflare, título con «captcha»); la palabra «captcha» suelta en el texto ya no aborta una importación.
+- Modo por defecto del script: sin `--live` usa solo los fixtures, imprime recuentos (nunca nombres) y `requests N/15` (2 en fixtures, 4 en vivo) y no hace ninguna petición de red. `--live` exige `RFAF_CONTACT` en `.env.local`; `--save-fixtures` solo funciona junto con `--live` y guarda en `.rfaf-captures/`.
+- Para la persona: ejecutar `pnpm rfaf:spike`, comparar la plantilla y el calendario con la web de la RFAF y abrir un fixture para ver acentos y eñes. El resto de «Revisar» no cambia.
+- RED→GREEN (Strict TDD): cada unidad con su prueba en rojo antes del código (cliente, política, cookie, decodificación, anonimizador, captura sembrada, puerto sin navegación, parsers, adaptador, script); `pnpm lint`, `pnpm typecheck`, `pnpm test` (361 pruebas) y `pnpm build` en verde.
 
 ---
 
@@ -778,35 +790,41 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 **Rama:** `feature-2-rfaf-importer`
 
-Al terminar esta fase un entrenador importa su plantilla y su calendario desde la RFAF
-(D-06). Reutiliza el adaptador del spike 0.6.
+Al terminar esta fase el administrador importa la plantilla y el calendario de cada equipo desde
+las URLs de la RFAF (D-06, D-28). Reutiliza el adaptador del spike 0.6.
 
-## [ ] 2.1 · Selección del equipo
+## [ ] 2.1 · Alta del equipo desde las URLs de la RFAF
 
-**Objetivo.** Elegir delegación → competición → grupo → equipo desde una ruta de servidor.
+**Objetivo.** El administrador da de alta un equipo pegando las URLs de la RFAF del calendario y
+del equipo, desde una ruta de servidor (D-28). No hay navegación por delegación, competición ni
+grupo.
 
-**Cambio SDD.** `rfaf-team-picker`
+**Cambio SDD.** `rfaf-team-links`
 
 **Entregables.**
-- Selector encadenado servido por el adaptador de 0.6 y probado con fixtures.
+- Formulario de administrador que valida las dos URLs con el adaptador de 0.6 (host `www.rfaf.es` y páginas `NFG_VisEquipos` y `NFG_VisCalendario_Vis`) y muestra una vista previa de la plantilla y el calendario, probado con fixtures.
+- Las URLs (con sus códigos públicos) se guardan para poder refrescar sin volver a navegar.
 
 **Depende de.** 0.6, 1.6.
 
 **Revisar.**
-- Abrir la app en el móvil y llegar a mi equipo: Granada → 4ª Andaluza → Grupo 4 → equipo.
+- Abrir la app en el móvil como administrador, pegar las URLs de mi equipo y ver la vista previa de la plantilla y el calendario.
+- Pegar una URL de otro dominio o de otra página de la RFAF y comprobar que se rechaza sin hacer ninguna petición.
 - Sin conexión con la RFAF, comprobar que aparece un aviso y la entrada manual sigue disponible.
 
 **Prompt de arranque.**
 
 ```text
-/gentle-sdd-new rfaf-team-picker
+/gentle-sdd-new rfaf-team-links
 Paso 2.1 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
 Es el primer paso de la Fase 2: trabaja en una rama nueva de fase, feature-2-rfaf-importer.
-Objetivo: elegir delegación → competición → grupo → equipo desde una ruta de servidor de
-Next.js (D-06).
-Entregables: selector que reutiliza el adaptador aislado de 0.6 (src/infrastructure/rfaf/),
-probado con sus fixtures; ningún tipo de la RFAF sale del adaptador (D-04); una petición por
-elección del usuario, sin rastreo; si la RFAF falla, la entrada manual sigue disponible.
+Objetivo: que el administrador dé de alta un equipo pegando las URLs de la RFAF del calendario y
+del equipo, desde una ruta de servidor de Next.js (D-06, D-28). Sin navegación por delegación,
+competición ni grupo.
+Entregables: formulario que reutiliza el adaptador aislado de 0.6 (src/infrastructure/rfaf/),
+con vista previa y probado con sus fixtures; ningún tipo de la RFAF sale del adaptador (D-04);
+solo las peticiones de esas dos páginas por importación, sin rastreo; las URLs se guardan para
+refrescar; si la RFAF falla, la entrada manual sigue disponible.
 Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
 ```
@@ -1087,3 +1105,10 @@ completa, incluidos Revisar y Prompt de arranque.
 | 2026-12-09 | 0.5 | La fase 0 ya lleva dos PR fusionados (#1 con los pasos 0.1–0.4 y #2 con el 0.5) y el cierre documental del 0.5 viaja en el PR del 0.6. | El PR #1 se fusionó antes de subir los últimos commits del 0.5. Se mantiene la rama de fase y el `-closeout` queda libre. |
 | 2026-12-09 | 0.5 | El primer `db push` de `Migrations` falló con «IPv6 is not supported on your current network»; pasó al relanzarlo con un token nuevo que añade lectura de Connection pooling. | En el plan Free la conexión directa es solo IPv6 y los runners de GitHub solo tienen IPv4; la CLI necesita `database_pooling_config_read` para usar el pooler compartido (IPv4). Sin cambios en el flujo. |
 | 2026-12-09 | 0.5 | La primera ejecución manual de `Smoke` falló a propósito por `BASE_URL` vacío; `Vercel` no disparó `repository_dispatch` hasta aceptar una solicitud de permisos pendiente de su app en GitHub. | `PRODUCTION_URL` debe ser variable de repositorio (el job de humo no usa Environment). La protección contra el falso verde funcionó como estaba diseñada. |
+| 2026-12-09 | 0.6 | El PR supera el umbral de 400 líneas y el presupuesto de 800 (unas 2900 líneas añadidas, unas 1700 de pruebas, sin contar los fixtures ni `pnpm-lock.yaml`) y se entrega como un único PR. Los dos fixtures (unos 143 KB, páginas completas anonimizadas) se tratan como generados y quedan fuera del recuento. | Excepción de tamaño (`size:exception`) autorizada por el usuario antes de aplicar; un PR por fase. Los fixtures se generan con `pnpm rfaf:spike --anonymize` y se guardan sin recortar para que los parsers se prueben contra la página real. |
+| 2026-12-09 | 0.6 | Se quita la navegación delegación → competición → grupo → equipo: el puerto `TeamImporter` pierde `listChildren` y `ImportedOption`, no se escriben parsers de listas y `importTeam` recibe las dos URLs. El paso 2.1 pasa de «Selección del equipo» (`rfaf-team-picker`) a «Alta del equipo desde las URLs de la RFAF» (`rfaf-team-links`) y la Fase 2 habla del administrador. | D-28: el usuario decidió que el administrador pega las URLs del calendario y del equipo. La captura real se hizo con esas URLs y las páginas de listas no se capturaron. |
+| 2026-12-09 | 0.6 | La captura real usa dos URLs que el usuario copió a mano (captura sembrada) y no un recorrido de descubrimiento; el modo `--live --save-fixtures` pide solo esas dos páginas. Se midieron 4 peticiones (2 páginas y 2 redirecciones dentro del mismo host). | Decidido por el usuario (opción A) antes de la primera petición; encaja con D-28 y con el límite de 15 peticiones. |
+| 2026-12-09 | 0.6 | El dorsal no está en la página del equipo (`shirtNumber` siempre `null`), el calendario no trae hora (`time` siempre `null`) y las jornadas de descanso se omiten. Los campos del DTO no cambian. | Es lo que muestran las páginas reales. Queda para el paso 2.2 decidir de dónde sale el dorsal (D-08). |
+| 2026-12-09 | 0.6 | El anonimizador sustituye también correo, teléfonos y domicilio de correspondencia de la página del equipo, además de los nombres de jugadores, técnicos y delegados. | La página real los trae y son datos de personas (regla 11). Se conservan los nombres de clubes y equipos (decisión del usuario). |
+| 2026-12-09 | 0.6 | El detector de captcha por defecto deja de buscar la palabra «captcha» suelta y busca solo marcadores de widget o de desafío. | Afinado contra las páginas reales: evita falsos positivos con texto que mencione la palabra y mantiene la detección de los widgets habituales. |
+| 2026-12-09 | 0.6 | `pnpm-workspace.yaml` añade `allowBuilds` con `esbuild: false`, y `vitest.config.mts` añade `scripts/**/*.test.ts` a `include`; `node-html-parser` entra como dependencia y `tsx` como dependencia de desarrollo. | `tsx` arrastra `esbuild` y `pnpm install` fallaba con `ERR_PNPM_IGNORED_BUILDS` (el binario llega como dependencia opcional, sin necesitar el script de instalación). Las pruebas del script viven en `scripts/`. |

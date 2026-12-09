@@ -68,19 +68,20 @@ El partido es una secuencia de eventos que solo se añaden (D-11).
 
 ## Importación desde la RFAF (planificado)
 
-El spike del paso 0.6 crea el adaptador aislado (`src/infrastructure/rfaf/`); la Fase 2 lo reutiliza.
+El spike del paso 0.6 crea el adaptador aislado (`src/infrastructure/rfaf/`); la Fase 2 lo reutiliza. El puerto `TeamImporter` (`src/application/importer/`) solo tiene `importTeam(source)`, donde `source` lleva las dos URLs como valores opacos; no hay navegación por listas (D-28).
 
-1. El usuario elige delegación → competición → grupo → equipo; cada paso es una petición de servidor bajo demanda.
-2. El adaptador abre sesión (cookie), decodifica ISO-8859-15 y lee las páginas `NFG_*` necesarias, a ritmo bajo y con un User-Agent honesto.
-3. Traduce plantilla (nombre, dorsal) y calendario a modelos del dominio y los guarda una vez en nuestra base de datos.
-4. Después la app solo lee nuestra base de datos. «Actualizar desde la RFAF» repite el proceso a petición del usuario.
-5. Si el importador falla, la entrada manual sigue disponible (D-06).
+1. El administrador pega las URLs de la RFAF del calendario (`NFG_VisCalendario_Vis`) y del equipo (`NFG_VisEquipos`). El adaptador las valida antes de pedir nada: solo `https://www.rfaf.es` y esas dos páginas, sin credenciales (D-28).
+2. El adaptador abre sesión (cookie en memoria), decodifica ISO-8859-15 y pide primero la página del equipo y después la del calendario, a ritmo bajo (3 s entre peticiones, máximo 15, sin reintentos), con un User-Agent honesto y solo desde código de servidor. Una importación mide 4 peticiones: 2 páginas y 2 redirecciones dentro del mismo host.
+3. Traduce la plantilla (nombre; el dorsal no figura en esta página, así que es `null`) y el calendario (jornada, fecha ISO, rival, local o visitante; sin hora) a modelos del dominio y los guarda una vez en nuestra base de datos. La página del calendario trae toda la temporada.
+4. Después la app solo lee nuestra base de datos. Las URLs se guardan para refrescar; «Actualizar desde la RFAF» repite el proceso a petición del usuario (quién puede pulsarlo se decide en la Fase 2).
+5. Si el importador falla (bloqueo, captcha, página inesperada, límite de peticiones), la entrada manual sigue disponible (D-06).
+6. Los tests usan fixtures HTML anonimizados (`src/infrastructure/rfaf/__fixtures__/`, ISO-8859-15 real); las capturas en bruto viven en `.rfaf-captures/` (ignorada por git) y nunca se suben. Un transporte de fixtures hace que el modo por defecto del script no pueda llegar a la red.
 
 ## Quién puede llamar a servicios externos
 
 | Servicio | Navegador | Código de servidor | Dominio |
 |---|---|---|---|
-| RFAF (`rfaf.es`) | No | Sí, solo en importar y actualizar | No |
+| RFAF (`www.rfaf.es`) | No | Sí, solo en importar y actualizar | No |
 | Supabase Auth | A definir en el paso 1.5 | Sí | No |
 | Supabase (datos) | Según RLS, a definir en el paso 1.5 | Sí | No |
 | Web Share API | Sí (informe PDF) | No | No |
@@ -139,7 +140,6 @@ Nada de esto está decidido. No se adelanta en ningún documento.
 | Acceso del navegador a Supabase (RLS, cliente o solo servidor) y cuentas de entrenadores (D-18) | Paso 1.5 |
 | Librería de PDF | Paso 1.10 |
 | Estrategia de caché del service worker | Paso 3.1 |
-| Permiso de la RFAF (D-19) | Paso 0.6 |
 | Raíz de composición (D-23): dónde `src/app/` ensambla los adaptadores sin importar `@/infrastructure` | Paso 1.5 |
 | Cache Components de Next.js (D-22, desactivado de momento) | Fase de familias |
 | Si limitar la UI a tipos del dominio es demasiado estricto para ayudas de formato (D-24) | Paso 1.6 |
