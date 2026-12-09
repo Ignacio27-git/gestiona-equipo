@@ -1,0 +1,100 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, test, vi } from "vitest";
+
+import { Magnet } from "@/app/_components/magnet/Magnet";
+
+const base = {
+  place: "pitch",
+  number: 10,
+  name: "Álex P.",
+  minutes: 12,
+  delta: -4,
+  owed: false,
+  goalkeeper: false,
+} as const;
+
+describe("Magnet", () => {
+  test("pitch and bench expose a distinct place and accessible label", () => {
+    const { rerender } = render(<Magnet {...base} place="pitch" />);
+    const pitch = screen.getByRole("button");
+    expect(pitch).toHaveAttribute("data-place", "pitch");
+    expect(pitch).toHaveAccessibleName(/en el campo/);
+    const pitchName = pitch.getAttribute("aria-label");
+
+    rerender(<Magnet {...base} place="bench" />);
+    const bench = screen.getByRole("button");
+    expect(bench).toHaveAttribute("data-place", "bench");
+    expect(bench).toHaveAccessibleName(/en el banquillo/);
+    expect(bench.getAttribute("aria-label")).not.toBe(pitchName);
+  });
+
+  test("the label reads the player, dorsal, minutes and delta in Spanish", () => {
+    render(<Magnet {...base} />);
+    expect(screen.getByRole("button")).toHaveAccessibleName(
+      "Álex P., dorsal 10, 12 minutos, le faltan 4, en el campo",
+    );
+  });
+
+  test.each([
+    [3, "lleva 3 de más"],
+    [0, "en su reparto"],
+  ])("a delta of %i reads «%s»", (delta, text) => {
+    render(<Magnet {...base} delta={delta} />);
+    expect(screen.getByRole("button")).toHaveAccessibleName(new RegExp(text));
+  });
+
+  test("shows the dorsal, the minutes and the name", () => {
+    render(<Magnet {...base} />);
+    expect(screen.getByText("10")).toHaveClass("type-magnet-number");
+    expect(screen.getByText("12'")).toBeInTheDocument();
+    expect(screen.getByText("Álex P.")).toHaveClass("magnet-name");
+  });
+
+  test("the minutes use the large type role that keeps AAA as large text", () => {
+    render(<Magnet {...base} />);
+    expect(screen.getByText("12'")).toHaveClass("type-magnet-minutes");
+  });
+
+  test("aria-pressed mirrors selected", () => {
+    const { rerender } = render(<Magnet {...base} />);
+    expect(screen.getByRole("button")).toHaveAttribute("aria-pressed", "false");
+
+    rerender(<Magnet {...base} selected />);
+    expect(screen.getByRole("button")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("a goalkeeper shows a visible «PT» text mark; a field player does not", () => {
+    const { rerender } = render(<Magnet {...base} goalkeeper />);
+    expect(screen.getByText("PT")).toBeVisible();
+    expect(screen.getByRole("button")).toHaveAttribute("data-gk");
+    expect(screen.getByRole("button")).toHaveAccessibleName(/portero/);
+
+    rerender(<Magnet {...base} goalkeeper={false} />);
+    expect(screen.queryByText("PT")).not.toBeInTheDocument();
+    expect(screen.getByRole("button")).not.toHaveAttribute("data-gk");
+  });
+
+  test("owed adds the marker only when true", () => {
+    const { rerender } = render(<Magnet {...base} owed={false} />);
+    expect(screen.getByRole("button")).not.toHaveAttribute("data-owed");
+    expect(screen.getByRole("button")).not.toHaveAccessibleName(/necesita minutos/);
+
+    rerender(<Magnet {...base} owed />);
+    expect(screen.getByRole("button")).toHaveAttribute("data-owed");
+    expect(screen.getByRole("button")).toHaveAccessibleName(/necesita minutos/);
+  });
+
+  test("shows the delta badge with the real minus sign", () => {
+    render(<Magnet {...base} />);
+    expect(screen.getByText("−4")).toBeInTheDocument();
+  });
+
+  test("calls onPress", () => {
+    const onPress = vi.fn();
+    render(<Magnet {...base} onPress={onPress} />);
+
+    fireEvent.click(screen.getByRole("button"));
+
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+});

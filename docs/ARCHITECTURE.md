@@ -26,10 +26,18 @@ Las dependencias apuntan hacia dentro. Estas reglas son vinculantes.
 | `src/application/` | Casos de uso y puertos |
 | `src/infrastructure/` | Adaptadores: `supabase/`, `local-store/` (IndexedDB), `rfaf/` (solo servidor), `pdf/` |
 | `src/app/` | Rutas y UI (App Router) |
+| `src/app/globals.css` | Tokens del sistema de diseño (paso D.2, D-30): `@font-face`, variables CSS de tema claro y oscuro con los nombres de `DESIGN.md`, `@theme inline` para Tailwind, utilidades `type-*` y los estilos de `.pitch`, `.action` y `.magnet` |
+| `src/app/_components/<nombre>/` | Componentes base presentacionales (reloj, marcador, imán, fila de jugador, botones, insignia, iconos): reciben datos simples por props, sin reloj, sin dominio y sin RFAF; cada uno con su `*.test.tsx` |
+| `src/app/_design/` | Herramientas de contraste: `wcag.ts` (ratio WCAG 2.x), `tokens-css.ts` (lee bloques de `globals.css`) y `contrast-pairs.ts` (lista de pares que comprueba `src/app/globals.contrast.test.ts` en los dos temas) |
+| `src/app/muestrario/` | Ruta pública `/muestrario` (`noindex`, datos ficticios) que enseña todos los componentes con selector de tema automático, claro u oscuro; `ThemeScope` pone `data-theme` en un contenedor, sin guardar la elección |
+| `public/fonts/` | Archivo variable alojada en el propio proyecto (`archivo-latin.woff2`, `archivo-latin-ext.woff2`) y su aviso de licencia OFL; `layout.tsx` precarga solo la latina |
 | `supabase/config.toml` | Configuración del stack local (Postgres 17, puertos por defecto, registro público desactivado; D-25) |
 | `supabase/migrations/` | Migraciones versionadas `<14 dígitos UTC>_<nombre>.sql`; hoy solo `baseline` (esquema `app_private` y `set_updated_at()`) |
 | `tests/e2e/` | Pruebas E2E con Playwright (proyecto móvil de Chromium) |
 | `tests/architecture/` | Pruebas de las reglas de capas: ejecutan ESLint sobre código de ejemplo en memoria |
+| `PRODUCT.md`, `DESIGN.md` | Contexto de producto y dirección visual (paso D.1, D-29); los leen las skills de diseño |
+| `docs/design/` | Pantalla de referencia (`reference.html`), fuentes (`fonts/`) y capturas de verificación (`evidence/`); no forma parte de la aplicación |
+| `.impeccable/` | Ficha de superficie de la skill `impeccable` (`surfaces/`) y su sistema de diseño en JSON (`design.json`); las carpetas de trabajo se ignoran solas |
 | `tests/infra/` | Pruebas estáticas de la infraestructura local (`.env.example`, `.gitignore`, scripts, `config.toml`, migraciones, secretos): leen archivos, sin Docker ni red |
 
 Los tests unitarios viven junto al código (`*.test.ts(x)`). En el paso 0.2 solo existen `src/app/` y las carpetas vacías (`.gitkeep`) de las tres capas; `supabase/` y `tests/infra/` llegan en el paso 0.3.
