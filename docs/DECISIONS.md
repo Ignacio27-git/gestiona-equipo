@@ -39,6 +39,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 | D-27 | Despliegue en Vercel y Supabase (paso 0.5) | Tomada | 2026-12-09 |
 | D-28 | El administrador importa los equipos desde URLs de la RFAF | Tomada | 2026-12-09 |
 | D-29 | Dirección visual: «Pizarra táctica» | Tomada | 2026-12-09 |
+| D-30 | Sistema de diseño: tokens, tema, fuente y muestrario (paso D.2) | Tomada | 2026-12-09 |
 
 ---
 
@@ -254,6 +255,25 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
   - «Panel de salidas».
   - El estándar de la categoría: app oscura de tarjetas con acento lima, que sufre a pleno sol.
 - **Consecuencias.** D.2 convierte los tokens de `DESIGN.md` en el sistema de diseño de la aplicación, con contraste AA comprobado. La aplicación usará Archivo alojada en el propio proyecto (cómo cargarla en Next.js se decide en D.2). El umbral de «necesita minutos» queda provisional hasta el paso 1.8.
+
+### D-30 · Sistema de diseño: tokens, tema, fuente y muestrario (paso D.2)
+
+- **Contexto.** Paso D.2. D-29 fijó la dirección y D-21 dejó para D.2 cómo cargar la tipografía. Hacía falta convertir los tokens de `DESIGN.md` en código, con contraste comprobado y sin depender de la pantalla de referencia.
+- **Decisión.**
+  - **Fuente.** Archivo variable con `@font-face` en `globals.css` (dos archivos con `unicode-range`, pesos 100–900, anchura 62–125 %, `font-display: swap`), servida desde `public/fonts/` y con precarga solo de la parte latina desde `layout.tsx`. Ninguna petición a fuentes de terceros.
+  - **Tokens.** Variables CSS de `:root` con los nombres de `DESIGN.md` (más `--felt-2`, `--shadow`, `--lift` y `--line-strong`), expuestas a Tailwind con `@theme inline` para que cada utilidad lea la variable en el punto de uso. Un `@utility type-*` por rol tipográfico.
+  - **Tema.** Sigue `prefers-color-scheme`; `[data-theme="light"|"dark"]` lo fuerza en cualquier elemento, no solo en `html`. El muestrario lo pone en un contenedor (`ThemeScope`) para que el servidor pinte el tema correcto sin parpadeo ni script. `?theme=` fija el tema inicial; automático quita el atributo. No se guarda la elección (se decide en el paso de ajustes). El `theme-color` del navegador sigue solo al sistema.
+  - **Muestrario.** Ruta pública `/muestrario` con `robots: noindex`, datos ficticios y sin etiqueta `@smoke`.
+  - **Componentes.** `src/app/_components/<nombre>/`, presentacionales, con datos simples por props (`owed` es un booleano: el umbral sigue en el dominio, paso 1.8), sin reloj ni RFAF ni fotos.
+  - **Contraste.** Un test de Vitest (sin dependencias nuevas) lee `globals.css` y comprueba una lista de pares en los dos temas: 4,5:1 para texto y 3:1 para texto grande y elementos no textuales.
+  - **Cuatro decisiones de contraste** (confirmadas por el usuario tras el diseño):
+    1. Foco blanco (`on-felt`) dentro del campo; azul fuera. El azul medía 1:1 contra el fieltro claro.
+    2. Nuevo token `--line-strong` (claro `#7d877e`, oscuro `#7f8a84`) para los contornos de control; `--line` queda para separadores.
+    3. Los minutos del imán (19 px, peso 800) se aceptan como texto grande con AAA (5,25:1 y 6,63:1); un test bloquea ≥ 19 px y peso ≥ 700. No se oscurecen los imanes.
+    4. El aro de los imanes del banquillo en oscuro (2,32 a 2,79:1) es solo una señal de apoyo; el portero lleva además la marca «PT». Se mantiene la regla de los mismos imanes en ambos temas.
+  - **Botón de cambio.** El rótulo es siempre «Cambio»; el estado armado se comunica con `aria-pressed` y el aspecto (corrige `DESIGN.md`, que decía «Cancelar»).
+- **Alternativas descartadas.** `next/font/local` (sin `unicode-range` por archivo ni eje de anchura); `light-dark()` (no cubre sombras); CSS Modules para los imanes; poner `data-theme` en `html` desde un efecto (parpadeo); `useSearchParams` (exige Suspense); oscurecer los imanes para un AAA de 7:1; subir `--line` en lugar de crear `--line-strong` (engrosaría separadores y marco).
+- **Consecuencias.** Cualquier cambio de token que baje un par del umbral rompe `pnpm test`. Los pasos siguientes usan `src/app/_components/` y los tokens, no la referencia. El tema no se guarda hasta que haya ajustes. El botón de fin de periodo del reloj se pospone al paso 1.6.
 
 ---
 
