@@ -32,6 +32,11 @@ const restrictImports = (files, patterns) => ({
   },
 });
 
+const RFAF_INTERNALS = {
+  group: ["@/infrastructure/rfaf/**"],
+  message: 'Use the public entry "@/infrastructure/rfaf"; the adapter internals stay private (D-06).',
+};
+
 const CLOCK_MESSAGE = "The domain has no clock: receive instants as data (D-04, D-11).";
 
 const eslintConfig = defineConfig([
@@ -83,8 +88,10 @@ const eslintConfig = defineConfig([
         message: "Infrastructure has no UI.",
       },
       layer("app", "Infrastructure must not depend on the UI layer."),
+      RFAF_INTERNALS,
     ],
   ),
+  restrictImports(["scripts/**"], [UI_LIBRARIES, RFAF_INTERNALS]),
   restrictImports(
     ["src/app/**"],
     [

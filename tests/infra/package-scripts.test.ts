@@ -5,6 +5,7 @@ import { readRepoFile } from "./helpers/repo";
 
 const pkg = JSON.parse(readRepoFile("package.json")) as {
   scripts: Record<string, string>;
+  dependencies: Record<string, string>;
   devDependencies: Record<string, string>;
 };
 
@@ -47,5 +48,16 @@ describe("package.json Supabase scripts and CLI pin", () => {
     expect(block).not.toBeNull();
     expect(block?.[1]).toBe(pinned);
     expect(block?.[2]).toBe(pinned);
+  });
+});
+
+describe("package.json RFAF spike wiring", () => {
+  test("rfaf:spike runs the script through tsx", () => {
+    expect(normalize(pkg.scripts["rfaf:spike"])).toBe("tsx scripts/rfaf-spike.ts");
+    expect(pkg.devDependencies.tsx).toBeDefined();
+  });
+
+  test("node-html-parser is a production dependency", () => {
+    expect(pkg.dependencies["node-html-parser"]).toBeDefined();
   });
 });

@@ -143,6 +143,30 @@ const forbidden: Case[] = [
     code: 'import { y, type Y } from "@/domain/x";\nexport const v: Y = y;\n',
     expectedRule: IMPORT_RULE,
   },
+  {
+    name: "infrastructure cannot deep-import the rfaf adapter internals",
+    filePath: "src/infrastructure/other/x.ts",
+    code: 'import { y } from "@/infrastructure/rfaf/client";\nexport const v = y;\n',
+    expectedRule: IMPORT_RULE,
+  },
+  {
+    name: "scripts cannot deep-import the rfaf adapter internals",
+    filePath: "scripts/x.ts",
+    code: 'import { y } from "@/infrastructure/rfaf/client";\nexport const v = y;\n',
+    expectedRule: IMPORT_RULE,
+  },
+  {
+    name: "scripts cannot import react",
+    filePath: "scripts/x.ts",
+    code: 'import React from "react";\nexport const v = React;\n',
+    expectedRule: IMPORT_RULE,
+  },
+  {
+    name: "scripts cannot import next",
+    filePath: "scripts/x.ts",
+    code: 'import { cookies } from "next/headers";\nexport const v = cookies;\n',
+    expectedRule: IMPORT_RULE,
+  },
 ];
 
 const allowed: Case[] = [
@@ -209,6 +233,23 @@ const allowed: Case[] = [
     name: "application can import a sibling in the same folder",
     filePath: "src/application/x.ts",
     code: 'import { y } from "./y";\nexport const v = y;\n',
+    expectedRule: null,
+  },
+  {
+    name: "infrastructure can import the rfaf public entry",
+    filePath: "src/infrastructure/other/x.ts",
+    code: 'import { y } from "@/infrastructure/rfaf";\nexport const v = y;\n',
+    expectedRule: null,
+  },
+  {
+    name: "scripts can import the rfaf public entry and application ports",
+    filePath: "scripts/x.ts",
+    code: [
+      'import { y } from "@/infrastructure/rfaf";',
+      'import type { Z } from "@/application/importer/team-importer";',
+      "export const v: Z = y;",
+      "",
+    ].join("\n"),
     expectedRule: null,
   },
   {
