@@ -6,6 +6,8 @@ export default defineConfig({
   resolve: { tsconfigPaths: true },
   test: {
     environment: "jsdom",
+    // The first ESLint call (tests/architecture) cold-starts type-aware linting; 5s is too tight under parallel load.
+    testTimeout: 30_000,
     setupFiles: ["./vitest.setup.ts"],
     include: [
       "src/**/*.test.{ts,tsx}",
