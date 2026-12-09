@@ -311,7 +311,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
-## [ ] 0.6 · Spike del importador de la RFAF
+## [x] 0.6 · Spike del importador de la RFAF
 
 **Objetivo.** Demostrar con un script y un adaptador aislados la importación de un equipo a
 partir de las dos URLs de la RFAF que pega el administrador (calendario y equipo) y la extracción de
