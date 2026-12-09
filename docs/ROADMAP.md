@@ -400,15 +400,17 @@ producción tienen que estar hechos el acceso con RLS (1.5) y las copias de segu
 **Cambio SDD.** `team-domain`
 
 **Entregables.**
-- Formato (jugadores en el campo, periodos, duración) con sugerencias F7 y F11.
-- Reglas de cambios (reentrada, máximo) con sus valores por defecto.
+- Formato (jugadores en el campo, periodos, duración) con sugerencias F7, F8 y F11, validado con límites (1–11 jugadores, 1–4 periodos, 1–60 minutos).
+- Reglas de cambios (reentrada, máximo) con sus valores por defecto; el límite puede ser ilimitado, un máximo o «sin fijar».
+- Equipo con nombre (máximo 60 caracteres) y formato explícito, sin formato por defecto; renombrar y cambiar el formato devuelven un equipo nuevo.
+- `resolveMatchFormat`: instantánea del formato de un partido (formato del equipo más cambios puntuales) para que el paso 1.7 la guarde.
 - Tests unitarios del dominio.
 
 **Depende de.** 0.2.
 
 **Revisar.**
 - Ejecutar `pnpm test` y ver en verde los tests del dominio del equipo.
-- Leer los nombres de los tests y confirmar los valores por defecto de F7 y F11.
+- Leer los nombres de los tests y confirmar los valores por defecto de F7, F8 y F11.
 - Comprobar que `src/domain/` no importa React, Next.js ni Supabase.
 
 **Prompt de arranque.**
@@ -419,14 +421,20 @@ Paso 1.1 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de
 Es el primer paso de la Fase 1: trabaja en una rama nueva de fase, feature-1-core.
 Objetivo: modelo puro del equipo con su formato de partido y sus reglas de cambios (D-09, D-10).
 Entregables: formato configurable (jugadores en el campo, periodos, duración) con sugerencias
-F7 = 7 jugadores 2×30' y F11 = 11 jugadores 2×45', modificable por partido; reglas de cambios
-(reentrada sí/no, máximo o ilimitado) con valores por defecto F7 (reentrada, ilimitados) y F11
-(sin reentrada, límite del entrenador). Dominio en TypeScript puro, sin dependencias externas.
+F7 = 7 jugadores 2×30', F8 = 8 jugadores 2×30' y F11 = 11 jugadores 2×45', modificable por partido
+(instantánea con resolveMatchFormat); reglas de cambios (reentrada sí/no, máximo o ilimitado) con
+valores por defecto F7 y F8 (reentrada, ilimitados) y F11 (sin reentrada, límite del entrenador sin
+fijar). Dominio en TypeScript puro, sin dependencias externas.
 Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
 ```
 
 **Notas:**
+- Cambio SDD `team-domain` implementado en `src/domain/team/` y `src/domain/shared/` (`Result` y `deepFreeze`). Los errores del dominio son valores (`Result`), nunca excepciones.
+- El formato del equipo es obligatorio al crearlo (lo elige el administrador del club); no hay formato por defecto. Los presets F7, F8 y F11 son solo sugerencias congeladas.
+- F8 se añadió a los presets además de los F7 y F11 del plan original (ver D-31).
+- `resolveMatchFormat` devuelve una instantánea congelada; guardarla con el partido es trabajo del paso 1.7.
+- El paso sigue sin marcar como hecho: se cierra al archivar el cambio.
 
 ---
 
@@ -1112,3 +1120,4 @@ completa, incluidos Revisar y Prompt de arranque.
 | 2026-12-09 | 0.6 | El anonimizador sustituye también correo, teléfonos y domicilio de correspondencia de la página del equipo, además de los nombres de jugadores, técnicos y delegados. | La página real los trae y son datos de personas (regla 11). Se conservan los nombres de clubes y equipos (decisión del usuario). |
 | 2026-12-09 | 0.6 | El detector de captcha por defecto deja de buscar la palabra «captcha» suelta y busca solo marcadores de widget o de desafío. | Afinado contra las páginas reales: evita falsos positivos con texto que mencione la palabra y mantiene la detección de los widgets habituales. |
 | 2026-12-09 | 0.6 | `pnpm-workspace.yaml` añade `allowBuilds` con `esbuild: false`, y `vitest.config.mts` añade `scripts/**/*.test.ts` a `include`; `node-html-parser` entra como dependencia y `tsx` como dependencia de desarrollo. | `tsx` arrastra `esbuild` y `pnpm install` fallaba con `ERR_PNPM_IGNORED_BUILDS` (el binario llega como dependencia opcional, sin necesitar el script de instalación). Las pruebas del script viven en `scripts/`. |
+| 2026-12-09 | 1.1 | El PR supera el umbral de 400 líneas y el presupuesto de 800 (unas 880 añadidas en total, de ellas unas 840 de código y tests) y se entrega como un único PR por fases de commits. Además se añadió el preset F8 y el nombre del equipo se limita a 60 caracteres. | Excepción de tamaño autorizada de antemano por el usuario (`size:exception`): el dominio con sus tests es una unidad cohesiva. F8 y el límite del nombre se acordaron durante el diseño.
