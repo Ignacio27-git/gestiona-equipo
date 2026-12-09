@@ -1,6 +1,7 @@
-import { readRepoFile } from "./repo";
+import { listRepoFiles, readRepoFile } from "./repo";
 
-export const WORKFLOW_PATH = ".github/workflows/ci.yml";
+export const WORKFLOWS_DIR = ".github/workflows";
+export const WORKFLOW_PATH = `${WORKFLOWS_DIR}/ci.yml`;
 
 /** CRLF -> LF, comment-only lines and trailing ` # comment` removed. Enough for hand-written workflows. */
 export function normalizeWorkflow(text: string): string {
@@ -12,8 +13,19 @@ export function normalizeWorkflow(text: string): string {
     .join("\n");
 }
 
-export function readWorkflow(): string {
-  return normalizeWorkflow(readRepoFile(WORKFLOW_PATH));
+export function readWorkflow(path: string = WORKFLOW_PATH): string {
+  return normalizeWorkflow(readRepoFile(path));
+}
+
+/** Repo-relative paths of every workflow file, sorted. */
+export function listWorkflows(): string[] {
+  return listRepoFiles(WORKFLOWS_DIR).filter((file) => file.endsWith(".yml"));
+}
+
+/** Unique, sorted names referenced as `secrets.NAME`. */
+export function secretNames(text: string): string[] {
+  const names = [...text.matchAll(/\bsecrets\.([A-Za-z_][A-Za-z0-9_]*)/g)].map((m) => m[1] as string);
+  return [...new Set(names)].sort();
 }
 
 function stripQuotes(value: string): string {
@@ -73,6 +85,25 @@ export function jobBlock(text: string, name: string): string {
   const body: string[] = [];
   for (const line of lines.slice(start + 1)) {
     if (line.trim() !== "" && line.search(/\S/) <= 2) break;
+    body.push(line);
+  }
+  return body.join("\n");
+}
+
+/** Text of the step whose `run:` value starts with `prefix`, up to the next step. Empty when absent. */
+export function stepRunning(text: string, prefix: string): string {
+  const lines = text.split("\n");
+  const runIndex = lines.findIndex((line) => {
+    const value = /^\s*(?:-\s+)?run:\s*(.+)$/.exec(line)?.[1];
+    return value !== undefined && stripQuotes(value).startsWith(prefix);
+  });
+  if (runIndex === -1) return "";
+  let start = runIndex;
+  while (start > 0 && !/^\s*-\s/.test(lines[start] as string)) start -= 1;
+  const indent = (lines[start] as string).search(/\S/);
+  const body = [lines[start] as string];
+  for (const line of lines.slice(start + 1)) {
+    if (line.trim() !== "" && line.search(/\S/) <= indent) break;
     body.push(line);
   }
   return body.join("\n");

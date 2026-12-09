@@ -36,6 +36,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 | D-24 | Interfaz limitada a tipos del dominio | Abierta | Paso 1.6 |
 | D-25 | Supabase local y migraciones (paso 0.3) | Tomada | 2026-12-03 |
 | D-26 | Integración continua (paso 0.4) | Tomada | 2026-12-03 |
+| D-27 | Despliegue en Vercel y Supabase (paso 0.5) | Tomada | 2026-12-09 |
 
 ---
 
@@ -202,6 +203,24 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
   - Una prueba estática en `tests/infra/ci-workflow.test.ts` (sin red ni dependencias nuevas, con `tests/infra/helpers/workflow.ts`) lee el flujo como texto y falla si se incumple cualquiera de las reglas anteriores.
 - **Alternativas descartadas.** Un único trabajo `verify` sin e2e (versión inicial; descartada al adoptar el estándar común); fijar acciones por SHA con `dependabot` (más mantenimiento del que compensa hoy); matriz de versiones de Node (el proyecto fija una); `pull_request_target` (corre con token de escritura sobre código de bifurcaciones); una dependencia de analizador YAML (una función pequeña basta, como en D-21 y D-25).
 - **Consecuencias.** Protección manual de la rama `main` en GitHub (a cargo de la persona): conjunto de reglas que restringe borrados, bloquea los `force push`, exige PR con 0 aprobaciones, exige los comprobantes `checks` y `e2e` y exige la rama al día antes de fusionar. La prueba de que la CI funciona es ver `checks` y `e2e` en verde en el PR de la fase tras el `push`. Las versiones mayores de las acciones se volverán a comprobar cuando haga falta actualizarlas; `.nvmrc` (22) y `engines` no se tocan. El paso 0.5 ya no decide si hay e2e en CI; solo añade la prueba de humo contra la URL desplegada.
+
+### D-27 · Despliegue en Vercel y Supabase (paso 0.5)
+
+- **Contexto.** El paso 0.5 publica la app todavía vacía con datos y funciones en la UE y despliegue continuo desde `main`. Los proyectos, secretos, variables y el entorno de GitHub los crea la persona a mano; el agente solo deja en el repositorio los artefactos y sus pruebas estáticas.
+- **Decisión.**
+  - Vercel plan Hobby, con Git integration (cada fusión en `main` despliega) y `vercel.json` mínimo que fija `regions: ["fra1"]` (Fráncfort). Supabase plan Free en `eu-central-1` (Fráncfort). Protección Standard de Vercel activa.
+  - Migraciones: `.github/workflows/migrations.yml` se ejecuta en `push` a `main` con filtro de rutas (`supabase/migrations/**` y el propio flujo) y en `workflow_dispatch`. Ejecuta `pnpm exec supabase link` y `pnpm exec supabase db push --remote` con el CLI fijado en 3.5.0 (D-25). Concurrencia `migrations` sin cancelación. Nunca ejecuta `db reset`.
+  - Secretos en el GitHub Environment `production`, limitado a la rama `main` y sin revisores obligatorios: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` y `SUPABASE_PROJECT_ID`, expuestos solo a los pasos `link` y `db push`, nunca al `install`. La URL de producción es la variable de repositorio no secreta `PRODUCTION_URL`.
+  - Prueba de humo: `.github/workflows/smoke.yml` se dispara con `repository_dispatch` `vercel.deployment.success` (solo si `client_payload.environment == 'production'`) y a mano con `workflow_dispatch` (entrada `url` opcional). El destino es `inputs.url || vars.PRODUCTION_URL`, nunca la URL del evento, y no usa secreto de elusión de la protección. Ejecuta `pnpm test:smoke` (Playwright con `--grep @smoke`); `BASE_URL` vacío hace fallar la ejecución antes de probar nada (`resolveE2eTarget`), sin respaldo local.
+  - Variables de Vercel solo de servidor: `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY`, sin `NEXT_PUBLIC_`. `SUPABASE_SECRET_KEY` se aplaza al paso 1.5.
+  - Las migraciones y el despliegue de Vercel corren en paralelo, así que desde el paso 1.5 cada migración debe ser compatible hacia atrás con el código desplegado (ampliar y después contraer).
+  - Contratos estáticos en `tests/infra/` para `vercel.json`, ambos flujos, invariantes comunes a todos los flujos y el escaneo de secretos.
+- **Alternativas descartadas.** CLI de Supabase con `supabase/setup-cli` (otra versión que mantener, aparte de la de D-25); `workflow_run` tras la CI para migrar (la ruleset ya exige `checks` y `e2e` antes de fusionar); secretos de repositorio en lugar de Environment (legibles desde cualquier rama del repositorio); revisor obligatorio en el Environment (aprobación manual en cada ejecución); usar `client_payload.url` como destino (bajo la protección Standard la URL generada puede devolver 401 y no se admite secreto de elusión); ejecutar toda la suite e2e contra producción (futuros flujos escribirían datos).
+- **Consecuencias.**
+  - Riesgo asumido: el plan Hobby de Vercel es solo para uso no comercial; si el uso del club se considera comercial habrá que pasar a Pro.
+  - Supabase Free pausa el proyecto tras un periodo de inactividad y no incluye copias de seguridad. Antes de guardar datos reales de menores hay que pasar a Pro (copias diarias, sin pausa), en línea con D-17 y el paso 1.11.
+  - Hasta crear a mano el Environment `production`, los secretos y la variable `PRODUCTION_URL`, no se puede fusionar el PR (la fusión lanza las migraciones). `repository_dispatch` solo se dispara si el flujo está en la rama por defecto; si el primer despliegue no lo lanza, se usa `workflow_dispatch`.
+  - Verificación en el paso: el CLI 3.5.0 exige `--remote` para que `db push` apunte al proyecto enlazado (por defecto es local) y `--yes` para cambios alojados; ver el registro de desviaciones del ROADMAP.
 
 ---
 

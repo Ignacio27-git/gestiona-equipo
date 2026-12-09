@@ -45,6 +45,7 @@ Next.js 16 (App Router) + React 19 + TypeScript estricto + Tailwind 4 · pnpm ·
 | `pnpm typecheck` | disponible |
 | `pnpm test` | disponible |
 | `pnpm test:e2e` | disponible |
+| `pnpm test:smoke` | disponible (solo las pruebas `@smoke`; con `BASE_URL` apunta a una URL desplegada) |
 | `pnpm db:start` / `pnpm db:stop` | disponible (requiere Docker) |
 | `pnpm db:reset` / `pnpm db:status` | disponible (requiere Docker) |
 

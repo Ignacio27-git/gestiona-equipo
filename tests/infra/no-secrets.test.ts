@@ -2,6 +2,7 @@
 import { describe, expect, test } from "vitest";
 
 import { listRepoFiles, readRepoFile } from "./helpers/repo";
+import { listWorkflows } from "./helpers/workflow";
 import { findExternalProviderLiteralSecrets, findSecretLeaks } from "./helpers/secrets";
 
 describe("secret detector (non-vacuous)", () => {
@@ -34,13 +35,15 @@ describe("secret detector (non-vacuous)", () => {
 
 function scannedFiles(): string[] {
   const supabaseFiles = listRepoFiles("supabase").filter((file) => !file.startsWith("supabase/.temp/"));
-  return [".env.example", "package.json", ...supabaseFiles];
+  return [".env.example", "package.json", "vercel.json", ...listWorkflows(), ...supabaseFiles];
 }
 
 describe("tracked infra files carry no secrets", () => {
-  test("S2.1 .env.example, package.json and supabase/** contain no key patterns", () => {
+  test("S2.1 .env.example, package.json, vercel.json, workflows and supabase/** contain no key patterns", () => {
     const files = scannedFiles();
     expect(files).toContain("supabase/config.toml");
+    expect(files).toContain("vercel.json");
+    expect(files).toContain(".github/workflows/migrations.yml");
     expect(files.some((file) => file.startsWith("supabase/migrations/"))).toBe(true);
     for (const file of files) {
       expect(findSecretLeaks(readRepoFile(file)), file).toEqual([]);
