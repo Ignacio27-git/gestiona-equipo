@@ -275,6 +275,20 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 - **Alternativas descartadas.** `next/font/local` (sin `unicode-range` por archivo ni eje de anchura); `light-dark()` (no cubre sombras); CSS Modules para los imanes; poner `data-theme` en `html` desde un efecto (parpadeo); `useSearchParams` (exige Suspense); oscurecer los imanes para un AAA de 7:1; subir `--line` en lugar de crear `--line-strong` (engrosaría separadores y marco).
 - **Consecuencias.** Cualquier cambio de token que baje un par del umbral rompe `pnpm test`. Los pasos siguientes usan `src/app/_components/` y los tokens, no la referencia. El tema no se guarda hasta que haya ajustes. El botón de fin de periodo del reloj se pospone al paso 1.6.
 
+### D-31 · Equipo, formato y reglas de cambios en el dominio (paso 1.1)
+
+- **Contexto.** Paso 1.1. D-09 y D-10 fijan formato y reglas de cambios configurables; faltaba concretar límites, presets, errores y cómo se congela el formato de un partido.
+- **Decisión.**
+  - **Presets.** F7 = 7 jugadores, 2×30', reentrada, cambios ilimitados; F8 = 8, 2×30', reentrada, ilimitados; F11 = 11, 2×45', sin reentrada, límite sin fijar. Son sugerencias congeladas (`Object.freeze` en profundidad).
+  - **Límites del formato.** Jugadores en el campo 1–11, periodos 1–4 y minutos por periodo 1–60, todos enteros. El máximo de cambios limitado es un entero ≥ 1 sin límite superior.
+  - **Límite de cambios.** Tres casos: `unlimited` (elección explícita), `limited` con `max` y `unset` (el entrenador aún no ha elegido). Tanto `unset` como `unlimited` significan «sin avisos por número de cambios»; no se convierten en número.
+  - **Equipo.** `id` y `name` se recortan y no pueden quedar vacíos; el nombre admite 60 caracteres como máximo. El formato es obligatorio y explícito al crear el equipo (lo elige el administrador del club); no hay formato por defecto y un formato ausente es un error en el campo `format`.
+  - **Errores como valores.** Cada operación devuelve `Result` con todos los errores de campo (`required`, `not-integer`, `out-of-range`, `not-boolean`, `unknown-kind`), nunca excepciones. El importador de la RFAF mantiene sus excepciones propias (D-06).
+  - **Actualizaciones inmutables.** `renameTeam` y `changeTeamFormat` devuelven un equipo nuevo y no tocan el original.
+  - **Instantánea por partido.** `resolveMatchFormat(formatoDelEquipo, cambios?)` combina campo a campo (el límite de cambios se sustituye entero), valida y devuelve un formato congelado. Un cambio posterior del equipo no altera una instantánea ya resuelta; el paso 1.7 la guarda con el partido.
+- **Alternativas descartadas.** Un formato por defecto al crear el equipo; `number | null` para el límite de cambios; lanzar excepciones; fusión profunda del límite; un código de error propio para el nombre largo (se reutiliza `out-of-range` con `max`).
+- **Consecuencias.** Las pantallas leen `min` y `max` de cada error para sus mensajes. Los avisos de cambios (D-10) los generará un paso posterior; este solo modela las reglas. Los límites del formato quedan en `FORMAT_BOUNDS`, única fuente de verdad.
+
 ---
 
 ## Abiertas
