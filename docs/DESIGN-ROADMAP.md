@@ -19,7 +19,7 @@ Pasos de diseño `D.n` de la Fase D de `docs/ROADMAP.md`. Aquí se anota el prog
 
 ---
 
-## [~] D.1 · Dirección visual
+## [x] D.1 · Dirección visual
 
 **Objetivo.** Personalidad, referencias, tipografía y color con `impeccable`.
 
@@ -80,7 +80,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
   - aviso de deshacer que tapaba el banquillo;
   - botón de cambio activo.
 - Pendiente para el paso 1.8: el umbral de «necesita minutos» (provisional: 40 % del reparto justo, mínimo 2') y si el cambio admite arrastrar o pulsación larga.
-- Pendiente de la revisión del usuario: abrir la referencia en el móvil a pleno sol y confirmar la dirección en `DESIGN.md`.
+- Cerrado por el usuario el 2026-12-09.
 
 ---
 
