@@ -215,7 +215,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
-## [ ] 0.4 · Integración continua
+## [x] 0.4 · Integración continua
 
 **Objetivo.** GitHub Actions que ejecuta lint, typecheck, tests, build y e2e en cada PR (dos trabajos, `checks` y `e2e`).
 
@@ -247,7 +247,8 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - Versiones de las acciones comprobadas el 2026-12-03 contra sus últimas publicaciones: `actions/checkout` v7 (7.0.1), `actions/setup-node` v7 (7.2.0), `pnpm/action-setup` v6 (6.1.1); tras el cambio de alcance, también `actions/cache` v6 (6.1.0) y `actions/upload-artifact` v7 (7.0.2). Son mayores más nuevas que las previstas en el diseño (v6, v6 y v4). `pnpm/action-setup` v6 admite pnpm 11 leído de `packageManager` sin `version`.
 - Node se lee de `.nvmrc` (22); `engines` de `package.json` no se toca. `NEXT_TELEMETRY_DISABLED: "1"` en ambos trabajos.
 - RED→GREEN (Strict TDD): sin `ci.yml`, `tests/infra/ci-workflow.test.ts` falló 3 pruebas (existencia y dos sobre el flujo real; las de fixtures pasaron); tras crear el flujo pasaron las 15. Con el flujo creado, `pnpm lint`, `pnpm typecheck`, `pnpm test` (114 pruebas) y `pnpm build` en verde en local. Una ejecución de `pnpm test` en paralelo con la suite nueva falló un test de `layer-boundaries` (ESLint) y pasó al repetirlo solo; parece un agotamiento de tiempo intermitente, no relacionado.
-- Pendiente de la persona: hacer `push`, abrir el PR de la fase y comprobar que `checks` y `e2e` quedan en verde (la prueba real de la CI). Protección manual de la rama en GitHub: conjunto de reglas sobre `main` que restringe borrados, bloquea `force push`, exige PR con 0 aprobaciones, exige los comprobantes `checks` y `e2e` y exige la rama al día antes de fusionar.
+- CI en verde en GitHub: PR #1 (`feature-0-foundations` → `main`), commit `b0d393a`, trabajos `checks` y `e2e` en éxito; comprobado el 2026-12-09.
+- Ruleset de `main` configurada (comprobado el 2026-12-09): restringe borrados, bloquea `force push`, exige PR con 0 aprobaciones y exige los comprobantes `checks` y `e2e` con la rama al día antes de fusionar.
 - RED→GREEN del cambio de alcance: la prueba ampliada falló 2 pruebas contra el `verify` anterior (las del flujo real) y pasaron las 19 tras adoptar `checks` y `e2e`; `pnpm lint`, `pnpm typecheck`, `pnpm test` (118 pruebas), `pnpm build` y `pnpm test:e2e` en verde en local.
 - Fuera de alcance, para el paso 0.5 o posterior: `dependabot` y fijado por SHA.
 
