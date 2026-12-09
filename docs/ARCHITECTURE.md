@@ -30,6 +30,9 @@ Las dependencias apuntan hacia dentro. Estas reglas son vinculantes.
 | `supabase/migrations/` | Migraciones versionadas `<14 dígitos UTC>_<nombre>.sql`; hoy solo `baseline` (esquema `app_private` y `set_updated_at()`) |
 | `tests/e2e/` | Pruebas E2E con Playwright (proyecto móvil de Chromium) |
 | `tests/architecture/` | Pruebas de las reglas de capas: ejecutan ESLint sobre código de ejemplo en memoria |
+| `PRODUCT.md`, `DESIGN.md` | Contexto de producto y dirección visual (paso D.1, D-29); los leen las skills de diseño |
+| `docs/design/` | Pantalla de referencia (`reference.html`), fuentes (`fonts/`) y capturas de verificación (`evidence/`); no forma parte de la aplicación |
+| `.impeccable/` | Ficha de superficie de la skill `impeccable` (`surfaces/`) y su sistema de diseño en JSON (`design.json`); las carpetas de trabajo se ignoran solas |
 | `tests/infra/` | Pruebas estáticas de la infraestructura local (`.env.example`, `.gitignore`, scripts, `config.toml`, migraciones, secretos): leen archivos, sin Docker ni red |
 
 Los tests unitarios viven junto al código (`*.test.ts(x)`). En el paso 0.2 solo existen `src/app/` y las carpetas vacías (`.gitkeep`) de las tres capas; `supabase/` y `tests/infra/` llegan en el paso 0.3.
