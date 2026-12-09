@@ -1,0 +1,34 @@
+import { Icon, type IconName } from "@/app/_components/icon/Icon";
+
+type ActionButtonProps = {
+  tone: "magnet" | "outline" | "primary";
+  label: string;
+  icon?: IconName;
+  /** Renders `aria-pressed` only when defined (toggle buttons). */
+  pressed?: boolean;
+  disabled?: boolean;
+  /** Extra state hook, e.g. `data-armed` from SubstituteButton. */
+  data?: Record<`data-${string}`, string | undefined>;
+  onPress?: () => void;
+};
+
+/** Thumb-bar action: 64px tall, 12px radius, tone and pressed look come from globals.css `.action`. */
+export function ActionButton({ tone, label, icon, pressed, disabled = false, data, onPress }: ActionButtonProps) {
+  return (
+    <button
+      type="button"
+      className="action type-action min-h-16 min-w-16"
+      data-tone={tone}
+      aria-pressed={pressed}
+      aria-disabled={disabled ? true : undefined}
+      disabled={disabled}
+      onClick={() => {
+        if (!disabled) onPress?.();
+      }}
+      {...data}
+    >
+      {icon ? <Icon name={icon} /> : null}
+      <span>{label}</span>
+    </button>
+  );
+}
