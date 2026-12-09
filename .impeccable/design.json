@@ -1,0 +1,657 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-09T19:45:19.739Z",
+  "title": "Design System: Gestiona Equipo",
+  "extensions": {
+    "colorMeta": {
+      "board": {
+        "role": "neutral",
+        "displayName": "Pizarra esmaltada",
+        "canonical": "oklch(96.8% 0.004 134.8)",
+        "tonalRamp": [
+          "oklch(15% 0.002 134.8)",
+          "oklch(26% 0.003 134.8)",
+          "oklch(38% 0.004 134.8)",
+          "oklch(49% 0.004 134.8)",
+          "oklch(61% 0.004 134.8)",
+          "oklch(72% 0.004 134.8)",
+          "oklch(84% 0.002 134.8)",
+          "oklch(95% 0.001 134.8)"
+        ]
+      },
+      "board-2": {
+        "role": "neutral",
+        "displayName": "Pizarra en sombra",
+        "canonical": "oklch(92.9% 0.010 140.5)",
+        "tonalRamp": [
+          "oklch(15% 0.004 140.5)",
+          "oklch(26% 0.007 140.5)",
+          "oklch(38% 0.010 140.5)",
+          "oklch(49% 0.010 140.5)",
+          "oklch(61% 0.010 140.5)",
+          "oklch(72% 0.008 140.5)",
+          "oklch(84% 0.005 140.5)",
+          "oklch(95% 0.001 140.5)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Tinta de rotulador",
+        "canonical": "oklch(19.7% 0.005 145.4)",
+        "tonalRamp": [
+          "oklch(15% 0.002 145.4)",
+          "oklch(26% 0.004 145.4)",
+          "oklch(38% 0.005 145.4)",
+          "oklch(49% 0.005 145.4)",
+          "oklch(61% 0.005 145.4)",
+          "oklch(72% 0.004 145.4)",
+          "oklch(84% 0.002 145.4)",
+          "oklch(95% 0.001 145.4)"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Tinta secundaria",
+        "canonical": "oklch(41.9% 0.019 148.1)",
+        "tonalRamp": [
+          "oklch(15% 0.008 148.1)",
+          "oklch(26% 0.015 148.1)",
+          "oklch(38% 0.019 148.1)",
+          "oklch(49% 0.019 148.1)",
+          "oklch(61% 0.019 148.1)",
+          "oklch(72% 0.016 148.1)",
+          "oklch(84% 0.009 148.1)",
+          "oklch(95% 0.003 148.1)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Raya de pizarra",
+        "canonical": "oklch(84.0% 0.015 142.2)",
+        "tonalRamp": [
+          "oklch(15% 0.006 142.2)",
+          "oklch(26% 0.011 142.2)",
+          "oklch(38% 0.015 142.2)",
+          "oklch(49% 0.015 142.2)",
+          "oklch(61% 0.015 142.2)",
+          "oklch(72% 0.012 142.2)",
+          "oklch(84% 0.007 142.2)",
+          "oklch(95% 0.002 142.2)"
+        ]
+      },
+      "edge": {
+        "role": "neutral",
+        "displayName": "Canto",
+        "canonical": "oklch(100.0% 0.000 89.9)",
+        "tonalRamp": [
+          "oklch(15% 0.000 89.9)",
+          "oklch(26% 0.000 89.9)",
+          "oklch(38% 0.000 89.9)",
+          "oklch(49% 0.000 89.9)",
+          "oklch(61% 0.000 89.9)",
+          "oklch(72% 0.000 89.9)",
+          "oklch(84% 0.000 89.9)",
+          "oklch(95% 0.000 89.9)"
+        ]
+      },
+      "felt": {
+        "role": "neutral",
+        "displayName": "Fieltro",
+        "canonical": "oklch(46.9% 0.107 152.0)",
+        "tonalRamp": [
+          "oklch(15% 0.046 152.0)",
+          "oklch(26% 0.081 152.0)",
+          "oklch(38% 0.107 152.0)",
+          "oklch(49% 0.107 152.0)",
+          "oklch(61% 0.107 152.0)",
+          "oklch(72% 0.085 152.0)",
+          "oklch(84% 0.050 152.0)",
+          "oklch(95% 0.015 152.0)"
+        ]
+      },
+      "on-felt": {
+        "role": "neutral",
+        "displayName": "Sobre fieltro",
+        "canonical": "oklch(100.0% 0.000 89.9)",
+        "tonalRamp": [
+          "oklch(15% 0.000 89.9)",
+          "oklch(26% 0.000 89.9)",
+          "oklch(38% 0.000 89.9)",
+          "oklch(49% 0.000 89.9)",
+          "oklch(61% 0.000 89.9)",
+          "oklch(72% 0.000 89.9)",
+          "oklch(84% 0.000 89.9)",
+          "oklch(95% 0.000 89.9)"
+        ]
+      },
+      "magnet": {
+        "role": "primary",
+        "displayName": "Rojo imán",
+        "canonical": "oklch(55.6% 0.204 27.0)",
+        "tonalRamp": [
+          "oklch(15% 0.087 27.0)",
+          "oklch(26% 0.154 27.0)",
+          "oklch(38% 0.204 27.0)",
+          "oklch(49% 0.204 27.0)",
+          "oklch(61% 0.204 27.0)",
+          "oklch(72% 0.162 27.0)",
+          "oklch(84% 0.096 27.0)",
+          "oklch(95% 0.029 27.0)"
+        ]
+      },
+      "magnet-gk": {
+        "role": "secondary",
+        "displayName": "Azul portero",
+        "canonical": "oklch(49.1% 0.216 264.5)",
+        "tonalRamp": [
+          "oklch(15% 0.092 264.5)",
+          "oklch(26% 0.163 264.5)",
+          "oklch(38% 0.216 264.5)",
+          "oklch(49% 0.216 264.5)",
+          "oklch(61% 0.216 264.5)",
+          "oklch(72% 0.172 264.5)",
+          "oklch(84% 0.101 264.5)",
+          "oklch(95% 0.031 264.5)"
+        ]
+      },
+      "on-magnet": {
+        "role": "neutral",
+        "displayName": "Sobre imán",
+        "canonical": "oklch(100.0% 0.000 89.9)",
+        "tonalRamp": [
+          "oklch(15% 0.000 89.9)",
+          "oklch(26% 0.000 89.9)",
+          "oklch(38% 0.000 89.9)",
+          "oklch(49% 0.000 89.9)",
+          "oklch(61% 0.000 89.9)",
+          "oklch(72% 0.000 89.9)",
+          "oklch(84% 0.000 89.9)",
+          "oklch(95% 0.000 89.9)"
+        ]
+      },
+      "marker": {
+        "role": "tertiary",
+        "displayName": "Amarillo fosforito",
+        "canonical": "oklch(87.7% 0.174 92.5)",
+        "tonalRamp": [
+          "oklch(15% 0.075 92.5)",
+          "oklch(26% 0.132 92.5)",
+          "oklch(38% 0.174 92.5)",
+          "oklch(49% 0.174 92.5)",
+          "oklch(61% 0.174 92.5)",
+          "oklch(72% 0.139 92.5)",
+          "oklch(84% 0.082 92.5)",
+          "oklch(95% 0.025 92.5)"
+        ]
+      },
+      "on-marker": {
+        "role": "neutral",
+        "displayName": "Sobre fosforito",
+        "canonical": "oklch(19.7% 0.005 145.4)",
+        "tonalRamp": [
+          "oklch(15% 0.002 145.4)",
+          "oklch(26% 0.004 145.4)",
+          "oklch(38% 0.005 145.4)",
+          "oklch(49% 0.005 145.4)",
+          "oklch(61% 0.005 145.4)",
+          "oklch(72% 0.004 145.4)",
+          "oklch(84% 0.002 145.4)",
+          "oklch(95% 0.001 145.4)"
+        ]
+      },
+      "primary": {
+        "role": "primary",
+        "displayName": "Tinta de mando",
+        "canonical": "oklch(19.7% 0.005 145.4)",
+        "tonalRamp": [
+          "oklch(15% 0.002 145.4)",
+          "oklch(26% 0.004 145.4)",
+          "oklch(38% 0.005 145.4)",
+          "oklch(49% 0.005 145.4)",
+          "oklch(61% 0.005 145.4)",
+          "oklch(72% 0.004 145.4)",
+          "oklch(84% 0.002 145.4)",
+          "oklch(95% 0.001 145.4)"
+        ]
+      },
+      "on-primary": {
+        "role": "neutral",
+        "displayName": "Sobre tinta de mando",
+        "canonical": "oklch(96.8% 0.004 134.8)",
+        "tonalRamp": [
+          "oklch(15% 0.002 134.8)",
+          "oklch(26% 0.003 134.8)",
+          "oklch(38% 0.004 134.8)",
+          "oklch(49% 0.004 134.8)",
+          "oklch(61% 0.004 134.8)",
+          "oklch(72% 0.004 134.8)",
+          "oklch(84% 0.002 134.8)",
+          "oklch(95% 0.001 134.8)"
+        ]
+      },
+      "focus": {
+        "role": "secondary",
+        "displayName": "Foco",
+        "canonical": "oklch(49.1% 0.216 264.5)",
+        "tonalRamp": [
+          "oklch(15% 0.092 264.5)",
+          "oklch(26% 0.163 264.5)",
+          "oklch(38% 0.216 264.5)",
+          "oklch(49% 0.216 264.5)",
+          "oklch(61% 0.216 264.5)",
+          "oklch(72% 0.172 264.5)",
+          "oklch(84% 0.101 264.5)",
+          "oklch(95% 0.031 264.5)"
+        ]
+      },
+      "board-dark": {
+        "role": "neutral",
+        "displayName": "Pizarra de noche",
+        "canonical": "oklch(27.7% 0.011 176.4)",
+        "tonalRamp": [
+          "oklch(15% 0.005 176.4)",
+          "oklch(26% 0.008 176.4)",
+          "oklch(38% 0.011 176.4)",
+          "oklch(49% 0.011 176.4)",
+          "oklch(61% 0.011 176.4)",
+          "oklch(72% 0.008 176.4)",
+          "oklch(84% 0.005 176.4)",
+          "oklch(95% 0.002 176.4)"
+        ]
+      },
+      "board-2-dark": {
+        "role": "neutral",
+        "displayName": "Pizarra de noche en sombra",
+        "canonical": "oklch(32.0% 0.012 170.9)",
+        "tonalRamp": [
+          "oklch(15% 0.005 170.9)",
+          "oklch(26% 0.009 170.9)",
+          "oklch(38% 0.012 170.9)",
+          "oklch(49% 0.012 170.9)",
+          "oklch(61% 0.012 170.9)",
+          "oklch(72% 0.010 170.9)",
+          "oklch(84% 0.006 170.9)",
+          "oklch(95% 0.002 170.9)"
+        ]
+      },
+      "ink-dark": {
+        "role": "neutral",
+        "displayName": "Tiza",
+        "canonical": "oklch(95.7% 0.007 145.5)",
+        "tonalRamp": [
+          "oklch(15% 0.003 145.5)",
+          "oklch(26% 0.005 145.5)",
+          "oklch(38% 0.007 145.5)",
+          "oklch(49% 0.007 145.5)",
+          "oklch(61% 0.007 145.5)",
+          "oklch(72% 0.005 145.5)",
+          "oklch(84% 0.003 145.5)",
+          "oklch(95% 0.001 145.5)"
+        ]
+      },
+      "ink-2-dark": {
+        "role": "neutral",
+        "displayName": "Tiza secundaria",
+        "canonical": "oklch(78.9% 0.015 155.5)",
+        "tonalRamp": [
+          "oklch(15% 0.006 155.5)",
+          "oklch(26% 0.011 155.5)",
+          "oklch(38% 0.015 155.5)",
+          "oklch(49% 0.015 155.5)",
+          "oklch(61% 0.015 155.5)",
+          "oklch(72% 0.012 155.5)",
+          "oklch(84% 0.007 155.5)",
+          "oklch(95% 0.002 155.5)"
+        ]
+      },
+      "line-dark": {
+        "role": "neutral",
+        "displayName": "Raya de noche",
+        "canonical": "oklch(38.8% 0.015 169.5)",
+        "tonalRamp": [
+          "oklch(15% 0.006 169.5)",
+          "oklch(26% 0.011 169.5)",
+          "oklch(38% 0.015 169.5)",
+          "oklch(49% 0.015 169.5)",
+          "oklch(61% 0.015 169.5)",
+          "oklch(72% 0.012 169.5)",
+          "oklch(84% 0.007 169.5)",
+          "oklch(95% 0.002 169.5)"
+        ]
+      },
+      "edge-dark": {
+        "role": "neutral",
+        "displayName": "Canto de noche",
+        "canonical": "oklch(42.4% 0.016 166.5)",
+        "tonalRamp": [
+          "oklch(15% 0.007 166.5)",
+          "oklch(26% 0.012 166.5)",
+          "oklch(38% 0.016 166.5)",
+          "oklch(49% 0.016 166.5)",
+          "oklch(61% 0.016 166.5)",
+          "oklch(72% 0.013 166.5)",
+          "oklch(84% 0.008 166.5)",
+          "oklch(95% 0.002 166.5)"
+        ]
+      },
+      "felt-dark": {
+        "role": "neutral",
+        "displayName": "Fieltro profundo",
+        "canonical": "oklch(36.4% 0.080 152.8)",
+        "tonalRamp": [
+          "oklch(15% 0.034 152.8)",
+          "oklch(26% 0.060 152.8)",
+          "oklch(38% 0.080 152.8)",
+          "oklch(49% 0.080 152.8)",
+          "oklch(61% 0.080 152.8)",
+          "oklch(72% 0.064 152.8)",
+          "oklch(84% 0.038 152.8)",
+          "oklch(95% 0.011 152.8)"
+        ]
+      },
+      "primary-dark": {
+        "role": "primary",
+        "displayName": "Tiza de mando",
+        "canonical": "oklch(95.7% 0.007 145.5)",
+        "tonalRamp": [
+          "oklch(15% 0.003 145.5)",
+          "oklch(26% 0.005 145.5)",
+          "oklch(38% 0.007 145.5)",
+          "oklch(49% 0.007 145.5)",
+          "oklch(61% 0.007 145.5)",
+          "oklch(72% 0.005 145.5)",
+          "oklch(84% 0.003 145.5)",
+          "oklch(95% 0.001 145.5)"
+        ]
+      },
+      "on-primary-dark": {
+        "role": "neutral",
+        "displayName": "Sobre tiza de mando",
+        "canonical": "oklch(23.7% 0.010 173.4)",
+        "tonalRamp": [
+          "oklch(15% 0.004 173.4)",
+          "oklch(26% 0.007 173.4)",
+          "oklch(38% 0.010 173.4)",
+          "oklch(49% 0.010 173.4)",
+          "oklch(61% 0.010 173.4)",
+          "oklch(72% 0.008 173.4)",
+          "oklch(84% 0.004 173.4)",
+          "oklch(95% 0.001 173.4)"
+        ]
+      },
+      "focus-dark": {
+        "role": "secondary",
+        "displayName": "Foco de noche",
+        "canonical": "oklch(76.4% 0.120 266.3)",
+        "tonalRamp": [
+          "oklch(15% 0.051 266.3)",
+          "oklch(26% 0.090 266.3)",
+          "oklch(38% 0.120 266.3)",
+          "oklch(49% 0.120 266.3)",
+          "oklch(61% 0.120 266.3)",
+          "oklch(72% 0.095 266.3)",
+          "oklch(84% 0.056 266.3)",
+          "oklch(95% 0.017 266.3)"
+        ]
+      },
+      "felt-line": {
+        "role": "neutral",
+        "displayName": "Línea de campo",
+        "canonical": "rgba(255,255,255,.6)"
+      },
+      "felt-line-dark": {
+        "role": "neutral",
+        "displayName": "Línea de campo de noche",
+        "canonical": "rgba(255,255,255,.5)"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Reloj",
+        "purpose": "Reloj de juego; 76 px en móvil, 64 px bajo 390 px, 112 px en escritorio."
+      },
+      "headline": {
+        "displayName": "Marcador",
+        "purpose": "Goles del marcador; 64 px en escritorio."
+      },
+      "magnet-number": {
+        "displayName": "Dorsal",
+        "purpose": "Dorsal dentro del imán; 24 px en el banquillo."
+      },
+      "magnet-minutes": {
+        "displayName": "Minutos del imán",
+        "purpose": "Minutos jugados dentro del imán."
+      },
+      "title": {
+        "displayName": "Título de bloque",
+        "purpose": "Banquillo, Minutos, Acta; mayúsculas; 15 px en el banquillo."
+      },
+      "action": {
+        "displayName": "Acción",
+        "purpose": "Rótulos de la barra del pulgar; mayúsculas, ancho 80 %."
+      },
+      "body": {
+        "displayName": "Texto",
+        "purpose": "Texto general, tabla y acta."
+      },
+      "name": {
+        "displayName": "Nombre",
+        "purpose": "Nombre bajo el imán, recortado."
+      },
+      "label": {
+        "displayName": "Etiqueta",
+        "purpose": "Cabeceras de tabla y estado; mayúsculas."
+      }
+    },
+    "shadows": [
+      {
+        "name": "shadow",
+        "value": "0 2px 4px rgba(10,20,12,.35)",
+        "purpose": "Imán apoyado: imanes, botón de reloj, insignias. Oscuro: 0 2px 4px rgba(0,0,0,.55)."
+      },
+      {
+        "name": "lift",
+        "value": "0 10px 18px rgba(10,20,12,.35)",
+        "purpose": "Imán levantado y aviso con deshacer. Oscuro: 0 10px 18px rgba(0,0,0,.55)."
+      },
+      {
+        "name": "board-frame",
+        "value": "0 0 0 4px var(--edge), 0 0 0 5px var(--line), inset 0 0 0 3px var(--felt-line)",
+        "purpose": "Canto de la pizarra alrededor del campo."
+      },
+      {
+        "name": "owed-ring",
+        "value": "0 0 0 4px var(--marker), var(--shadow); outline: 3px dashed var(--on-felt); outline-offset: 6px",
+        "purpose": "Necesita minutos; el contorno es var(--ink) en el banquillo."
+      },
+      {
+        "name": "selected-ring",
+        "value": "0 0 0 3px var(--board), 0 0 0 6px var(--ink), var(--lift)",
+        "purpose": "Imán seleccionado (sube 3 px)."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-magnet",
+        "value": "cubic-bezier(.2,.9,.3,1)",
+        "purpose": "Curva de todo movimiento de imán y del aviso."
+      },
+      {
+        "name": "magnet-swap",
+        "value": "220ms ease-magnet (FLIP)",
+        "purpose": "Intercambio de sitio al hacer un cambio."
+      },
+      {
+        "name": "magnet-lift",
+        "value": "160ms ease-magnet",
+        "purpose": "Selección de imán (transform y sombra)."
+      },
+      {
+        "name": "toast-in",
+        "value": "180ms ease-magnet, translateY(12px) a 0",
+        "purpose": "Entrada del aviso con deshacer; se oculta a los 6 s."
+      },
+      {
+        "name": "press",
+        "value": "100ms, scale(.97)",
+        "purpose": "Pulsado de la barra del pulgar."
+      },
+      {
+        "name": "swap-target",
+        "value": "1s ease-in-out infinite alternate, scale(1.04)",
+        "purpose": "Latido de los imanes del campo mientras se espera el segundo toque."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "transition:none; animation:none",
+        "purpose": "Con prefers-reduced-motion se elimina todo movimiento."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact",
+        "value": "max-width: 389px"
+      },
+      {
+        "name": "short",
+        "value": "max-width: 1023px and max-height: 900px"
+      },
+      {
+        "name": "desktop",
+        "value": "min-width: 1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Imán en el campo",
+      "kind": "custom",
+      "refersTo": "magnet",
+      "description": "Jugador en el campo: dorsal, minutos, nombre e insignia de diferencia; portero en azul.",
+      "html": "<div class=\"ds-felt\"><button class=\"ds-chip\"><span class=\"ds-mag\"><span class=\"ds-num\">7</span><span class=\"ds-min\">14'</span></span><span class=\"ds-name\">Mateo G.</span><span class=\"ds-delta\">+2</span></button><button class=\"ds-chip ds-gk ds-sel\"><span class=\"ds-mag\"><span class=\"ds-num\">1</span><span class=\"ds-min\">21'</span></span><span class=\"ds-name\">Hugo R.</span><span class=\"ds-delta\">+9</span></button></div>",
+      "css": ".ds-chip{font-family:\"Archivo\",system-ui,sans-serif;font-variant-numeric:tabular-nums;position:relative;display:inline-flex;flex-direction:column;align-items:center;gap:12px;width:84px;background:none;border:0;cursor:pointer;padding:8px 0}.ds-mag{width:64px;height:64px;border-radius:50%;background:var(--magnet,#d02727);color:var(--on-magnet,#fff);display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:var(--shadow,0 2px 4px rgba(10,20,12,.35));transition:transform .16s cubic-bezier(.2,.9,.3,1),box-shadow .16s}.ds-gk .ds-mag{background:var(--magnet-gk,#1f4fd8)}.ds-num{font-weight:900;font-stretch:75%;font-size:28px;line-height:.95}.ds-min{font-weight:800;font-size:19px;line-height:1}.ds-name{font-weight:650;font-size:13px;line-height:1.1;color:var(--on-felt,#fff)}.ds-delta{position:absolute;top:4px;right:2px;min-width:30px;height:22px;padding:0 5px;border-radius:11px;font-weight:800;font-size:13px;line-height:22px;text-align:center;background:var(--board,#f3f5f2);color:var(--ink,#141614);box-shadow:var(--shadow,0 2px 4px rgba(10,20,12,.35))}.ds-owed .ds-mag{box-shadow:0 0 0 4px var(--marker,#ffd21f),var(--shadow,0 2px 4px rgba(10,20,12,.35));outline:3px dashed var(--on-felt,#fff);outline-offset:6px}.ds-owed .ds-delta{background:var(--marker,#ffd21f);color:var(--on-marker,#141614)}.ds-chip:hover .ds-mag,.ds-chip.ds-sel .ds-mag{transform:translateY(-3px);box-shadow:0 0 0 3px var(--board,#f3f5f2),0 0 0 6px var(--ink,#141614),var(--lift,0 10px 18px rgba(10,20,12,.35));outline:0}.ds-chip:focus-visible{outline:3px solid var(--focus,#1f4fd8);outline-offset:3px;}.ds-felt{background:var(--felt,#1e6b3b);border-radius:10px;padding:12px;display:flex;justify-content:space-evenly}"
+    },
+    {
+      "name": "Imán que necesita minutos",
+      "kind": "custom",
+      "refersTo": "delta-badge-owed",
+      "description": "Única aparición del amarillo: anillo fosforito, contorno discontinuo y diferencia en cifra.",
+      "html": "<div class=\"ds-felt\"><button class=\"ds-chip ds-owed\"><span class=\"ds-mag\"><span class=\"ds-num\">11</span><span class=\"ds-min\">5'</span></span><span class=\"ds-name\">Pablo T.</span><span class=\"ds-delta\">−7</span></button></div>",
+      "css": ".ds-chip{font-family:\"Archivo\",system-ui,sans-serif;font-variant-numeric:tabular-nums;position:relative;display:inline-flex;flex-direction:column;align-items:center;gap:12px;width:84px;background:none;border:0;cursor:pointer;padding:8px 0}.ds-mag{width:64px;height:64px;border-radius:50%;background:var(--magnet,#d02727);color:var(--on-magnet,#fff);display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:var(--shadow,0 2px 4px rgba(10,20,12,.35));transition:transform .16s cubic-bezier(.2,.9,.3,1),box-shadow .16s}.ds-gk .ds-mag{background:var(--magnet-gk,#1f4fd8)}.ds-num{font-weight:900;font-stretch:75%;font-size:28px;line-height:.95}.ds-min{font-weight:800;font-size:19px;line-height:1}.ds-name{font-weight:650;font-size:13px;line-height:1.1;color:var(--on-felt,#fff)}.ds-delta{position:absolute;top:4px;right:2px;min-width:30px;height:22px;padding:0 5px;border-radius:11px;font-weight:800;font-size:13px;line-height:22px;text-align:center;background:var(--board,#f3f5f2);color:var(--ink,#141614);box-shadow:var(--shadow,0 2px 4px rgba(10,20,12,.35))}.ds-owed .ds-mag{box-shadow:0 0 0 4px var(--marker,#ffd21f),var(--shadow,0 2px 4px rgba(10,20,12,.35));outline:3px dashed var(--on-felt,#fff);outline-offset:6px}.ds-owed .ds-delta{background:var(--marker,#ffd21f);color:var(--on-marker,#141614)}.ds-chip:hover .ds-mag,.ds-chip.ds-sel .ds-mag{transform:translateY(-3px);box-shadow:0 0 0 3px var(--board,#f3f5f2),0 0 0 6px var(--ink,#141614),var(--lift,0 10px 18px rgba(10,20,12,.35));outline:0}.ds-chip:focus-visible{outline:3px solid var(--focus,#1f4fd8);outline-offset:3px;}.ds-felt{background:var(--felt,#1e6b3b);border-radius:10px;padding:12px;display:flex;justify-content:space-evenly}"
+    },
+    {
+      "name": "Imán en el banquillo",
+      "kind": "custom",
+      "refersTo": "magnet-bench",
+      "description": "Jugador en el banquillo: pizarra con aro rojo (azul el portero).",
+      "html": "<div class=\"ds-tray\"><button class=\"ds-bchip\"><span class=\"ds-bmag\"><span class=\"ds-num\">12</span><span class=\"ds-min\">6'</span></span><span class=\"ds-bname\">Bruno H.</span></button></div>",
+      "css": ".ds-tray{font-family:\"Archivo\",system-ui,sans-serif;font-variant-numeric:tabular-nums;background:var(--board-2,#e4e9e3);border-radius:10px;padding:12px;display:flex}.ds-bchip{display:inline-flex;flex-direction:column;align-items:center;gap:12px;width:66px;background:none;border:0;cursor:pointer;color:var(--ink,#141614)}.ds-bmag{width:56px;height:56px;border-radius:50%;background:var(--board,#f3f5f2);display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:inset 0 0 0 3px var(--magnet,#d02727),var(--shadow,0 2px 4px rgba(10,20,12,.35));transition:transform .16s cubic-bezier(.2,.9,.3,1),box-shadow .16s}.ds-num{font-weight:900;font-stretch:75%;font-size:24px;line-height:.95}.ds-min{font-weight:800;font-size:19px;line-height:1}.ds-bname{font-weight:650;font-size:13px}.ds-bchip:hover .ds-bmag{transform:translateY(-3px);box-shadow:inset 0 0 0 3px var(--magnet,#d02727),0 0 0 3px var(--board-2,#e4e9e3),0 0 0 6px var(--ink,#141614),var(--lift,0 10px 18px rgba(10,20,12,.35))}.ds-bchip:focus-visible{outline:3px solid var(--focus,#1f4fd8);outline-offset:3px;}"
+    },
+    {
+      "name": "Botón Gol",
+      "kind": "button",
+      "refersTo": "action-goal",
+      "description": "Acción de marcar en la barra del pulgar; único botón de acción en rojo imán.",
+      "html": "<button class=\"ds-act ds-goal\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7.5l4.3 3.1-1.6 5h-5.4l-1.6-5z\"/><path d=\"M12 3v4.5M20.6 9.5l-4.3 1.1M17 19.5l-2.3-3.9M7 19.5l2.3-3.9M3.4 9.5l4.3 1.1\"/></svg>Gol</button>",
+      "css": ".ds-act{font-family:\"Archivo\",system-ui,sans-serif;font-variant-numeric:tabular-nums;height:64px;min-width:140px;padding:0 6px;border:0;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:800;font-stretch:80%;font-size:19px;text-transform:uppercase;letter-spacing:.02em;cursor:pointer;transition:transform .1s}.ds-act:active{transform:scale(.97)}.ds-act:focus-visible{outline:3px solid var(--focus,#1f4fd8);outline-offset:3px;}.ds-goal{background:var(--magnet,#d02727);color:var(--on-magnet,#fff)}.ds-goal:hover{filter:brightness(.94)}"
+    },
+    {
+      "name": "Botón Gol rival",
+      "kind": "button",
+      "refersTo": "action-opp",
+      "description": "Contorno de tinta sin relleno.",
+      "html": "<button class=\"ds-act ds-opp\">Gol rival</button>",
+      "css": ".ds-act{font-family:\"Archivo\",system-ui,sans-serif;font-variant-numeric:tabular-nums;height:64px;min-width:140px;padding:0 6px;border:0;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:800;font-stretch:80%;font-size:19px;text-transform:uppercase;letter-spacing:.02em;cursor:pointer;transition:transform .1s}.ds-act:active{transform:scale(.97)}.ds-act:focus-visible{outline:3px solid var(--focus,#1f4fd8);outline-offset:3px;}.ds-opp{background:var(--board,#f3f5f2);color:var(--ink,#141614);box-shadow:inset 0 0 0 2px var(--ink,#141614)}.ds-opp:hover{background:var(--board-2,#e4e9e3)}"
+    },
+    {
+      "name": "Botón Cambio",
+      "kind": "button",
+      "refersTo": "action-sub",
+      "description": "Modo cambio; armado pasa a pizarra en sombra con contorno de tinta de 3 px y rótulo Cancelar con aspa.",
+      "html": "<button class=\"ds-act ds-sub\" aria-pressed=\"false\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M7 4v14M3 14l4 4 4-4M17 20V6M13 10l4-4 4 4\"/></svg>Cambio</button> <button class=\"ds-act ds-sub\" aria-pressed=\"true\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.25\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M6 6l12 12M18 6L6 18\"/></svg>Cancelar</button>",
+      "css": ".ds-act{font-family:\"Archivo\",system-ui,sans-serif;font-variant-numeric:tabular-nums;height:64px;min-width:160px;padding:0 6px;border:0;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:800;font-stretch:80%;font-size:19px;text-transform:uppercase;letter-spacing:.02em;cursor:pointer;transition:transform .1s}.ds-act:active{transform:scale(.97)}.ds-act:focus-visible{outline:3px solid var(--focus,#1f4fd8);outline-offset:3px;}.ds-sub{background:var(--primary,#141614);color:var(--on-primary,#f3f5f2)}.ds-sub[aria-pressed=\"true\"]{background:var(--board-2,#e4e9e3);color:var(--ink,#141614);box-shadow:inset 0 0 0 3px var(--ink,#141614)}"
+    },
+    {
+      "name": "Reloj y botón de pausa",
+      "kind": "custom",
+      "refersTo": "clock-button",
+      "description": "Reloj como elemento más grande; botón redondo de tinta que pasa a rojo en pausa.",
+      "html": "<div class=\"ds-band\"><div><time class=\"ds-clock\">21:34</time><span class=\"ds-period\"><b>1.ª parte</b> · de 30'</span></div><button class=\"ds-round\" aria-label=\"Pausar el reloj\"><svg width=\"30\" height=\"30\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.25\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M8 5v14M16 5v14\"/></svg></button><button class=\"ds-round ds-paused\" aria-label=\"Reanudar el reloj\"><svg width=\"30\" height=\"30\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.25\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M8 5v14M16 5v14\"/></svg></button></div>",
+      "css": ".ds-band{font-family:\"Archivo\",system-ui,sans-serif;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:12px;color:var(--ink,#141614)}.ds-band>div{display:flex;flex-direction:column;gap:2px;margin-right:auto}.ds-clock{font-weight:850;font-stretch:72%;font-size:76px;line-height:.9;letter-spacing:-.02em}.ds-period{font-weight:700;font-size:14px;color:var(--ink-2,#465047)}.ds-period b{color:var(--ink,#141614);font-size:16px}.ds-round{width:64px;height:64px;border:0;border-radius:50%;display:grid;place-items:center;cursor:pointer;background:var(--primary,#141614);color:var(--on-primary,#f3f5f2);box-shadow:var(--shadow,0 2px 4px rgba(10,20,12,.35))}.ds-round:focus-visible{outline:3px solid var(--focus,#1f4fd8);outline-offset:3px;}.ds-round:active{transform:scale(.97)}.ds-paused{background:var(--magnet,#d02727);color:var(--on-magnet,#fff)}"
+    },
+    {
+      "name": "Aviso con deshacer",
+      "kind": "custom",
+      "refersTo": "toast",
+      "description": "Confirma cada evento registrado y ofrece deshacer durante 6 s.",
+      "html": "<div class=\"ds-toast\" role=\"status\"><span>8' entra 12, sale 9</span><button><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9 7L4 12l5 5\"/><path d=\"M4 6h10a6 6 0 0 1 0 12h-2\"/></svg>Deshacer</button></div>",
+      "css": ".ds-toast{font-family:\"Archivo\",system-ui,sans-serif;font-variant-numeric:tabular-nums;max-width:520px;background:var(--primary,#141614);color:var(--on-primary,#f3f5f2);border-radius:10px;padding:6px 6px 6px 14px;display:flex;align-items:center;gap:8px;font-weight:600;box-shadow:var(--lift,0 10px 18px rgba(10,20,12,.35));transition:transform .18s cubic-bezier(.2,.9,.3,1),opacity .18s}.ds-toast span{flex:1}.ds-toast button{min-height:44px;padding:0 12px;border:0;border-radius:8px;font:inherit;font-weight:800;text-transform:uppercase;display:flex;align-items:center;gap:6px;cursor:pointer;background:var(--board,#f3f5f2);color:var(--ink,#141614)}.ds-toast button:hover{background:var(--board-2,#e4e9e3)}.ds-toast button:focus-visible{outline:3px solid var(--focus,#1f4fd8);outline-offset:3px;}"
+    },
+    {
+      "name": "Opción de goleador",
+      "kind": "button",
+      "refersTo": "pick-option",
+      "description": "Opción de la hoja inferior para elegir quién ha marcado.",
+      "html": "<div class=\"ds-pick\"><button><b>9</b>Dani S.</button><button><b>10</b>Álex P.</button></div>",
+      "css": ".ds-pick{font-family:\"Archivo\",system-ui,sans-serif;font-variant-numeric:tabular-nums;display:grid;grid-template-columns:repeat(2,1fr);gap:8px;max-width:400px}.ds-pick button{min-height:56px;border:0;border-radius:10px;background:var(--board,#f3f5f2);color:var(--ink,#141614);box-shadow:inset 0 0 0 2px var(--line,#c5cdc4);display:flex;align-items:center;gap:10px;padding:0 12px;font:inherit;font-weight:700;font-size:17px;text-align:left;cursor:pointer}.ds-pick button b{font-weight:900;font-stretch:75%;font-size:22px;min-width:28px}.ds-pick button:hover,.ds-pick button:active{background:var(--board-2,#e4e9e3)}.ds-pick button:focus-visible{outline:3px solid var(--focus,#1f4fd8);outline-offset:3px;}"
+    }
+  ],
+  "narrative": {
+    "northStar": "La pizarra táctica",
+    "overview": "El partido en vivo es una pizarra táctica magnética: los jugadores son imanes que pasan del banquillo al campo con un toque. Fondo de pizarra esmaltada blanca, una zona de fieltro verde que ocupa el centro de la pantalla, imanes rojos (el portero en azul), tinta de rotulador negro para las cifras y amarillo fosforito reservado solo para «necesita minutos». Una sola tipografía variable (Archivo) recorre todos los anchos, siempre con cifras tabulares. El tema oscuro es la misma pizarra de noche: pizarra pizarra (gris verdoso), fieltro más profundo, los mismos imanes.\n\n**Por qué esta dirección.** La escena es una banda soleada: el entrenador lee de pie, con una mano y a pleno sol, quién juega, cuánto lleva y a quién le faltan minutos. Una pizarra es un objeto que ya conoce y que se lee a distancia; el imán hace visible el gesto del cambio (tocar un imán del banquillo, tocar uno del campo, intercambian sitio con un movimiento físico corto). Por eso el tema claro es el predeterminado; el oscuro existe para partidos al atardecer o con focos. La dirección rechaza el estándar de la categoría: listas de tarjetas oscuras con barras de progreso en lima.\n\nDensidad alta pero jerárquica: el reloj es el elemento más grande de la pantalla, el marcador va en la misma franja, el campo con los siete imanes manda en el centro y el banquillo, ordenado por quien menos lleva, queda justo encima de la barra del pulgar (Gol, Gol rival, Cambio).",
+    "keyCharacteristics": [
+      "Pizarra clara por defecto, fieltro verde como zona dominante, imanes con sombra física.",
+      "Archivo variable con anchos estrechos (70–85 %) para cifras y rótulos, cifras tabulares en todo.",
+      "Minutos jugados como dato principal y diferencia con el reparto justo como dato secundario, siempre en minutos enteros mostrados.",
+      "Amarillo fosforito exclusivo para «necesita minutos», nunca solo: anillo discontinuo, orden y cifra lo acompañan.",
+      "Objetivos táctiles grandes (44 px mínimo, 64 px en acciones del partido)."
+    ],
+    "rules": [
+      {
+        "name": "The Highlighter Rule",
+        "body": "El amarillo `marker` significa «necesita minutos» y nada más. Nunca decora, nunca marca selección, nunca avisa de otra cosa, y nunca aparece sin una señal que no sea de color: anillo discontinuo alrededor del imán, posición en el orden (quien menos lleva, primero) y la diferencia escrita en cifras.",
+        "section": "colors"
+      },
+      {
+        "name": "The Same Magnets Rule",
+        "body": "Los imanes son objetos, no superficie: rojo, azul y amarillo mantienen el mismo valor en claro y en oscuro.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Accent Rule",
+        "body": "El rojo imán es el único color de acción. Una acción que no sea marcar o una pausa del reloj usa la tinta (`primary`) o un contorno de tinta.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Rule",
+        "body": "Todo el documento usa cifras tabulares (`font-variant-numeric: tabular-nums`) para que el reloj y los minutos no bailen al cambiar.",
+        "section": "typography"
+      },
+      {
+        "name": "The Narrow Figures Rule",
+        "body": "Las cifras de mando (reloj, goles, dorsales) se estrechan con el eje de ancho (70–75 %) en lugar de bajar de tamaño; el ancho libera sitio, el tamaño mantiene la lectura a pleno sol.",
+        "section": "typography"
+      },
+      {
+        "name": "The Objects Cast Shadows Rule",
+        "body": "Solo lo que se coge con la mano (imanes, botones redondos, insignias, el aviso flotante) tiene sombra. Las superficies no.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do mostrar minutos jugados y diferencia en minutos enteros mostrados. El reparto justo es tiempo transcurrido × jugadores en el campo ÷ plantilla.",
+      "Do acompañar siempre el amarillo `marker` con el anillo discontinuo, el orden (quien menos lleva, primero) y la cifra de diferencia. El umbral de «necesita minutos» (40 % del reparto justo, mínimo 2') es provisional y se decide en el paso 1.8.",
+      "Do mantener el reloj como el elemento más grande de la pantalla en todos los anchos.",
+      "Do usar cifras tabulares y el eje de ancho de Archivo para las cifras de mando.",
+      "Do dar a todo control táctil al menos 44 px; las acciones del partido, 64 px.",
+      "Do respetar `prefers-reduced-motion`: sin transiciones ni animaciones."
+    ],
+    "donts": [
+      "Don't usar el amarillo `marker` para nada que no sea «necesita minutos».",
+      "Don't volver al estándar de la categoría: listas de tarjetas oscuras con barras de progreso o acentos en lima.",
+      "Don't cambiar el color de los imanes entre temas ni usar el rojo imán como decoración.",
+      "Don't añadir una segunda familia tipográfica.",
+      "Don't usar colores, escudo ni elementos de la RFAF o del club en la interfaz."
+    ]
+  }
+}
