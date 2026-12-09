@@ -7,8 +7,10 @@ colors:
   ink: "#141614"
   ink-2: "#465047"
   line: "#c5cdc4"
+  line-strong: "#7d877e"
   edge: "#ffffff"
   felt: "#1e6b3b"
+  felt-2: "#1a5f34"
   felt-line: "rgba(255,255,255,.6)"
   on-felt: "#ffffff"
   magnet: "#d02727"
@@ -24,8 +26,10 @@ colors:
   ink-dark: "#eef2ee"
   ink-2-dark: "#b3bdb6"
   line-dark: "#3d4743"
+  line-strong-dark: "#7f8a84"
   edge-dark: "#46514c"
   felt-dark: "#144a29"
+  felt-2-dark: "#123f23"
   felt-line-dark: "rgba(255,255,255,.5)"
   primary-dark: "#eef2ee"
   on-primary-dark: "#1a201e"
@@ -196,7 +200,7 @@ components:
 
 # Design System: Gestiona Equipo
 
-> **Estado.** Sistema extraído de la referencia construida `docs/design/reference.html` (pantalla de partido en vivo, 390 px y 1440 px, tema claro y oscuro). Los tokens son un punto de partida: el paso D.2 los convierte en el sistema de diseño real y comprueba el contraste AA. Si la referencia y este documento discrepan, manda la referencia hasta que D.2 la sustituya.
+> **Estado.** El paso D.2 convirtió estos tokens en el sistema de diseño real: viven en `src/app/globals.css` (variables CSS de `:root`, tema claro y oscuro, expuestas a Tailwind con `@theme inline`) y los componentes base están en `src/app/_components/`. El contraste AA lo vigila un test de Vitest (`src/app/globals.contrast.test.ts`) que lee este documento y `globals.css`. La referencia `docs/design/reference.html` queda como prototipo histórico de D.1: **ya no manda**; si la aplicación y este documento discrepan, se corrige este documento o el código, nunca se vuelve a la referencia. El muestrario público `/muestrario` enseña todos los componentes en ambos temas.
 
 ## Overview
 
@@ -233,12 +237,13 @@ Pizarra esmaltada y fieltro verde como neutros de materia, rojo imán como únic
 - **Pizarra esmaltada** (`board`): fondo de la página, de la barra del pulgar, del panel inferior y de las insignias de diferencia. Oscuro: `board-dark`.
 - **Pizarra en sombra** (`board-2`): bandeja del banquillo, botón secundario del reloj, «Cancelar» y pulsado de opciones. Oscuro: `board-2-dark`.
 - **Tinta secundaria** (`ink-2`): equipo rival, periodo, subtítulos y cabeceras de tabla. Oscuro: `ink-2-dark`.
-- **Raya de pizarra** (`line`): separadores de filas, bordes de opciones y del marco del campo. Oscuro: `line-dark`.
+- **Raya de pizarra** (`line`): separadores de filas y marco del campo; decorativa, no marca controles. Oscuro: `line-dark`.
+- **Raya de control** (`line-strong`, claro `#7d877e`, oscuro `#7f8a84`): contorno de opciones, selector de tema y campos. Llega a 3:1 contra `board` y `board-2` en ambos temas (3,40 y 3,03 en claro; 4,10 y 3,52 en oscuro), que `line` (1,5:1) no alcanzaba.
 - **Canto** (`edge`): marco blanco de 4 px alrededor del campo, como el borde de la pizarra. Oscuro: `edge-dark`.
-- **Fieltro** (`felt`, texto `on-felt`): el campo. Las líneas del terreno usan `felt-line` (blanco translúcido). Oscuro: `felt-dark`, `felt-line-dark`.
+- **Fieltro** (`felt`, `felt-2` como segundo tono, texto `on-felt`): el campo. Las líneas del terreno usan `felt-line` (blanco translúcido). Oscuro: `felt-dark`, `felt-2-dark`, `felt-line-dark`.
 
 ### Tema oscuro
-El tema oscuro cambia la materia, no los objetos: pizarra, tinta, rayas, canto, fieltro, superficies de mando y foco tienen variante `-dark`; `magnet`, `magnet-gk`, `on-magnet`, `marker`, `on-marker` y `on-felt` no cambian. Se activa con `prefers-color-scheme: dark` salvo que el usuario fije el tema claro, o con `data-theme="dark"`. El selector de tema recorre automático, claro y oscuro.
+El tema oscuro cambia la materia, no los objetos: pizarra, tinta, rayas, canto, fieltro, superficies de mando y foco tienen variante `-dark`; `magnet`, `magnet-gk`, `on-magnet`, `marker`, `on-marker` y `on-felt` no cambian. Se activa con `prefers-color-scheme: dark` salvo que se fije el tema claro, o con `data-theme="dark"`; `[data-theme]` funciona en cualquier elemento, no solo en `html` (el muestrario lo pone en un contenedor). El selector de tema recorre automático, claro y oscuro y no guarda la elección (se decidirá en el paso de ajustes). Además de los colores, cambian las sombras (`--shadow`, `--lift`).
 
 ### Named Rules
 **The Highlighter Rule.** El amarillo `marker` significa «necesita minutos» y nada más. Nunca decora, nunca marca selección, nunca avisa de otra cosa, y nunca aparece sin una señal que no sea de color: anillo discontinuo alrededor del imán, posición en el orden (quien menos lleva, primero) y la diferencia escrita en cifras.
@@ -270,6 +275,32 @@ El tema oscuro cambia la materia, no los objetos: pizarra, tinta, rayas, canto, 
 
 **The Narrow Figures Rule.** Las cifras de mando (reloj, goles, dorsales) se estrechan con el eje de ancho (70–75 %) en lugar de bajar de tamaño; el ancho libera sitio, el tamaño mantiene la lectura a pleno sol.
 
+## Contraste
+
+Medido con WCAG 2.x por `src/app/_design/contrast-pairs.ts` (la lista de pares) y comprobado en los dos temas por `src/app/globals.contrast.test.ts`. Texto normal ≥ 4,5:1; texto grande y elementos no textuales (iconos, contornos de control, foco, marcas de estado) ≥ 3:1. Si un cambio de token baja un par del umbral, el test falla y nombra el par, el tema y la razón.
+
+| Par | Umbral | Claro | Oscuro |
+|---|---|---|---|
+| `ink` sobre `board` | 4,5 | 16,59 | 12,96 |
+| `ink` sobre `board-2` | 4,5 | 14,78 | 11,14 |
+| `ink-2` sobre `board` | 4,5 | 7,67 | 7,58 |
+| `ink-2` sobre `board-2` | 4,5 | 6,83 | 6,52 |
+| `on-primary` sobre `primary` | 4,5 | 16,59 | 14,63 |
+| `on-felt` sobre `felt` / `felt-2` | 4,5 | 6,52 / 7,69 | 10,29 / 11,93 |
+| `on-magnet` sobre `magnet` | 4,5 | 5,25 | 5,25 |
+| `on-magnet` sobre `magnet-gk` | 4,5 | 6,63 | 6,63 |
+| `on-marker` sobre `marker` | 4,5 | 12,55 | 12,55 |
+| Minutos del imán como texto grande | 3 | 5,25 / 6,63 | 5,25 / 6,63 |
+| Foco `focus` sobre `board` / `board-2` | 3 | 6,05 / 5,39 | 6,85 / 5,89 |
+| Foco blanco sobre `felt` / `felt-2` | 3 | 6,52 / 7,69 | 10,29 / 11,93 |
+| Foco blanco sobre `magnet` / `magnet-gk` | 3 | 5,25 / 6,63 | 5,25 / 6,63 |
+| `line-strong` sobre `board` / `board-2` | 3 | 3,40 / 3,03 | 4,10 / 3,52 |
+| `ink` sobre `board` / `board-2` (iconos, doble anillo) | 3 | 16,59 / 14,78 | 12,96 / 11,14 |
+| `marker` sobre `felt` (anillo de «necesita minutos») | 3 | 4,50 | 7,10 |
+| `on-felt` sobre `felt` (contorno discontinuo) | 3 | 6,52 | 10,29 |
+
+Fuera de la lista, a propósito: el aro rojo o azul de los imanes del banquillo en oscuro (2,32 a 2,79), que es una señal de apoyo (véase «Imán»).
+
 ## Layout
 
 Primero el móvil (390 px). Una columna: franja del partido (reloj con periodo y botones de reloj, marcador en la misma franja), pizarra (campo y bajo él la bandeja del banquillo), y por debajo del pliegue la tabla de minutos y el acta. La barra del pulgar es fija abajo, con tres botones en proporción 1 : 1 : 1,25 («Cambio» es el más ancho) y respeta `safe-area-inset-bottom`; la franja superior respeta `safe-area-inset-top`.
@@ -298,8 +329,10 @@ Los imanes y los botones de reloj son círculos perfectos. El resto son rectáng
 
 ### Imán (signature)
 Un botón con forma de imán: círculo con dorsal y minutos, nombre debajo e insignia de diferencia en la esquina superior derecha.
-- **Campo:** relleno `magnet` (portero `magnet-gk`), 64 px (58 px en pantallas bajas, 68 px en escritorio), texto `on-magnet`, sombra de imán apoyado; el nombre en `on-felt`.
-- **Banquillo:** relleno `board`, texto `ink`, aro interior de 3 px en `magnet` (portero `magnet-gk`), 56 px; nombre en `ink`.
+- **Campo:** relleno `magnet` (portero `magnet-gk` y marca «PT»), 64 px (58 px en pantallas bajas, 68 px en escritorio), texto `on-magnet`, sombra de imán apoyado; el nombre en `on-felt`.
+- **Banquillo:** relleno `board`, texto `ink`, aro interior de 3 px en `magnet` (portero `magnet-gk`), 56 px; nombre en `ink`. En el tema oscuro el aro queda por debajo de 3:1 (2,79 el rojo, 2,32 el azul): es solo una señal de apoyo; el dorsal, el rótulo accesible, el título del banquillo y la marca «PT» identifican al jugador y al portero.
+- **Marca «PT»:** el portero lleva siempre el texto «PT» en una etiqueta sobre el imán (campo y banquillo) y en la tabla de minutos; el azul no es la única señal.
+- **Minutos:** blanco sobre `magnet` da 5,25:1 y sobre `magnet-gk` 6,63:1. A 19 px y peso 800 son texto grande WCAG (≥ 18,66 px en negrita), donde el AAA exige 4,5:1, así que se cumple; el AAA de texto normal (7:1) no. Un test bloquea `type-magnet-minutes` en ≥ 19 px y peso ≥ 700.
 - **Necesita minutos:** anillo de 4 px en `marker` más un contorno discontinuo de 3 px separado 6 px (`on-felt` en el campo, `ink` en el banquillo); la insignia pasa a `marker`.
 - **Seleccionado:** sube 3 px, doble anillo (pizarra y tinta) y sombra de imán levantado. Mientras hay un imán del banquillo seleccionado, los imanes del campo laten suavemente (escala 1,04, 1 s, alterno) para pedir el segundo toque.
 - **Cambio:** los imanes intercambian sitio con un deslizamiento FLIP de 220 ms (`cubic-bezier(.2,.9,.3,1)`).
@@ -310,7 +343,7 @@ Píldora de 22 px de alto con la diferencia frente al reparto justo en minutos e
 ### Barra del pulgar
 - **Gol:** relleno `magnet`, icono de balón.
 - **Gol rival:** contorno de tinta de 2 px sin relleno.
-- **Cambio:** relleno `primary`, icono de intercambio. Armado (`aria-pressed="true"`): pasa a `board-2` con contorno de tinta de 3 px, y el rótulo cambia a «Cancelar» con icono de aspa; un segundo toque cancela el cambio.
+- **Cambio:** relleno `primary`, icono de intercambio. El rótulo es siempre «Cambio». Armado (`aria-pressed="true"`): pasa a `board-2` con contorno de tinta de 3 px; un segundo toque cancela el cambio. El aviso de cambio ofrece además su propio «Cancelar».
 - 64 px de alto, radio 12 px, 6 px entre icono y rótulo, 6 px de relleno lateral; al pulsar, escala 0,97 en 100 ms.
 
 ### Botones del reloj
@@ -327,7 +360,7 @@ Diálogo anclado abajo, máximo 520 px, radio 16 px arriba, fondo `board`, velo 
 Filas de 44 px separadas por raya de 1 px, ordenadas por quien menos lleva. Columnas: dorsal (cifra estrecha), jugador con estado en etiqueta, minutos y diferencia. En «necesita minutos», la diferencia va sobre `marker` con contorno discontinuo de tinta. El acta es una lista inversa con minuto y texto; las correcciones van en `ink-2`.
 
 ### Foco
-Contorno de 3 px en `focus` separado 3 px en todos los controles.
+Contorno de 3 px en `focus` separado 3 px en todos los controles. Dentro del campo (`.pitch` y los imanes del campo) el anillo es blanco (`on-felt`): el azul de `focus` mide 1:1 contra el fieltro claro. Blanco da 6,52:1 sobre `felt` y 5,25:1 sobre `magnet` (claro) y 10,29:1 sobre `felt` (oscuro).
 
 ## Do's and Don'ts
 

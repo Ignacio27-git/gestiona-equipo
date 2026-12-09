@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-09T19:45:19.739Z",
+  "generatedAt": "2026-12-09T21:01:18.002Z",
   "title": "Design System: Gestiona Equipo",
   "extensions": {
     "colorMeta": {
@@ -77,6 +77,21 @@
           "oklch(72% 0.012 142.2)",
           "oklch(84% 0.007 142.2)",
           "oklch(95% 0.002 142.2)"
+        ]
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Raya de control",
+        "canonical": "oklch(61.2% 0.018 148.3)",
+        "tonalRamp": [
+          "oklch(15% 0.008 148.3)",
+          "oklch(26% 0.008 148.3)",
+          "oklch(38% 0.018 148.3)",
+          "oklch(49% 0.018 148.3)",
+          "oklch(61% 0.018 148.3)",
+          "oklch(72% 0.018 148.3)",
+          "oklch(84% 0.009 148.3)",
+          "oklch(95% 0.009 148.3)"
         ]
       },
       "edge": {
@@ -319,6 +334,21 @@
           "oklch(95% 0.002 169.5)"
         ]
       },
+      "line-strong-dark": {
+        "role": "neutral",
+        "displayName": "Raya de control (oscuro)",
+        "canonical": "oklch(62.3% 0.016 162.2)",
+        "tonalRamp": [
+          "oklch(15% 0.007 162.2)",
+          "oklch(26% 0.007 162.2)",
+          "oklch(38% 0.016 162.2)",
+          "oklch(49% 0.016 162.2)",
+          "oklch(61% 0.016 162.2)",
+          "oklch(72% 0.016 162.2)",
+          "oklch(84% 0.008 162.2)",
+          "oklch(95% 0.008 162.2)"
+        ]
+      },
       "edge-dark": {
         "role": "neutral",
         "displayName": "Canto de noche",
@@ -527,7 +557,7 @@
       "name": "Imán en el campo",
       "kind": "custom",
       "refersTo": "magnet",
-      "description": "Jugador en el campo: dorsal, minutos, nombre e insignia de diferencia; portero en azul.",
+      "description": "Jugador en el campo: dorsal, minutos, nombre e insignia de diferencia; portero en azul y con la marca «PT».",
       "html": "<div class=\"ds-felt\"><button class=\"ds-chip\"><span class=\"ds-mag\"><span class=\"ds-num\">7</span><span class=\"ds-min\">14'</span></span><span class=\"ds-name\">Mateo G.</span><span class=\"ds-delta\">+2</span></button><button class=\"ds-chip ds-gk ds-sel\"><span class=\"ds-mag\"><span class=\"ds-num\">1</span><span class=\"ds-min\">21'</span></span><span class=\"ds-name\">Hugo R.</span><span class=\"ds-delta\">+9</span></button></div>",
       "css": ".ds-chip{font-family:\"Archivo\",system-ui,sans-serif;font-variant-numeric:tabular-nums;position:relative;display:inline-flex;flex-direction:column;align-items:center;gap:12px;width:84px;background:none;border:0;cursor:pointer;padding:8px 0}.ds-mag{width:64px;height:64px;border-radius:50%;background:var(--magnet,#d02727);color:var(--on-magnet,#fff);display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:var(--shadow,0 2px 4px rgba(10,20,12,.35));transition:transform .16s cubic-bezier(.2,.9,.3,1),box-shadow .16s}.ds-gk .ds-mag{background:var(--magnet-gk,#1f4fd8)}.ds-num{font-weight:900;font-stretch:75%;font-size:28px;line-height:.95}.ds-min{font-weight:800;font-size:19px;line-height:1}.ds-name{font-weight:650;font-size:13px;line-height:1.1;color:var(--on-felt,#fff)}.ds-delta{position:absolute;top:4px;right:2px;min-width:30px;height:22px;padding:0 5px;border-radius:11px;font-weight:800;font-size:13px;line-height:22px;text-align:center;background:var(--board,#f3f5f2);color:var(--ink,#141614);box-shadow:var(--shadow,0 2px 4px rgba(10,20,12,.35))}.ds-owed .ds-mag{box-shadow:0 0 0 4px var(--marker,#ffd21f),var(--shadow,0 2px 4px rgba(10,20,12,.35));outline:3px dashed var(--on-felt,#fff);outline-offset:6px}.ds-owed .ds-delta{background:var(--marker,#ffd21f);color:var(--on-marker,#141614)}.ds-chip:hover .ds-mag,.ds-chip.ds-sel .ds-mag{transform:translateY(-3px);box-shadow:0 0 0 3px var(--board,#f3f5f2),0 0 0 6px var(--ink,#141614),var(--lift,0 10px 18px rgba(10,20,12,.35));outline:0}.ds-chip:focus-visible{outline:3px solid var(--focus,#1f4fd8);outline-offset:3px;}.ds-felt{background:var(--felt,#1e6b3b);border-radius:10px;padding:12px;display:flex;justify-content:space-evenly}"
     },
@@ -567,8 +597,8 @@
       "name": "Botón Cambio",
       "kind": "button",
       "refersTo": "action-sub",
-      "description": "Modo cambio; armado pasa a pizarra en sombra con contorno de tinta de 3 px y rótulo Cancelar con aspa.",
-      "html": "<button class=\"ds-act ds-sub\" aria-pressed=\"false\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M7 4v14M3 14l4 4 4-4M17 20V6M13 10l4-4 4 4\"/></svg>Cambio</button> <button class=\"ds-act ds-sub\" aria-pressed=\"true\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.25\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M6 6l12 12M18 6L6 18\"/></svg>Cancelar</button>",
+      "description": "Modo cambio; el rótulo es siempre «Cambio». Armado (aria-pressed) pasa a pizarra en sombra con contorno de tinta de 3 px.",
+      "html": "<button class=\"ds-act ds-sub\" aria-pressed=\"false\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M7 4v14M3 14l4 4 4-4M17 20V6M13 10l4-4 4 4\"/></svg>Cambio</button> <button class=\"ds-act ds-sub\" aria-pressed=\"true\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M7 4v14M3 14l4 4 4-4M17 20V6M13 10l4-4 4 4\"/></svg>Cambio</button>",
       "css": ".ds-act{font-family:\"Archivo\",system-ui,sans-serif;font-variant-numeric:tabular-nums;height:64px;min-width:160px;padding:0 6px;border:0;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:800;font-stretch:80%;font-size:19px;text-transform:uppercase;letter-spacing:.02em;cursor:pointer;transition:transform .1s}.ds-act:active{transform:scale(.97)}.ds-act:focus-visible{outline:3px solid var(--focus,#1f4fd8);outline-offset:3px;}.ds-sub{background:var(--primary,#141614);color:var(--on-primary,#f3f5f2)}.ds-sub[aria-pressed=\"true\"]{background:var(--board-2,#e4e9e3);color:var(--ink,#141614);box-shadow:inset 0 0 0 3px var(--ink,#141614)}"
     },
     {
@@ -636,6 +666,16 @@
         "name": "The Objects Cast Shadows Rule",
         "body": "Solo lo que se coge con la mano (imanes, botones redondos, insignias, el aviso flotante) tiene sombra. Las superficies no.",
         "section": "elevation"
+      },
+      {
+        "name": "The White Focus on Felt Rule",
+        "body": "Dentro del campo (`.pitch` y los imanes del campo) el anillo de foco es blanco (`on-felt`): el azul de `focus` no se distingue del fieltro en el tema claro (1:1). Fuera del campo el foco sigue siendo `focus`.",
+        "section": "colors"
+      },
+      {
+        "name": "The Strong Line Rule",
+        "body": "Los contornos de controles (opciones, selector de tema, campos) usan `line-strong` (≥ 3:1); `line` queda para separadores decorativos.",
+        "section": "colors"
       }
     ],
     "dos": [
@@ -644,7 +684,9 @@
       "Do mantener el reloj como el elemento más grande de la pantalla en todos los anchos.",
       "Do usar cifras tabulares y el eje de ancho de Archivo para las cifras de mando.",
       "Do dar a todo control táctil al menos 44 px; las acciones del partido, 64 px.",
-      "Do respetar `prefers-reduced-motion`: sin transiciones ni animaciones."
+      "Do respetar `prefers-reduced-motion`: sin transiciones ni animaciones.",
+      "Do marcar al portero con el texto «PT» además del color: el aro azul o rojo del banquillo en oscuro es solo una señal de apoyo.",
+      "Do mantener el rótulo «Cambio» fijo y comunicar el estado armado con `aria-pressed` y el aspecto."
     ],
     "donts": [
       "Don't usar el amarillo `marker` para nada que no sea «necesita minutos».",
