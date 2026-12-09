@@ -358,6 +358,24 @@
     top: -4px;
     right: 2px;
   }
+  /* «PT» mark: the goalkeeper is identified by text, the ring colour is only a supporting cue. */
+  .magnet-pt {
+    position: absolute;
+    top: -4px;
+    left: calc(50% - var(--magnet-size) / 2 - 2px);
+    padding: 0 4px;
+    border-radius: var(--radius-badge);
+    background: var(--board);
+    color: var(--ink);
+    box-shadow: var(--shadow);
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 18px;
+    letter-spacing: 0.04em;
+  }
+  .magnet[data-place="bench"] .magnet-pt {
+    top: -8px;
+  }
   .magnet[data-place="bench"] .magnet-disc {
     background: var(--board);
     color: var(--ink);
