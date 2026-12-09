@@ -378,7 +378,7 @@ El detalle de cada paso, con su Revisar y su prompt de arranque, está en
 `docs/DESIGN-ROADMAP.md`.
 
 - [x] **D.1 · Dirección visual.** Personalidad, referencias, tipografía y color. Elegida «Pizarra táctica» (D-29).
-- [ ] **D.2 · Sistema de diseño.** Tokens, componentes base, tema claro y oscuro.
+- [x] **D.2 · Sistema de diseño.** Tokens, componentes base, tema claro y oscuro y muestrario `/muestrario`. Sistema de diseño cerrado (D-30).
 
 D.1 y D.2 tienen que estar terminados antes de la primera interfaz (paso 1.6).
 
