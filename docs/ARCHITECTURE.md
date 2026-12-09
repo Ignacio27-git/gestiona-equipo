@@ -23,6 +23,8 @@ Las dependencias apuntan hacia dentro. Estas reglas son vinculantes.
 | Ruta | Contenido |
 |---|---|
 | `src/domain/` | Núcleo de gestión, TypeScript puro |
+| `src/domain/shared/` | Utilidades puras compartidas por el dominio: `result.ts` (`Result`, `ok`, `err`) y `deep-freeze.ts` |
+| `src/domain/team/` | Equipo, formato de partido y reglas de cambios (paso 1.1, D-31): `errors.ts`, `match-format.ts` (tipos, `FORMAT_BOUNDS`, `validateMatchFormat`), `presets.ts` (F7, F8, F11), `resolve-match-format.ts`, `team.ts` y el punto de entrada `index.ts`; cada archivo con su `*.test.ts` |
 | `src/application/` | Casos de uso y puertos |
 | `src/infrastructure/` | Adaptadores: `supabase/`, `local-store/` (IndexedDB), `rfaf/` (solo servidor), `pdf/` |
 | `src/app/` | Rutas y UI (App Router) |
@@ -55,6 +57,14 @@ Los tests unitarios viven junto al código (`*.test.ts(x)`). En el paso 0.2 solo
 | `src/app/` | `@/infrastructure`, rutas con `../`; de `@/domain` solo `import type` |
 
 `src/app/` no puede importar `@/infrastructure`: dónde se ensamblan los adaptadores (raíz de composición) es una decisión abierta (D-23, ver «Abierto»).
+
+## Equipo y formato de partido (paso 1.1)
+
+Todo el código vive en `src/domain/team/` y se usa solo a través de `@/domain/team`.
+
+1. El administrador elige un preset (`getFormatPreset`) o escribe un formato y llama a `createTeam({ id, name, format })`. El formato es obligatorio: no hay valor por defecto.
+2. `createTeam`, `renameTeam` y `changeTeamFormat` devuelven `Result<Team, FieldError[]>`: o el equipo nuevo o todos los errores de campo. Nunca lanzan ni modifican sus argumentos.
+3. Para un partido, `resolveMatchFormat(team.format, cambios?)` combina los cambios puntuales con el formato del equipo, valida el resultado con `validateMatchFormat` y devuelve una instantánea congelada. El paso 1.7 la guarda con el partido, así que editar el equipo después no cambia partidos ya creados.
 
 ## Partido en vivo (planificado)
 
