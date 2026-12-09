@@ -107,6 +107,15 @@ El spike del paso 0.6 crea el adaptador aislado (`src/infrastructure/rfaf/`); la
 - Fuera de la CI: Supabase y Docker, y cualquier secreto.
 - Guardia: `tests/infra/ci-workflow.test.ts` (con `tests/infra/helpers/workflow.ts`) comprueba el contrato del flujo sin red.
 
+## Despliegue (paso 0.5)
+
+- Vercel (plan Hobby) despliega desde `main` con su Git integration; `vercel.json` fija las funciones en `fra1`. Supabase (plan Free) está en `eu-central-1`. Decisión: D-27.
+- Flujo tras fusionar en `main`: Vercel construye y publica en producción y emite `repository_dispatch` `vercel.deployment.success`; `smoke.yml` (si `environment == 'production'`) ejecuta `pnpm test:smoke` contra `vars.PRODUCTION_URL`. En paralelo, si cambian `supabase/migrations/**` o `migrations.yml`, `migrations.yml` aplica `supabase link` y `supabase db push --remote` con el Environment `production`.
+- Como migraciones y despliegue corren en paralelo, las migraciones deben ser compatibles hacia atrás con el código desplegado (ampliar y después contraer).
+- Los secretos de Supabase (`SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_ID`) solo existen como secretos del Environment `production` (rama `main`) y solo los ven los pasos `link` y `db push`. La CI (`ci.yml`) no usa secretos ni ejecuta migraciones, y no define `BASE_URL`.
+- `playwright.config.ts` usa `BASE_URL` (no vacío) como destino remoto y entonces no arranca servidor local; sin `BASE_URL` conserva el servidor local de siempre. Un `BASE_URL` vacío falla (`tests/e2e/support/e2e-target.ts`).
+- Guardias: `tests/infra/vercel-config.test.ts`, `smoke-workflow.test.ts`, `migrations-workflow.test.ts`, `workflows-security.test.ts` (invariantes de todos los flujos) y `no-secrets.test.ts`.
+
 ## Secretos y datos personales
 
 - Las claves solo existen en el entorno del servidor y nunca usan el prefijo `NEXT_PUBLIC_`.
