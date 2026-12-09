@@ -392,7 +392,7 @@ Al terminar esta fase un entrenador puede gestionar su equipo, registrar un part
 con conexión y compartir el informe de minutos. Antes de cargar datos reales de menores en
 producción tienen que estar hechos el acceso con RLS (1.5) y las copias de seguridad (1.11).
 
-## [ ] 1.1 · Equipo, formato y reglas de cambios
+## [x] 1.1 · Equipo, formato y reglas de cambios
 
 **Objetivo.** Modelo puro del equipo con su formato de partido y sus reglas de cambios
 (D-09, D-10).
@@ -434,7 +434,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - El formato del equipo es obligatorio al crearlo (lo elige el administrador del club); no hay formato por defecto. Los presets F7, F8 y F11 son solo sugerencias congeladas.
 - F8 se añadió a los presets además de los F7 y F11 del plan original (ver D-31).
 - `resolveMatchFormat` devuelve una instantánea congelada; guardarla con el partido es trabajo del paso 1.7.
-- El paso sigue sin marcar como hecho: se cierra al archivar el cambio.
+- Cambio SDD `team-domain` archivado. Verificación: PASS WITH WARNINGS, 0 críticos, 38/38 escenarios conformes y 116 tests del dominio en verde. Seguimiento en un cambio aparte: añadir `.gitattributes` con `eol=lf` para `DESIGN.md`, porque el test `src/app/globals.contrast.test.ts` falla en Windows cuando `core.autocrlf` deja ese archivo con CRLF (fallo previo y ambiental, reproducido en `main`).
 
 ---
 
