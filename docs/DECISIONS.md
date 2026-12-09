@@ -38,6 +38,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 | D-26 | Integración continua (paso 0.4) | Tomada | 2026-12-03 |
 | D-27 | Despliegue en Vercel y Supabase (paso 0.5) | Tomada | 2026-12-09 |
 | D-28 | El administrador importa los equipos desde URLs de la RFAF | Tomada | 2026-12-09 |
+| D-29 | Dirección visual: «Pizarra táctica» | Tomada | 2026-12-09 |
 
 ---
 
@@ -237,6 +238,22 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 - **Decisión.** El administrador carga cada equipo pegando las URLs de la RFAF del calendario y del equipo. El importador no navega por las páginas de listas. Modifica D-06 en ese punto; el resto de D-06 (importación única, mitigaciones, entrada manual) sigue vigente. Las URLs (con sus códigos públicos) se guardan para poder refrescar sin volver a navegar.
 - **Alternativas descartadas.** Navegación delegación → competición → grupo → equipo para cualquier entrenador (D-06 original): más peticiones por importación (de 10 a 15 frente a unas 4), más parsers frágiles y entrada de datos de menores sin control del administrador.
 - **Consecuencias.** El administrador controla qué equipos y qué datos entran. Una importación mide 4 peticiones (2 páginas y 2 redirecciones dentro del mismo host). Cada equipo nuevo y cada temporada (los códigos cambian) pasan por el administrador. Si en el futuro hace falta la navegación, se añade dentro del adaptador sin tocar el núcleo (D-04). Quién puede pulsar «Actualizar desde la RFAF» se decide en la Fase 2.
+
+### D-29 · Dirección visual: «Pizarra táctica»
+
+- **Contexto.** Paso D.1. D-21 dejó la tipografía y lo visual para los pasos D.1 y D.2. El uso principal es en la banda del campo, de pie, con una mano, a pleno sol y con prisa.
+- **Decisión.** El usuario eligió «Pizarra táctica» (2026-12-09) en la ronda de decisión de `impeccable`. El detalle está en `DESIGN.md`.
+  - El partido en vivo es una pizarra magnética: un campo de fieltro verde ocupa el centro y cada jugador es una ficha imantada con su dorsal, sus minutos y su diferencia con el reparto justo.
+  - Un cambio se hace tocando una ficha del banquillo y después una del campo.
+  - Tema claro por defecto (pleno sol) y tema oscuro de pizarra para partidos con focos.
+  - El amarillo de rotulador se reserva para «necesita minutos» y siempre va con una señal que no depende del color: anillo discontinuo, orden y cifra.
+  - Una sola familia tipográfica: Archivo variable (pesos y anchuras), con cifras tabulares, alojada en el propio proyecto (licencia OFL).
+- **Alternativas descartadas.**
+  - «Ficha técnica» (prensa deportiva; fue la asignada por el sorteo).
+  - «Talonario de cupones».
+  - «Panel de salidas».
+  - El estándar de la categoría: app oscura de tarjetas con acento lima, que sufre a pleno sol.
+- **Consecuencias.** D.2 convierte los tokens de `DESIGN.md` en el sistema de diseño de la aplicación, con contraste AA comprobado. La aplicación usará Archivo alojada en el propio proyecto (cómo cargarla en Next.js se decide en D.2). El umbral de «necesita minutos» queda provisional hasta el paso 1.8.
 
 ---
 
