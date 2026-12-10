@@ -19,7 +19,7 @@ export function ArchivedMatch({ teamId, match, kitName }: ArchivedMatchProps) {
         {kitName === null ? null : <li className="type-label text-ink-2">{kitName}</li>}
         <li className="type-label text-ink-2">{formatLabel(match.format)}</li>
       </ul>
-      <form action={restoreMatchAction}>
+      <form action={restoreMatchAction} className="flex flex-col">
         <input type="hidden" name="teamId" value={teamId} />
         <input type="hidden" name="matchId" value={match.id} />
         <ActionButton tone="primary" label="Recuperar partido" submit />
