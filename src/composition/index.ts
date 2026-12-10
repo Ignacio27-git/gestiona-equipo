@@ -32,3 +32,16 @@ export async function signInWithPassword(input: {
 export async function signOutCurrentUser(): Promise<void> {
   await logout({ authenticator: (await createRequestAccess()).authenticator });
 }
+
+export {
+  assignCoachToTeam,
+  createCoachAccount,
+  createTeamFromPreset,
+  deactivateCoachAccount,
+  listAllTeams,
+  listCoachAccounts,
+  reactivateCoachAccount,
+  removeCoachFromTeam,
+  resetCoachAccountPassword,
+  teamAssignmentsFor,
+} from "./admin";

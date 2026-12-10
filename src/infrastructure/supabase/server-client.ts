@@ -5,6 +5,9 @@ import { createServerClient } from "@supabase/ssr";
 import type { AuthenticatorClient } from "./authenticator";
 import { authCookieOptions } from "./cookie-options";
 import type { SupabaseEnv } from "./env";
+import type { AccountsDataClient } from "./coach-accounts";
+import type { MembershipsClient } from "./memberships";
+import type { TeamCatalogClient } from "./team-catalog";
 import type { DirectoryClient } from "./team-directory";
 import type { ViewerClient } from "./viewer";
 
@@ -36,7 +39,12 @@ export function toSupabaseCookies(store: CookieStore): {
 }
 
 /** The only operations the adapters use; narrowing keeps the generated client types out of the rest of the code. */
-export type SessionClient = ViewerClient & DirectoryClient & AuthenticatorClient;
+export type SessionClient = ViewerClient &
+  DirectoryClient &
+  AuthenticatorClient &
+  AccountsDataClient &
+  TeamCatalogClient &
+  MembershipsClient;
 
 /** Per-request client that runs as the signed-in user, so RLS applies. Never reused across requests. */
 export function createSessionClient(env: SupabaseEnv, store: CookieStore): SessionClient {

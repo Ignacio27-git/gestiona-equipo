@@ -1,0 +1,94 @@
+import "server-only";
+
+import { cookies } from "next/headers";
+
+import type { AdminDeps } from "@/application/access/admin-ports";
+import {
+  createCoach,
+  deactivateCoach,
+  listCoaches,
+  reactivateCoach,
+  resetCoachPassword,
+} from "@/application/access/coach-accounts";
+import { assignCoach, createTeam, listTeams, removeCoach, teamAssignments } from "@/application/access/team-admin";
+import type { Viewer } from "@/application/access/viewer";
+import { createAdminAuthClient } from "@/infrastructure/supabase/admin";
+import { createCoachAccounts, type AdminAuthClient } from "@/infrastructure/supabase/coach-accounts";
+import { readSupabaseEnv } from "@/infrastructure/supabase/env";
+import { createMemberships } from "@/infrastructure/supabase/memberships";
+import { createSessionClient } from "@/infrastructure/supabase/server-client";
+import { createTeamCatalog } from "@/infrastructure/supabase/team-catalog";
+import { createViewerSource } from "@/infrastructure/supabase/viewer";
+
+interface AdminRequest {
+  readonly viewer: Viewer | null;
+  readonly deps: AdminDeps;
+}
+
+/**
+ * Everything an admin action needs for this request. The viewer is verified with the Auth server first
+ * (CA-1), and the secret-key client is built lazily and once: a request that is refused, or that only
+ * reads teams, never even reads the secret key (CA-2).
+ */
+async function adminRequest(): Promise<AdminRequest> {
+  const client = createSessionClient(readSupabaseEnv(), await cookies());
+  const viewer = await createViewerSource(client).current();
+
+  let secretClient: AdminAuthClient | undefined;
+  const deps: AdminDeps = {
+    accounts: createCoachAccounts({ admin: () => (secretClient ??= createAdminAuthClient()), data: client }),
+    teams: createTeamCatalog(client),
+    memberships: createMemberships(client),
+  };
+  return { viewer, deps };
+}
+
+export async function listCoachAccounts() {
+  const { viewer, deps } = await adminRequest();
+  return listCoaches(deps, viewer);
+}
+
+export async function createCoachAccount(input: { email: unknown; displayName: unknown; password: unknown }) {
+  const { viewer, deps } = await adminRequest();
+  return createCoach(deps, viewer, input);
+}
+
+export async function resetCoachAccountPassword(input: { userId: unknown; password: unknown }) {
+  const { viewer, deps } = await adminRequest();
+  return resetCoachPassword(deps, viewer, input);
+}
+
+export async function deactivateCoachAccount(input: { userId: unknown }) {
+  const { viewer, deps } = await adminRequest();
+  return deactivateCoach(deps, viewer, input);
+}
+
+export async function reactivateCoachAccount(input: { userId: unknown }) {
+  const { viewer, deps } = await adminRequest();
+  return reactivateCoach(deps, viewer, input);
+}
+
+export async function listAllTeams() {
+  const { viewer, deps } = await adminRequest();
+  return listTeams(deps, viewer);
+}
+
+export async function createTeamFromPreset(input: { name: unknown; preset: unknown }) {
+  const { viewer, deps } = await adminRequest();
+  return createTeam(deps, viewer, input);
+}
+
+export async function teamAssignmentsFor(teamId: unknown) {
+  const { viewer, deps } = await adminRequest();
+  return teamAssignments(deps, viewer, teamId);
+}
+
+export async function assignCoachToTeam(input: { teamId: unknown; userId: unknown }) {
+  const { viewer, deps } = await adminRequest();
+  return assignCoach(deps, viewer, input);
+}
+
+export async function removeCoachFromTeam(input: { teamId: unknown; userId: unknown }) {
+  const { viewer, deps } = await adminRequest();
+  return removeCoach(deps, viewer, input);
+}
