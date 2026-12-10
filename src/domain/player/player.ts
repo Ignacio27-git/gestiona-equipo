@@ -1,7 +1,7 @@
 import type { FieldError } from "@/domain/shared/field-error";
 import { err, ok, type Result } from "@/domain/shared/result";
 import { validateId, validateName } from "@/domain/shared/text-fields";
-import type { KitId, Team, TeamId } from "@/domain/team";
+import { removeKit, type KitId, type Team, type TeamId } from "@/domain/team";
 import { validateShirtNumber } from "./shirt-number";
 
 export type PlayerId = string;
@@ -95,4 +95,30 @@ export function clearShirtNumber(player: Player, team: Team, kitId: KitId): Resu
   if (!hasKit(team, kitId)) errors.push(unknownKit(kitId));
   if (errors.length > 0) return err(errors);
   return ok({ ...player, shirtNumbers: Object.fromEntries(withoutKit(player.shirtNumbers, kitId)) });
+}
+
+/** Drops one kit's number from every player; players without it keep their identity. */
+export function pruneKitNumbers(players: readonly Player[], kitId: KitId): Player[] {
+  return players.map((player) =>
+    Object.hasOwn(player.shirtNumbers, kitId)
+      ? { ...player, shirtNumbers: Object.fromEntries(withoutKit(player.shirtNumbers, kitId)) }
+      : player,
+  );
+}
+
+/**
+ * Removes a kit from the team and drops its numbers from that team's players
+ * in one step. Players of other teams are untouched; on failure nothing changes.
+ */
+export function removeKitAndPrune(
+  team: Team,
+  players: readonly Player[],
+  kitId: KitId,
+): Result<{ team: Team; players: Player[] }, FieldError[]> {
+  const removed = removeKit(team, kitId);
+  if (!removed.ok) return removed;
+  const pruned = players.map((player) =>
+    player.teamId === team.id ? (pruneKitNumbers([player], kitId)[0] as Player) : player,
+  );
+  return ok({ team: removed.value, players: pruned });
 }

@@ -3,7 +3,15 @@ import { deepFreeze } from "@/domain/shared/deep-freeze";
 import type { FieldError } from "@/domain/shared/field-error";
 import type { Result } from "@/domain/shared/result";
 import { createTeam, getFormatPreset, type Team } from "@/domain/team";
-import { clearShirtNumber, createPlayer, renamePlayer, setShirtNumber, type Player } from "./player";
+import {
+  clearShirtNumber,
+  createPlayer,
+  pruneKitNumbers,
+  removeKitAndPrune,
+  renamePlayer,
+  setShirtNumber,
+  type Player,
+} from "./player";
 
 function valueOf<T>(result: Result<T, FieldError[]>): T {
   if (!result.ok) throw new Error(`expected ok, got ${JSON.stringify(result.error)}`);
@@ -214,5 +222,61 @@ describe("clearShirtNumber", () => {
     expect(errorsOf(clearShirtNumber(player, teamOf("t2"), "home"))).toEqual([
       { field: "teamId", code: "mismatch" },
     ]);
+  });
+});
+
+describe("pruneKitNumbers", () => {
+  it("drops only that kit's number from every player and keeps the other kits", () => {
+    const players = [playerOf({ home: 7, away: 10 }), playerOf({ away: 3 }), playerOf({ home: 9 })];
+    const pruned = pruneKitNumbers(players, "away");
+    expect(pruned.map((p) => p.shirtNumbers)).toEqual([{ home: 7 }, {}, { home: 9 }]);
+  });
+
+  it("keeps the identity of players without that kit and returns a new array", () => {
+    const untouched = playerOf({ home: 9 });
+    const touched = playerOf({ away: 3 });
+    const players = [untouched, touched];
+    const pruned = pruneKitNumbers(players, "away");
+    expect(pruned).not.toBe(players);
+    expect(pruned[0]).toBe(untouched);
+    expect(pruned[1]).not.toBe(touched);
+  });
+
+  it("does not mutate the input list or its players", () => {
+    const players = deepFreeze([playerOf({ home: 7, away: 10 })]);
+    pruneKitNumbers(players, "away");
+    expect(players[0]?.shirtNumbers).toEqual({ home: 7, away: 10 });
+  });
+});
+
+describe("removeKitAndPrune", () => {
+  it("removes the kit and prunes only the players of that team", () => {
+    const mine = playerOf({ home: 7, away: 10 });
+    const otherTeam = valueOf(createPlayer(teamOf("t2"), { id: "p9", name: "Z", shirtNumbers: { away: 4 } }));
+    const result = valueOf(removeKitAndPrune(team, [mine, otherTeam], "away"));
+    expect(result.team.kits.map((kit) => kit.id)).toEqual(["home"]);
+    expect(result.players[0]?.shirtNumbers).toEqual({ home: 7 });
+    expect(result.players[1]).toBe(otherTeam);
+    expect(result.players[1]?.shirtNumbers).toEqual({ away: 4 });
+    expect(team.kits).toHaveLength(2);
+    expect(mine.shirtNumbers).toEqual({ home: 7, away: 10 });
+  });
+
+  it("fails on an unknown kit and changes nothing", () => {
+    const players = [playerOf({ home: 7 })];
+    expect(errorsOf(removeKitAndPrune(team, players, "ghost"))).toEqual([
+      { field: "kitId", code: "unknown-kit", kitId: "ghost" },
+    ]);
+    expect(players[0]?.shirtNumbers).toEqual({ home: 7 });
+  });
+
+  it("fails on the last kit and changes nothing", () => {
+    const single = teamOf("t1", ["home"]);
+    const players = [valueOf(createPlayer(single, { id: "p1", name: "A", shirtNumbers: { home: 7 } }))];
+    expect(errorsOf(removeKitAndPrune(single, players, "home"))).toEqual([
+      { field: "kits", code: "out-of-range", min: 1 },
+    ]);
+    expect(players[0]?.shirtNumbers).toEqual({ home: 7 });
+    expect(single.kits).toHaveLength(1);
   });
 });
