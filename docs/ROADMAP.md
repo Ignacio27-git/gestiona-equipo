@@ -567,7 +567,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - Tests: 1001 en total con `pnpm test` (66 nuevos); `pnpm lint` y `pnpm typecheck` en verde. Cada comportamiento se probó antes de escribirse (Strict TDD). Los casos de gol guardado inválido se construyen directamente en el registro, porque `checkAppend` los hace inalcanzables.
 - Cambio SDD `goals` archivado. Verificación: PASS WITH WARNINGS, 0 críticos; 1001 tests en verde (935 antes del cambio), y `pnpm lint`, `pnpm typecheck` y `pnpm build` con código de salida 0 en `38a2d7e`. Las especificaciones principales quedan en Engram como `sdd/specs/match-events` y `sdd/specs/match-goals`, con la reconciliación del diseño aplicada.
 - Avisos que quedan abiertos (no son defectos): el escenario G2 (`at` no entero en un gol) solo lo cubre la validación común, sin prueba propia con un gol; y las pruebas de proyección de las tareas 3.5, 3.6 y 4.1 pasaron al llegar, sin fase RED observada.
-- Pendiente: el marcador no valida que el goleador sea del equipo o un invitado del partido; lo hará la aplicación en el paso 1.7.
+- Pendiente: el marcador no valida que el goleador sea del equipo o un invitado del partido; lo hará la aplicación en el paso 1.8 (aplazado desde el 1.7, que no tiene alineación ni invitados; ver el registro de desviaciones).
 
 ---
 
@@ -686,6 +686,7 @@ calendario.
 **Entregables.**
 - Calendario del equipo con partidos próximos y jugados.
 - Formato del partido heredado del equipo y modificable.
+- Hora de inicio opcional en hora de Madrid, equipación opcional, jornada y competición opcionales, y archivo con recuperación (D-37).
 
 **Depende de.** 1.6.
 
@@ -701,7 +702,8 @@ calendario.
 Paso 1.7 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
 Objetivo: crear partidos a mano y ver el calendario del equipo.
 Entregables: partido con rival, fecha, local o visitante y equipación; formato heredado del
-equipo y modificable en el partido (D-09); calendario con partidos próximos y jugados. El
+equipo y modificable en el partido (D-09); calendario con partidos próximos y jugados; hora
+opcional en hora de Madrid, jornada y competición opcionales, y archivo con recuperación. El
 modelo no depende de la RFAF: el importador (Fase 2) solo será otra fuente (D-04).
 Comprobación visual con el MCP de Playwright en móvil y escritorio.
 Pregunta antes de decidir cualquier cosa abierta.
@@ -709,6 +711,16 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 ```
 
 **Notas:**
+- Cambio SDD `match-calendar` implementado en `feature-1-core` (un PR con `size:exception`, 10 commits de código por unidad de trabajo más los de documentación, sin subir). El paso **sigue en `[ ]`**: pasa a `[x]` cuando el cambio esté archivado. Decisión: D-37 (modelo del partido, hora de Madrid, formato congelado, equipación, archivo y permisos).
+- Respuestas del usuario (2026-12-10): equipación opcional (preseleccionada si hay exactamente una activa; se admiten equipos sin equipaciones); hora opcional en hora de Madrid; próximos y jugados por día de Madrid frente a un `now` inyectado, y los partidos de hoy siguen en «Próximos» hasta la medianoche; editar, archivar y recuperar, sin borrar, y un partido archivado no se edita hasta recuperarlo; jornada (1 a 99) y competición opcionales; una página `/equipos/[teamId]/partidos` con secciones; solo Supabase; por partido solo se cambian los campos de D-09, con instantánea congelada; cualquier miembro del equipo gestiona los partidos; la hora inexistente por el cambio de hora se rechaza y la ambigua toma la primera aparición; guardar `match_date` más `kickoff_at` nulo con comprobación de coherencia.
+- Dominio y aplicación (`12425fd`, `ec99d7c`): `Match`, `createMatch` y `splitCalendar` en `src/domain/match/` (`MatchId` se mueve desde `domain/player`); en `src/application/match/`, `madrid-time.ts` (conversión con `Intl`), el puerto `MatchStore` con su suite de contrato, `Clock` y los casos de uso `listCalendar`, `getMatch`, `saveMatch`, `archiveMatch` y `restoreMatch`; prueba de arquitectura `tests/architecture/match-source-independence.test.ts`.
+- Persistencia y composición (`9d8802f`, `64c7a9d`, `3efc787`, `190149b`): adaptador de Supabase y en memoria, migración `20261212090000_matches.sql` (tabla `matches` con RLS, sin `DELETE`), pgTAP 11 y 12, y cableado en `src/composition/match.ts` con el reloj del sistema. `190149b` corrige `archived_at`, que ahora pone la hora de la base de datos y no la del cliente.
+- Interfaz y e2e (`2b66fc0`, `3874169`, `a01282a`, `2aea512`): calendario `/equipos/[teamId]/partidos` con «Próximos», «Jugados» y «Archivados», alta en `/nuevo`, edición en `/[matchId]` (solo lectura con «Recuperar partido» si está archivado), enlace «Partidos» en la página del equipo, campos de fecha y hora en `TextField` y códigos nuevos en `_messages.ts`; `tests/e2e/match-calendar.spec.ts` (8 pruebas: estados vacíos, partido futuro y pasado, hora por confirmar, hora inexistente del 2027-03-28 a las 02:30, cambio de duración que conserva el formato del equipo, archivar, «Ver» y «Recuperar», tamaño de objetivos y desbordamiento en 390 y 1440 px, y 404 de otro equipo).
+- Desviaciones y detalles: (a) `MatchStore.find` devuelve `{ match, archived }` en lugar de `Match | null`, porque el dominio no tiene marca de archivado; (b) editar un partido archivado responde como no encontrado, sin código propio; (c) los límites de la interfaz (`ROUND_BOUNDS`, `COMPETITION_MAX_LENGTH`) llegan por `src/application/team/presentation.ts`, como en D-24; (d) tras un guardado rechazado el formulario vuelve vacío con `?error=` (igual que `PlayerForm` en 1.6); (e) el e2e no lleva `@smoke` porque la ejecución de humo no tiene base de datos; (f) el adaptador de Supabase se prueba con un cliente falso y la semántica SQL con pgTAP, no con la suite de contrato contra una base real; (g) la validación del goleador pendiente de D-34 pasa al paso 1.8. Ver el registro de desviaciones.
+- Comprobación visual con el MCP de Playwright (2026-12-11, 375×812 y 1280×800): hecha por el orquestador. Encontró un defecto (el botón «Recuperar partido» de la página de un partido archivado no tenía margen lateral ni se estiraba), corregido en `2aea512`. Resultados en `docs/DESIGN-ROADMAP.md`.
+- Pruebas (2026-12-11): `pnpm lint` y `pnpm typecheck` limpios; `pnpm test` 176 archivos y 1839 tests en verde; `pnpm test:e2e` 51 de 51 en verde contra la pila local (8 nuevas); `pnpm test:db` 12 archivos y 211 aserciones pgTAP en verde; `pnpm build` correcto. Cada comportamiento se probó antes de escribirse (Strict TDD); las tablas del cambio de hora se ejecutaron también con `TZ=UTC` y otras zonas del proceso.
+- Tamaño: unas 4200 líneas cambiadas en 66 archivos frente al presupuesto de 800, casi todo pruebas y pgTAP. Ver el registro de desviaciones.
+- Documentos actualizados: `docs/ROADMAP.md` (esta nota, el alcance y el prompt del paso, el prompt del 1.8, la nota pendiente del 1.4 y el registro de desviaciones), `docs/DECISIONS.md` (D-37 nueva e índice), `docs/ARCHITECTURE.md` y `docs/DESIGN-ROADMAP.md`.
 
 ---
 
@@ -722,6 +734,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - Alineación inicial, reloj con pausa y fin de periodo, cambios en vivo.
 - Tiempo de cada jugador con colores para los que menos llevan; wake lock.
 - El reloj sobrevive a recargas y al bloqueo de pantalla.
+- Validación del goleador en la aplicación: debe ser del equipo o un invitado del partido (pendiente de D-34, aplazada desde el 1.7).
 
 **Depende de.** 1.3, 1.7.
 
@@ -740,7 +753,9 @@ Entregables: alineación inicial; reloj con pausa y reanudación manuales, fin d
 deshacer fin de periodo; cambios en vivo; tiempo acumulado de cada jugador con color para los
 que menos llevan (no solo por color); wake lock; el reloj sobrevive a recargas y al bloqueo de
 pantalla porque se calcula desde instantes guardados. Las reglas de cambios avisan, no
-bloquean (D-10). Comprobación con el MCP de Playwright en ancho de móvil.
+bloquean (D-10). El partido usa su formato congelado (D-37), no el del equipo. La aplicación
+valida que el goleador sea del equipo o un invitado del partido (pendiente de D-34, aplazado
+desde 1.7). Comprobación con el MCP de Playwright en ancho de móvil.
 Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
 ```
@@ -1199,3 +1214,7 @@ completa, incluidos Revisar y Prompt de arranque.
 | 2026-12-10 | 1.6 | `removeKit`, `removeKitAndPrune` y `pruneKitNumbers` desaparecen del dominio (D-32 enmendada): se archiva y no se borran dorsales. La propuesta hablaba de una migración «hacia atrás»; las migraciones son solo hacia delante (D-25) y el retroceso es revertir el PR más una migración compensatoria. | Un archivo reversible conserva el historial que usarán los partidos y los informes. |
 | 2026-12-10 | 1.6 | El e2e de la plantilla (`team-management.spec.ts`) se escribió después de las pantallas y no tuvo fase RED; el resto del ciclo (acciones, componentes y páginas) sí empezó en rojo. | Reconocido como incumplimiento parcial de Strict TDD en el e2e; el comportamiento ya estaba cubierto por pruebas unitarias y de componente en rojo antes de implementarlo. |
 | 2026-12-10 | 1.6 | La comprobación visual con el MCP de Playwright (tarea 3.8) no la hizo el agente de implementación (sin acceso al MCP) sino el orquestador. | El MCP no estaba disponible en la sesión de implementación; el e2e cubre el desbordamiento y el tamaño de objetivos. |
+| 2026-12-11 | 1.7 | El PR supera el umbral de 400 líneas y el presupuesto de 800: unas 4200 líneas cambiadas en 66 archivos (dominio, aplicación, adaptadores, migración, pantallas y sus pruebas, casi todo pruebas y pgTAP), entregado como un único PR de commits por unidad de trabajo. | Excepción de tamaño (`size:exception`) autorizada de antemano por el usuario; un PR por fase. |
+| 2026-12-11 | 1.7 | La validación del goleador (pendiente de D-34; la nota del paso 1.4 decía «lo hará la aplicación en el paso 1.7») pasa al paso 1.8. | Necesita la alineación y los invitados del partido, que llegan en el 1.8. Decisión del usuario antes de la propuesta; la nota del 1.4 y el prompt del 1.8 se actualizan en el mismo commit (regla 13). |
+| 2026-12-11 | 1.7 | `MatchStore.find` devuelve `{ match, archived }` y no `Match \| null` como decía el diseño. | El `Match` del dominio no tiene marca de archivado (D-37, como D-36); editar, archivar y recuperar necesitan conocer el estado de archivo. |
+| 2026-12-11 | 1.7 | Editar un partido archivado responde como no encontrado (`not-found`), sin un código cerrado propio. | La página de un partido archivado es de solo lectura, así que la edición solo llega con una petición manipulada; no compensa un mensaje nuevo. |
