@@ -133,6 +133,32 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
+## Interfaz del paso 1.6 · Equipo y plantilla
+
+Primera interfaz de gestión, construida con el sistema de D.2 (cambio SDD `team-management`, un PR con `size:exception`). Decisiones: D-36 (y D-24 cerrada). Aquí solo se anota lo visual.
+
+**Componentes nuevos** (`src/app/_components/<nombre>/`, cada uno con su test):
+- `NumberField`: número entero con etiqueta visible, 56 px de alto, texto de 16 px (sin zoom en iOS) y teclado numérico. Es un campo de texto a propósito (`inputMode="numeric"`, `pattern="[0-9]*"`): sin flechas y sin interpretación local del navegador; el servidor valida el entero.
+- `SwitchField`: interruptor (`role="switch"`) con etiqueta y ayuda.
+- `LimitField`: selector del límite de cambios con tres opciones («Sin límite», «Limitado» y «Sin decidir») y el campo del máximo, que se muestra con `:has()` solo cuando se elige «limitado» y no hace falta JavaScript.
+- `ChoiceField` (antes `PresetField` de `src/app/admin/_components/`): grupo de radios de 56 px, el elegido con borde grueso. Lo usan el formato del equipo y la posición del jugador.
+- `FormMessage` (antes dentro de las pantallas de administración): mensaje de error (`role="alert"`) o de aviso (`role="status"`), con barra lateral y texto; nunca solo color.
+- `ActionButton` gana `ariaLabel` (nombre accesible cuando la etiqueta visible se repite en una lista, p. ej. «Recuperar a Paula»).
+
+**Componentes de pantalla** (`src/app/equipos/[teamId]/…`):
+- `SquadRow`: dorsal grande de la equipación elegida («Sin dorsal» con texto si falta), nombre (se parte en varias líneas, no desborda), posición en PT, DEF, MED o DEL con la palabra completa solo para lectores de pantalla, marca «Dorsal repetido» en amarillo con texto (no solo color) y enlace «Editar a …» de 56 px.
+- `SortControl`: cuatro botones de orden en dos columnas (Manual, Portero primero, Delantero primero y Dorsal) con `aria-pressed`, más un grupo de equipaciones cuando hay más de una; son formularios, funcionan sin JavaScript y recuerdan la elección en el dispositivo.
+- Botones «Subir» y «Bajar» en cada fila del orden manual (formulario con dos botones de 56 px, nombre accesible «Subir a Lucía»); en los demás órdenes se sustituyen por una frase que explica cómo reordenar. Sin arrastrar y soltar.
+- `PlayerForm`: nombre, posición (`ChoiceField` con «Sin posición» primero), un `NumberField` por equipación activa y, al editar, «Archivar jugador» como formulario aparte (archivar es reversible y no pide confirmación).
+- `KitList`, `FormatForm`, `NoKitsPrompt` y las secciones «Archivados» con «Recuperar» de equipaciones y jugadores.
+- Columna centrada de 560 px como máximo (`layout.tsx` de `[teamId]`): resuelve la observación de D.2 sobre el escritorio, que aquí no se estira por toda la fila.
+
+**Comprobaciones automáticas.** `tests/e2e/team-management.spec.ts` recorre en claro y oscuro, a 390 y 1440 px, la plantilla, el alta, la edición y el equipo (con un nombre de jugador largo): sin desbordamiento horizontal y ningún botón, enlace de botón ni campo de texto por debajo de 56 px de alto. El muestrario incorpora «Campos de formulario».
+
+**Resultados del MCP de Playwright (390 y 1440 px, claro y oscuro):** _pendiente: lo anota el orquestador tras la revisión visual con el MCP (tarea 3.8 de `team-management`; capturas en `docs/design/evidence/`)._
+
+---
+
 # Registro de desviaciones
 
 | Fecha | Paso | Qué cambió | Por qué |
@@ -147,3 +173,9 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 | 2026-12-09 | D.2 | Añadidos fuera del diseño: utilidad `type-team`, prop `goalkeeper` en `PlayerRow`, props `disabled` y `data` en `ActionButton`. El `onClick` de `ActionButton` no usa una función en línea. | Nombres de equipo, marca «PT» en la tabla, estado desactivado (R6-S4) y render desde un componente de servidor. |
 | 2026-12-09 | D.2 | Observación de la revisión: a 1440 px el marcador del muestrario se estira por toda la fila y el muestrario usa solo la mitad izquierda. | No es un fallo de componente; se resuelve con la maquetación de la pantalla en el paso 1.6. |
 | 2026-12-10 | 1.5 | Componentes nuevos fuera de la lista de D.2, creados al construir las pantallas de acceso y administración: `TextField` y `LinkButton` en `src/app/_components/` (campo de formulario y enlace con aspecto de botón), `AdminNav` y `PresetField` en `src/app/admin/_components/` (navegación de la administración y selector de formato F7, F8 o F11), más `ActionButton` con la propiedad `submit`. `AdminNav` desbordaba un móvil de 390 px y se corrigió tras la revisión con el MCP de Playwright (`1f9de15`). | Las pantallas del paso 1.5 los necesitaban; todos usan los tokens de D.2 y se revisaron a 390 px en tema claro y oscuro. |
+| 2026-12-10 | 1.6 | Componentes nuevos fuera de la lista de D.2: `NumberField`, `SwitchField`, `LimitField`, `ChoiceField` (`PresetField` movido y renombrado a `src/app/_components/`), `FormMessage` (promovido desde `src/app/admin/_components/`), `SquadRow`, `SortControl` y `PlayerForm`, además de `ActionButton` con `ariaLabel`. | Las pantallas de equipo y plantilla los necesitaban y varios se comparten con la administración. Todos usan los tokens de D.2. |
+| 2026-12-10 | 1.6 | `NumberField` es un campo de texto numérico (`inputMode="numeric"`), no `type="number"`. | Sin flechas, sin separadores decimales de cada idioma y el servidor sigue siendo quien valida el entero. |
+| 2026-12-10 | 1.6 | Los botones de la plantilla («Subir», «Bajar», órdenes, «Editar») miden 56 px, no los 64 px de los botones de la barra de pulgar; los formularios usan 56 px (campos y radios). | Son controles de gestión en lista, no acciones a pie de campo con el partido en marcha; 56 px supera el mínimo de 44 px del muestrario y cabe en una fila de 390 px. |
+| 2026-12-10 | 1.6 | Reordenar con «Subir» y «Bajar» (formularios), sin arrastrar y soltar. | Funciona sin JavaScript, con nombre accesible por jugador y sin dependencias nuevas (D-36). |
+| 2026-12-10 | 1.6 | Tras un rechazo, los formularios recargan los valores guardados en lugar de conservar lo escrito; el error es un único código cerrado en la URL. | Formularios de componente de servidor con redirección tras el envío (patrón de 1.5) y sin `useActionState`. |
+| 2026-12-10 | 1.6 | Los componentes `SquadRow` y `SortControl` no están en el muestrario `/muestrario`. | Sus botones miden 56 px y la prueba del muestrario exige 64 px a todo `[data-tone]`; se comprueban en `team-management.spec.ts` sobre las pantallas reales. |
