@@ -1,0 +1,97 @@
+// @vitest-environment node
+import { describe, expect, test } from "vitest";
+
+import { MIGRATIONS_DIR, listMigrations, readRepoFile } from "./helpers/repo";
+import { findAppPrivateGrants, findRecursivePolicies } from "./helpers/sql";
+
+describe("findRecursivePolicies", () => {
+  test("flags a policy that queries the table it protects", () => {
+    const sql = `
+      create policy own_team on public.memberships for select to authenticated
+        using (exists (select 1 from public.memberships m where m.user_id = auth.uid()));
+    `;
+    expect(findRecursivePolicies(sql)).toEqual(["own_team on memberships"]);
+  });
+
+  test("flags unqualified self-references and joins", () => {
+    const sql = `
+      create policy a on teams for select using (id in (select team_id from teams));
+      create policy b on public.teams for select using (exists (select 1 from public.profiles p join public.teams t on true));
+    `;
+    expect(findRecursivePolicies(sql)).toEqual(["a on teams", "b on teams"]);
+  });
+
+  test("accepts policies that use helper functions only", () => {
+    const sql = `
+      create policy teams_select on public.teams for select to authenticated
+        using ((select app_rls.is_club_admin()) or app_rls.is_team_member(id));
+      create policy memberships_own on public.memberships for select to authenticated
+        using (user_id = (select auth.uid()));
+    `;
+    expect(findRecursivePolicies(sql)).toEqual([]);
+  });
+
+  test("accepts a policy that reads a different table", () => {
+    const sql = "create policy p on public.teams for select using (exists (select 1 from public.profiles));";
+    expect(findRecursivePolicies(sql)).toEqual([]);
+  });
+
+  test("ignores a self-reference that only appears in a comment or a string", () => {
+    const sql = `
+      -- create policy x on public.teams using (exists (select 1 from public.teams));
+      create policy y on public.teams for select using (name <> 'from public.teams');
+    `;
+    expect(findRecursivePolicies(sql)).toEqual([]);
+  });
+});
+
+describe("findAppPrivateGrants", () => {
+  test("flags grants that mention app_private", () => {
+    const sql = `
+      grant usage on schema app_private to authenticated;
+      grant execute on function app_private.is_active(uuid) to authenticated;
+      alter default privileges in schema app_private grant all on tables to anon;
+    `;
+    expect(findAppPrivateGrants(sql)).toHaveLength(3);
+  });
+
+  test("accepts revokes and grants on other schemas", () => {
+    const sql = `
+      revoke all on schema app_private from public, anon, authenticated;
+      grant usage on schema app_rls to authenticated;
+      grant select on public.teams to authenticated;
+    `;
+    expect(findAppPrivateGrants(sql)).toEqual([]);
+  });
+});
+
+describe("real migrations (S-TA-18, D-25)", () => {
+  const files = listMigrations();
+
+  test("at least one migration is scanned", () => {
+    expect(files.length).toBeGreaterThan(1);
+  });
+
+  test("no migration grants anything on app_private to any role", () => {
+    for (const file of files) {
+      expect(findAppPrivateGrants(readRepoFile(`${MIGRATIONS_DIR}/${file}`)), file).toEqual([]);
+    }
+  });
+
+  test("no policy queries the table it protects", () => {
+    for (const file of files) {
+      expect(findRecursivePolicies(readRepoFile(`${MIGRATIONS_DIR}/${file}`)), file).toEqual([]);
+    }
+  });
+
+  test("the auth-teams migration exists and creates the three public tables with policies", () => {
+    const file = files.find((name) => /^\d{14}_auth_teams\.sql$/.test(name));
+    expect(file, "an <ts>_auth_teams.sql migration must exist").toBeDefined();
+    const sql = readRepoFile(`${MIGRATIONS_DIR}/${file}`).toLowerCase();
+    for (const table of ["teams", "memberships", "profiles"]) {
+      expect(sql).toContain(`create table public.${table}`);
+      expect(sql).toContain(`alter table public.${table} enable row level security`);
+    }
+    expect(sql).toContain("create schema if not exists app_rls");
+  });
+});
