@@ -438,7 +438,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
-## [ ] 1.2 · Jugadores, dorsales e invitados
+## [x] 1.2 · Jugadores, dorsales e invitados
 
 **Objetivo.** Modelo puro del jugador con dorsal por equipación e invitados por partido
 (D-08).
@@ -472,11 +472,12 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 ```
 
 **Notas:**
-- Cambio SDD `player-domain` implementado en `src/domain/player/` y `src/domain/team/kit.ts`, en la rama `feature-1-core` (7 commits por unidad de trabajo). Decisión: D-32. No se marca `[x]` hasta archivar el cambio.
+- Cambio SDD `player-domain` implementado en `src/domain/player/` y `src/domain/team/kit.ts`, en la rama `feature-1-core` (7 commits por unidad de trabajo). Decisión: D-32.
 - Entregables del dominio: equipaciones en el equipo (`Team.kits`, `addKit`, `renameKit`, `removeKit`), jugador con dorsal opcional por equipación (1–99, no único), poda atómica de dorsales al quitar una equipación (`removeKitAndPrune`) e invitados de un solo partido sin equipo.
 - `createTeam` ahora exige `kits` (cambio incompatible respecto al 1.1; sin consumidores externos). El modelo de errores pasó a `src/domain/shared/field-error.ts` y los ayudantes de texto a `src/domain/shared/text-fields.ts`.
 - Tests: 266 del dominio en verde (771 en total con `pnpm test`); `pnpm lint`, `pnpm typecheck` y `pnpm build` en verde. Cada operación se probó antes de escribirse (Strict TDD).
 - Los nombres de equipación son únicos en el equipo sin distinguir mayúsculas (decisión del usuario tras el diseño; ver D-32).
+- Cambio SDD `player-domain` archivado. Verificación: PASS WITH WARNINGS, 0 críticos, 266 tests del dominio en verde (771 en total). Avisos: los nombres de algunas funciones difieren del texto del spec (se siguió el diseño).
 
 ---
 
