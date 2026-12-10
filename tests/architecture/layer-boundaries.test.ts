@@ -11,15 +11,19 @@ type Case = {
   code: string;
   /** Rule id that must report an error; null means the file must be clean. */
   expectedRule: string | null;
+  /** Message the expected rule must report, pinning which layer pattern fired. */
+  expectedMessage?: string;
 };
 
 const eslint = new ESLint();
 
-async function errorRuleIds(filePath: string, code: string): Promise<string[]> {
+async function errors(filePath: string, code: string) {
   const [result] = await eslint.lintText(code, { filePath });
-  return (result?.messages ?? [])
-    .filter((message) => message.severity === 2)
-    .map((message) => message.ruleId ?? "parse-error");
+  return (result?.messages ?? []).filter((message) => message.severity === 2);
+}
+
+async function errorRuleIds(filePath: string, code: string): Promise<string[]> {
+  return (await errors(filePath, code)).map((message) => message.ruleId ?? "parse-error");
 }
 
 const forbidden: Case[] = [
@@ -172,30 +176,35 @@ const forbidden: Case[] = [
     filePath: "src/domain/match/x.ts",
     code: 'import { y } from "@/application/match/y";\nexport const v = y;\n',
     expectedRule: IMPORT_RULE,
+    expectedMessage: "The domain depends on nothing else.",
   },
   {
     name: "domain/match cannot import the in-memory adapter",
     filePath: "src/domain/match/x.ts",
     code: 'import { y } from "@/infrastructure/memory/x";\nexport const v = y;\n',
     expectedRule: IMPORT_RULE,
+    expectedMessage: "The domain depends on nothing else.",
   },
   {
     name: "application/match cannot import infrastructure",
     filePath: "src/application/match/x.ts",
     code: 'import { y } from "@/infrastructure/rfaf";\nexport const v = y;\n',
     expectedRule: IMPORT_RULE,
+    expectedMessage: "Application reaches adapters through ports.",
   },
   {
     name: "application source cannot import the in-memory adapter",
     filePath: "src/application/match/x.ts",
     code: 'import { y } from "@/infrastructure/memory/x";\nexport const v = y;\n',
     expectedRule: IMPORT_RULE,
+    expectedMessage: "Application reaches adapters through ports.",
   },
   {
     name: "application tests cannot import adapters other than the in-memory one",
     filePath: "src/application/match/x.test.ts",
     code: 'import { y } from "@/infrastructure/rfaf";\nexport const v = y;\n',
     expectedRule: IMPORT_RULE,
+    expectedMessage: "Application tests may only use the in-memory adapter.",
   },
 ];
 
@@ -303,8 +312,14 @@ const allowed: Case[] = [
 ];
 
 describe("layer boundaries (ESLint)", () => {
-  test.each(forbidden)("$name", async ({ filePath, code, expectedRule }) => {
-    expect(await errorRuleIds(filePath, code)).toContain(expectedRule);
+  test.each(forbidden)("$name", async ({ filePath, code, expectedRule, expectedMessage }) => {
+    const reported = await errors(filePath, code);
+    expect(reported.map((message) => message.ruleId)).toContain(expectedRule);
+    if (expectedMessage !== undefined) {
+      expect(reported).toContainEqual(
+        expect.objectContaining({ ruleId: expectedRule, message: expect.stringContaining(expectedMessage) }),
+      );
+    }
   });
 
   test.each(allowed)("$name", async ({ filePath, code }) => {
