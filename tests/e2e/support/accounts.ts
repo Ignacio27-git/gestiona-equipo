@@ -54,3 +54,5 @@ export async function ensureTeamFor(admin: SupabaseClient, userId: string): Prom
   const membership = await admin.from("memberships").upsert({ team_id: teamId, user_id: userId }, { onConflict: "team_id,user_id" });
   if (membership.error) throw new Error(`Could not add the membership: ${membership.error.message}`);
 }
+
+export const ADMIN_ACCOUNT: Account = { email: "admin.e2e@club.test", displayName: "Admin E2E", password: PASSWORD };
