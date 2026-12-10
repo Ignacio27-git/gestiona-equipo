@@ -25,10 +25,61 @@ export function canonicalOrder(log: readonly RecordedEvent[]): RecordedEvent[] {
   return [...log].sort((a, b) => a.at - b.at || a.sequence - b.sequence);
 }
 
-/** A void is usable only on an earlier, voidable event; this keeps void chains acyclic. */
-function isUsableVoid(event: RecordedEvent & { readonly type: "void" }, byId: ReadonlyMap<string, RecordedEvent>): boolean {
+/** Follows void-of-void links from `targetId` down to the first event that is not a void. */
+function chainEnd(targetId: string, byId: ReadonlyMap<string, RecordedEvent>): RecordedEvent | undefined {
+  const seen = new Set<string>();
+  let current = byId.get(targetId);
+  while (current?.type === "void" && !seen.has(current.id)) {
+    seen.add(current.id);
+    current = byId.get(current.targetId);
+  }
+  return current?.type === "void" ? undefined : current;
+}
+
+function isBefore(a: RecordedEvent, b: RecordedEvent): boolean {
+  return a.at < b.at || (a.at === b.at && a.sequence < b.sequence);
+}
+
+function lockedPeriodEndIn(
+  ordered: readonly RecordedEvent[],
+  byId: ReadonlyMap<string, RecordedEvent>,
+  targetId: string,
+  beforeSequence: number,
+): RecordedEvent | undefined {
+  const end = chainEnd(targetId, byId);
+  if (end?.type !== "period-ended") return undefined;
+  const lockedByNextPeriod = ordered.some(
+    (event) => event.type === "period-started" && event.sequence < beforeSequence && isBefore(end, event),
+  );
+  return lockedByNextPeriod ? end : undefined;
+}
+
+/**
+ * The `period-ended` whose activity a void aimed at `targetId` would change
+ * (directly, or through a chain of voids) when a period already started after
+ * it, among events stored before `beforeSequence`. Undoing it is not allowed.
+ */
+export function lockedPeriodEnd(
+  log: readonly RecordedEvent[],
+  targetId: string,
+  beforeSequence = Number.POSITIVE_INFINITY,
+): RecordedEvent | undefined {
+  return lockedPeriodEndIn(log, new Map(log.map((event) => [event.id, event])), targetId, beforeSequence);
+}
+
+/**
+ * A void is usable only on an earlier, voidable event (this keeps void chains
+ * acyclic) and only when it does not toggle a period end that a later period
+ * already started after.
+ */
+function isUsableVoid(
+  event: RecordedEvent & { readonly type: "void" },
+  ordered: readonly RecordedEvent[],
+  byId: ReadonlyMap<string, RecordedEvent>,
+): boolean {
   const target = byId.get(event.targetId);
-  return target !== undefined && isVoidable(target.type) && target.sequence < event.sequence;
+  if (target === undefined || !isVoidable(target.type) || target.sequence >= event.sequence) return false;
+  return lockedPeriodEndIn(ordered, byId, event.targetId, event.sequence) === undefined;
 }
 
 /**
@@ -45,7 +96,7 @@ export function resolveVoids(log: readonly RecordedEvent[]): ResolvedLog {
   const usable = new Set<string>();
   for (const event of ordered) {
     if (event.type !== "void") continue;
-    if (isUsableVoid(event, byId)) usable.add(event.id);
+    if (isUsableVoid(event, ordered, byId)) usable.add(event.id);
     else warnings.push({ code: "void-ignored", eventId: event.id });
   }
 
