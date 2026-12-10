@@ -2,7 +2,7 @@
 
 Arquitectura hexagonal: núcleo de gestión puro en el centro, independiente de la fuente de los datos; los adaptadores de importación (entrada manual, RFAF) y de persistencia (Supabase, IndexedDB) quedan fuera. Fuente de verdad del plan: `docs/ROADMAP.md`.
 
-> **Estado (paso 0.3).** Existe el esqueleto Next.js con las cuatro carpetas de capas y las reglas de dependencia comprobadas por ESLint, y el stack local de Supabase con su primera migración (sin tablas de dominio). Todavía no hay lógica de negocio: lo demás de este documento está **planificado** y se confirma (o se corrige) en el paso que lo construye.
+> **Estado (paso 1.5).** Existen el dominio (pasos 1.1–1.4), el stack local de Supabase con el esquema de acceso (equipos, membresías, perfiles y RLS), la raíz de composición, el Proxy, el inicio de sesión, «mis equipos» y la administración del club. Lo demás de este documento (partido en vivo, sin conexión, importador, familias) está **planificado** y se confirma (o se corrige) en el paso que lo construye.
 
 ## Capas y reglas de dependencia
 
@@ -13,7 +13,8 @@ Las dependencias apuntan hacia dentro. Estas reglas son vinculantes.
 | Dominio | Equipo, formato, reglas de cambios, jugadores, eventos del partido, reloj, minutos, goles | Nada externo | React, Next.js, Supabase, IndexedDB, RFAF, E/S, relojes |
 | Aplicación | Casos de uso y puertos (almacén de eventos, repositorios, importador, generador de informes) | Dominio | Adaptadores concretos, UI |
 | Infraestructura | Adaptadores: Supabase, IndexedDB, importador RFAF, PDF | Aplicación, Dominio | UI |
-| UI | Páginas y componentes de Next.js | Aplicación; tipos del dominio | Adaptadores de servidor, claves secretas |
+| Composición | `src/composition/`: ensambla los adaptadores y los casos de uso por petición (D-23); solo servidor | Dominio, Aplicación, Infraestructura | React, SDK de almacenamiento, UI |
+| UI | Páginas y componentes de Next.js, y `src/proxy.ts` | Aplicación, Composición; tipos del dominio | Adaptadores de servidor, claves secretas |
 
 - El dominio no lee el reloj: recibe los instantes como datos (D-04, D-11). ESLint prohíbe `Date.now()` y `new Date()` sin argumentos en `src/domain/`.
 - Ningún tipo de la RFAF sale de su adaptador; el importador entrega modelos del dominio (D-04, D-06).
@@ -30,7 +31,12 @@ Las dependencias apuntan hacia dentro. Estas reglas son vinculantes.
 | `src/application/` | Casos de uso y puertos |
 | `src/application/match/` | Puerto y caso de uso del partido (paso 1.3): `event-store.ts` (`MatchEventStore`), `event-store.contract.ts` (`describeEventStoreContract`, suite reutilizable por cada adaptador) y `record-match-event.ts` (`recordMatchEvent`) |
 | `src/infrastructure/` | Adaptadores: `supabase/`, `local-store/` (IndexedDB), `rfaf/` (solo servidor), `pdf/`, `memory/` |
-| `src/infrastructure/memory/` | Adaptador en memoria del puerto del almacén de eventos (paso 1.3): `in-memory-event-store.ts`; su test ejecuta la suite del contrato |
+| `src/infrastructure/memory/` | Adaptadores en memoria: el del almacén de eventos (paso 1.3, `in-memory-event-store.ts`; su test ejecuta la suite del contrato) y los de acceso y administración (paso 1.5, `in-memory-access.ts`, `in-memory-admin.ts`) |
+| `src/application/access/` | Acceso y administración (paso 1.5, D-35): puertos (`ports.ts`, `admin-ports.ts`), `viewer.ts`, `password-policy.ts` (mínimo de 10), `login.ts`, `list-my-teams.ts`, `route-guard.ts` (`decideAccess`), `admin-guard.ts` (`asAdmin`) y los casos de uso `coach-accounts.ts`, `team-admin.ts` y `format-options.ts` |
+| `src/infrastructure/supabase/` | Adaptadores de Supabase, todos `server-only`: `env`, `cookie-options`, `server-client`, `viewer`, `team-directory`, `authenticator`, `proxy-session` y los de administración `admin.ts` (único lector de `SUPABASE_SECRET_KEY`), `coach-accounts`, `memberships` y `team-catalog` |
+| `src/composition/` | Raíz de composición (D-23), solo servidor: `index.ts` (fachada para páginas y acciones), `session.ts` (cliente de sesión por petición), `proxy.ts` (renovación de sesión del Proxy) y `admin.ts` (cableado de la administración) |
+| `src/proxy.ts` | Proxy de Next 16: renueva la cookie de sesión y redirige de forma optimista (`matcher`: `/entrar`, `/equipos/:path*`, `/admin/:path*`) |
+| `src/app/entrar/`, `src/app/equipos/`, `src/app/admin/` | Pantallas de acceso (paso 1.5): inicio y cierre de sesión, mis equipos y la administración del club (entrenadores y equipos) |
 | `src/app/` | Rutas y UI (App Router) |
 | `src/app/globals.css` | Tokens del sistema de diseño (paso D.2, D-30): `@font-face`, variables CSS de tema claro y oscuro con los nombres de `DESIGN.md`, `@theme inline` para Tailwind, utilidades `type-*` y los estilos de `.pitch`, `.action` y `.magnet` |
 | `src/app/_components/<nombre>/` | Componentes base presentacionales (reloj, marcador, imán, fila de jugador, botones, insignia, iconos): reciben datos simples por props, sin reloj, sin dominio y sin RFAF; cada uno con su `*.test.tsx` |
@@ -38,9 +44,11 @@ Las dependencias apuntan hacia dentro. Estas reglas son vinculantes.
 | `src/app/muestrario/` | Ruta pública `/muestrario` (`noindex`, datos ficticios) que enseña todos los componentes con selector de tema automático, claro u oscuro; `ThemeScope` pone `data-theme` en un contenedor, sin guardar la elección |
 | `public/fonts/` | Archivo variable alojada en el propio proyecto (`archivo-latin.woff2`, `archivo-latin-ext.woff2`) y su aviso de licencia OFL; `layout.tsx` precarga solo la latina |
 | `supabase/config.toml` | Configuración del stack local (Postgres 17, puertos por defecto, registro público desactivado; D-25) |
-| `supabase/migrations/` | Migraciones versionadas `<14 dígitos UTC>_<nombre>.sql`; hoy solo `baseline` (esquema `app_private` y `set_updated_at()`) |
-| `tests/e2e/` | Pruebas E2E con Playwright (proyecto móvil de Chromium) |
-| `tests/architecture/` | Pruebas de las reglas de capas: ejecutan ESLint sobre código de ejemplo en memoria |
+| `supabase/migrations/` | Migraciones versionadas `<14 dígitos UTC>_<nombre>.sql`: `baseline` (esquema `app_private` y `set_updated_at()`), `auth_teams` (tablas, RLS, esquema `app_rls`, disparador de perfiles) y `admin_directory` (`club_admin_ids()`) |
+| `supabase/tests/database/` | Pruebas pgTAP de la base de datos (`pnpm test:db`), una por tema: esquema, aislamiento entre equipos, administrador, `anon`, disparador de perfiles, cuentas desactivadas y directorio de administradores |
+| `scripts/local-supabase-env.ts` | Convierte `supabase status -o json` en las variables `SUPABASE_*` (la usa el trabajo `e2e` de la CI) |
+| `tests/e2e/` | Pruebas E2E con Playwright (proyecto móvil de Chromium); `auth.spec.ts` y `admin.spec.ts` usan la pila local de Supabase y cuentas ficticias que crea `support/global-setup.ts` |
+| `tests/architecture/` | Pruebas de las reglas de capas (ejecutan ESLint sobre código de ejemplo en memoria), de las fronteras de servidor (`server-boundaries.test.ts`) y de que solo un módulo lee la clave secreta (`secret-key.test.ts`) |
 | `PRODUCT.md`, `DESIGN.md` | Contexto de producto y dirección visual (paso D.1, D-29); los leen las skills de diseño |
 | `docs/design/` | Pantalla de referencia (`reference.html`), fuentes (`fonts/`) y capturas de verificación (`evidence/`); no forma parte de la aplicación |
 | `.impeccable/` | Ficha de superficie de la skill `impeccable` (`surfaces/`) y su sistema de diseño en JSON (`design.json`); las carpetas de trabajo se ignoran solas |
@@ -58,11 +66,12 @@ Los tests unitarios viven junto al código (`*.test.ts(x)`). En el paso 0.2 solo
 | `src/domain/` | `react`, `react-dom`, `next`, SDK de almacenamiento (`@supabase/*`, `dexie`, `idb`), `@/application`, `@/infrastructure`, `@/app`, rutas con `../`; también el reloj (`Date.now()`, `new Date()`) |
 | `src/application/` | `react`, `next`, SDK de almacenamiento, `@/infrastructure`, `@/app`, rutas con `../` |
 | `src/infrastructure/` | `react`, `react-dom`, `@/app`, rutas con `../` (`next/*` se permite: los adaptadores de servidor usarán `next/headers`) |
-| `src/app/` | `@/infrastructure`, rutas con `../`; de `@/domain` solo `import type` |
+| `src/app/` y `src/proxy.ts` | `@/infrastructure`, rutas con `../`; de `@/domain` solo `import type` (usan `@/composition`) |
+| `src/composition/` | `react`, `react-dom`, SDK de almacenamiento, `@/app`, rutas con `../` |
 
 Excepción acotada: los tests de `src/application/**` (`*.test.ts`) pueden importar `@/infrastructure/memory` para probar los casos de uso con el adaptador en memoria; cualquier otro adaptador sigue prohibido, y el código de aplicación que no es un test nunca importa infraestructura. `tests/architecture/layer-boundaries.test.ts` cubre estos casos.
 
-`src/app/` no puede importar `@/infrastructure`: dónde se ensamblan los adaptadores (raíz de composición) es una decisión abierta (D-23, ver «Abierto»).
+`src/app/` no puede importar `@/infrastructure`: los adaptadores se ensamblan en la raíz de composición, `src/composition/` (D-23). Solo la importan `src/app/` y `src/proxy.ts`; dominio, aplicación e infraestructura la tienen prohibida. Además, ESLint prohíbe `getSession()` en todo `src/` (en el servidor no es de fiar: se usa `getClaims()` o `getUser()`), y una prueba de arquitectura vigila que ningún código use variables `NEXT_PUBLIC_SUPABASE*` y que la aplicación no importe `@supabase`.
 
 ## Equipo y formato de partido (paso 1.1)
 
@@ -148,15 +157,62 @@ El spike del paso 0.6 crea el adaptador aislado (`src/infrastructure/rfaf/`); la
 | Servicio | Navegador | Código de servidor | Dominio |
 |---|---|---|---|
 | RFAF (`www.rfaf.es`) | No | Sí, solo en importar y actualizar | No |
-| Supabase Auth | A definir en el paso 1.5 | Sí | No |
-| Supabase (datos) | Según RLS, a definir en el paso 1.5 | Sí | No |
+| Supabase Auth | No (el navegador no tiene cliente de Supabase, D-35) | Sí: inicio y cierre de sesión con la publicable; `auth.admin.*` solo con la clave secreta, desde un único módulo y tras comprobar el rol de administrador | No |
+| Supabase (datos) | No (D-35) | Sí, con la sesión de quien llama y RLS; nunca con la clave secreta | No |
 | Web Share API | Sí (informe PDF) | No | No |
 
-## Acceso y roles (planificado)
+## Acceso y roles (paso 1.5)
 
-- Administrador: da acceso a mano; sin registro público (D-05).
-- Entrenadores: gestionan sus equipos y partidos; RLS por equipo.
-- Familias: sin cuenta; enlace `/familias/<token>` de solo lectura por equipo, con token largo, aleatorio y regenerable (D-07).
+Decisiones: D-05, D-18, D-23 y D-35. Todo el acceso a Supabase es de servidor: el navegador no tiene cliente.
+
+**Roles.**
+- Administrador del club: está en `app_private.club_admins`. Da de alta entrenadores a mano (sin registro público, sin correo: pone la contraseña inicial, de al menos 10 caracteres), cambia contraseñas, desactiva y reactiva entrenadores, crea equipos (formatos F7, F8 o F11) y asigna o quita entrenadores. No borra cuentas, no se desactiva a sí mismo ni a otro administrador y no cambia la contraseña de otro administrador. Puede ser también entrenador (los roles son compatibles).
+- Entrenador: tiene una cuenta propia y una fila en `memberships` por equipo. Ve solo sus equipos y su propia fila de membresía y de perfil. No edita su perfil ni su contraseña en este paso.
+- Familias: sin cuenta; enlace `/familias/<token>` de solo lectura por equipo, con token largo, aleatorio y regenerable (D-07). Fuera del modelo de este paso.
+
+**Tablas y políticas (RLS activa, `anon` sin permisos).**
+
+| Tabla | Entrenador | Administrador |
+|---|---|---|
+| `teams` | Lee sus equipos | Lee todos; inserta y actualiza |
+| `memberships` | Lee su propia fila | Lee todas; inserta y borra |
+| `profiles` | Lee su propia fila | Lee todas |
+| `app_private.club_admins` | Sin acceso (esquema no expuesto) | Sin acceso directo; lo lee `app_rls.is_club_admin()` |
+
+Borrar una cuenta de Auth elimina sus membresías y su perfil; borrar un equipo con membresías está restringido. Un disparador (`handle_new_user`) crea el perfil de cada cuenta nueva.
+
+**Funciones de RLS.** Viven en el esquema `app_rls` (`is_active`, `is_club_admin`, `is_team_member`, `club_admin_ids`): `security definer`, `search_path` vacío, `usage` y `execute` solo para `authenticated`. Ninguna política consulta su propia tabla (sin recursión). Las funciones exigen además que la cuenta no esté bloqueada (`banned_until`), porque un token de acceso emitido antes del bloqueo vale hasta una hora. `public.is_club_admin()` y `public.club_admin_ids()` son envoltorios `security invoker` para que el servidor sepa qué es la persona que llama.
+
+**Flujo.**
+
+1. `src/proxy.ts` renueva la cookie de sesión con `getClaims()` y redirige de forma optimista: sin sesión en `/equipos` o `/admin` va a `/entrar?next=…` (solo rutas relativas del mismo origen); con sesión en `/entrar` va a `/equipos`. No decide permisos.
+2. Las páginas y las Server Actions llaman a `@/composition`, que construye por petición el cliente de sesión (cookies `HttpOnly`, `Secure` en producción) y verifica a la persona con `getUser()` (consulta al servidor de Auth y ve los bloqueos al instante). Si el servidor de Auth ya no acepta la sesión, la página redirige a `/entrar?sesion=caducada` y el Proxy deja pasar exactamente esa marca para evitar un bucle de redirecciones.
+3. Los casos de uso de administración comprueban el rol antes de tocar ningún puerto. Los datos se escriben con la sesión de quien llama (RLS). La clave secreta solo se usa en `src/infrastructure/supabase/admin.ts` para `auth.admin.*` (crear usuario confirmado, cambiar contraseña, bloquear y desbloquear, listar), y la composición la crea una sola vez y solo cuando un administrador llega a un adaptador de cuentas.
+4. La base de datos decide siempre con RLS, aunque falle una comprobación anterior.
+
+**Primer administrador (arranque, una sola vez).** No hay interfaz para crear administradores. Sin ningún administrador no se puede dar de alta a nadie, así que se crea a mano:
+
+1. En el panel de Supabase del proyecto alojado, `Authentication → Users → Add user`: correo y contraseña de al menos 10 caracteres, con el correo marcado como confirmado. El disparador crea su perfil.
+2. En el `SQL Editor` del mismo proyecto, con el correo de esa cuenta en lugar del marcador:
+
+```sql
+insert into app_private.club_admins (user_id)
+select id
+from auth.users
+where email = '<correo-del-administrador>'
+on conflict (user_id) do nothing;
+```
+
+3. Comprobar que `select count(*) from app_private.club_admins;` devuelve 1 y entrar en `/entrar`: debe aparecer la administración en `/admin`.
+
+En local y en los e2e se usa la misma sentencia con el id de la cuenta (`adminBootstrapSql` en `tests/e2e/support/admin-bootstrap.ts`), ejecutada con `docker exec` contra `supabase_db_gestiona-equipo`.
+
+**Pasos manuales en producción (los hace la persona).**
+
+1. Supabase alojado, `Authentication`: desactivar el registro público (`Allow new users to sign up`) y fijar la longitud mínima de contraseña en 10. `config.toml` solo configura el stack local.
+2. Vercel: definir `SUPABASE_SECRET_KEY` como variable de entorno solo de servidor (sin prefijo `NEXT_PUBLIC_`), igual que `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY`. `.env.example` ya lleva los tres nombres, sin valores.
+3. Aplicar las migraciones al proyecto alojado (el flujo `migrations.yml` lo hace al fusionar en `main`).
+4. Crear el primer administrador con el SQL anterior.
 
 ## Base de datos local (paso 0.3)
 
@@ -167,11 +223,12 @@ El spike del paso 0.6 crea el adaptador aislado (`src/infrastructure/rfaf/`); la
 
 ## Integración continua (paso 0.4)
 
-- Flujo: `.github/workflows/ci.yml`, estándar de CI compartido con otros proyectos del usuario (D-26). Dos trabajos paralelos, `checks` y `e2e`, sin dependencia entre sí. Se ejecuta en `pull_request` y `push` a `main` y en `workflow_dispatch`, con permisos `contents: read` y cancelación de ejecuciones superadas.
+- Flujo: `.github/workflows/ci.yml`, estándar de CI compartido con otros proyectos del usuario (D-26). Tres trabajos paralelos, `checks`, `e2e` y `db` (este desde el paso 1.5), sin dependencia entre sí. Se ejecuta en `pull_request` y `push` a `main` y en `workflow_dispatch`, con permisos `contents: read` y cancelación de ejecuciones superadas.
 - `checks`, en orden: `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`.
-- `e2e`: instala Chromium con `playwright install --with-deps chromium` (con caché de `~/.cache/ms-playwright`), ejecuta `pnpm test:e2e` y, si falla, sube `test-results/` como artefacto. `playwright.config.ts` activa `retries: 2` y `trace: "on-first-retry"` en CI.
+- `e2e`: instala Chromium con `playwright install --with-deps chromium` (con caché de `~/.cache/ms-playwright`), arranca Supabase local (`pnpm db:start`), exporta sus variables con `scripts/local-supabase-env.ts`, ejecuta `pnpm test:e2e` y, si falla, sube `test-results/` como artefacto.
+- `db`: `pnpm db:start` y `pnpm test:db` (pgTAP con el CLI fijado). `playwright.config.ts` activa `retries: 2` y `trace: "on-first-retry"` en CI.
 - Versiones: Node sale de `.nvmrc` y pnpm de `packageManager` en `package.json`; el flujo no repite ninguna.
-- Fuera de la CI: Supabase y Docker, y cualquier secreto.
+- La CI usa solo la pila local de Supabase que levanta en el propio trabajo (con Docker del ejecutor); no usa ningún secreto.
 - Guardia: `tests/infra/ci-workflow.test.ts` (con `tests/infra/helpers/workflow.ts`) comprueba el contrato del flujo sin red.
 
 ## Despliegue (paso 0.5)
@@ -191,8 +248,8 @@ El spike del paso 0.6 crea el adaptador aislado (`src/infrastructure/rfaf/`); la
 | Variable (nuestro nombre) | Qué es | Origen en local |
 |---|---|---|
 | `SUPABASE_URL` | URL de la API del proyecto | `API_URL` |
-| `SUPABASE_PUBLISHABLE_KEY` | Clave publicable (`sb_publishable_...`), solo servidor hasta cerrar el paso 1.5 | `PUBLISHABLE_KEY` |
-| `SUPABASE_SECRET_KEY` | Clave secreta (`sb_secret_...`), nunca sale del servidor | `SECRET_KEY` |
+| `SUPABASE_PUBLISHABLE_KEY` | Clave publicable (`sb_publishable_...`); solo servidor (el navegador no tiene cliente, D-35) | `PUBLISHABLE_KEY` |
+| `SUPABASE_SECRET_KEY` | Clave secreta (`sb_secret_...`), nunca sale del servidor; la lee solo `src/infrastructure/supabase/admin.ts` | `SECRET_KEY` |
 
 `pnpm exec supabase status -o env` (CLI 3.5.0) imprime estos nombres: `ANON_KEY`, `API_URL`, `DB_URL`, `FUNCTIONS_URL`, `GRAPHQL_URL`, `JWT_SECRET`, `MAILPIT_URL`, `MCP_URL`, `PUBLISHABLE_KEY`, `REST_URL`, `SECRET_KEY`, `SERVICE_ROLE_KEY` y `STUDIO_URL`. Solo se copian a mano los tres de la tabla a `.env.local`; los valores no se escriben en documentos ni en el repositorio.
 - Datos de menores: campos mínimos y alojamiento en la UE (Supabase y funciones de Vercel). Fotos y documentos, bloqueados hasta cerrar D-17.
@@ -203,10 +260,8 @@ Nada de esto está decidido. No se adelanta en ningún documento.
 
 | Tema | Se decide en |
 |---|---|
-| Acceso del navegador a Supabase (RLS, cliente o solo servidor); cuentas de entrenadores ya cerradas en D-18 | Paso 1.5 |
 | Librería de PDF | Paso 1.10 |
 | Estrategia de caché del service worker | Paso 3.1 |
-| Raíz de composición (D-23): dónde `src/app/` ensambla los adaptadores sin importar `@/infrastructure` | Paso 1.5 |
 | Cache Components de Next.js (D-22, desactivado de momento) | Fase de familias |
 | Si limitar la UI a tipos del dominio es demasiado estricto para ayudas de formato (D-24) | Paso 1.6 |
 
