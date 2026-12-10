@@ -22,11 +22,17 @@ const CHECKS_COMMANDS = [
   "pnpm build",
 ];
 
+const ENV_EXPORT = 'pnpm exec tsx scripts/local-supabase-env.ts >> "$GITHUB_ENV"';
+
 const E2E_COMMANDS = [
   "pnpm install --frozen-lockfile",
   "pnpm exec playwright install --with-deps chromium",
+  "pnpm db:start",
+  ENV_EXPORT,
   "pnpm test:e2e",
 ];
+
+const DB_COMMANDS = ["pnpm install --frozen-lockfile", "pnpm db:start", "pnpm test:db"];
 
 /** Index of `needle` in `text`, or -1; used to compare the order of steps. */
 function before(text: string, first: string, second: string): boolean {
@@ -72,12 +78,14 @@ function violations(raw: string): string[] {
   if (!/cancel-in-progress:\s*true\s*$/m.test(concurrency)) found.push("R3 cancel-in-progress is not true");
 
   // Jobs.
-  if (JSON.stringify(jobNames(text)) !== JSON.stringify(["checks", "e2e"])) found.push("R4 jobs are not exactly checks and e2e");
+  if (JSON.stringify(jobNames(text)) !== JSON.stringify(["checks", "e2e", "db"])) found.push("R4 jobs are not exactly checks, e2e and db");
   const checks = jobBlock(text, "checks");
   const e2e = jobBlock(text, "e2e");
-  found.push(...jobSetupViolations("checks", checks), ...jobSetupViolations("e2e", e2e));
+  const db = jobBlock(text, "db");
+  found.push(...jobSetupViolations("checks", checks), ...jobSetupViolations("e2e", e2e), ...jobSetupViolations("db", db));
   if (checks !== "" && !/^\s+timeout-minutes:\s*15\s*$/m.test(checks)) found.push("R8 checks timeout-minutes: 15 missing");
-  if (e2e !== "" && !/^\s+timeout-minutes:\s*20\s*$/m.test(e2e)) found.push("R8 e2e timeout-minutes: 20 missing");
+  if (e2e !== "" && !/^\s+timeout-minutes:\s*25\s*$/m.test(e2e)) found.push("R8 e2e timeout-minutes: 25 missing");
+  if (db !== "" && !/^\s+timeout-minutes:\s*15\s*$/m.test(db)) found.push("R8 db timeout-minutes: 15 missing");
 
   // checks: commands and order, no e2e.
   if (JSON.stringify(runCommands(checks)) !== JSON.stringify(CHECKS_COMMANDS)) found.push("R5 checks run commands differ");
@@ -92,6 +100,11 @@ function violations(raw: string): string[] {
   if (!/^\s+if:\s*failure\(\)\s*$/m.test(upload)) found.push("R6 artifact upload is not limited to failure()");
   if (!/path:\s*test-results\/?\s*$/m.test(upload)) found.push("R6 artifact path test-results missing");
   if (!before(e2e, "playwright install", "pnpm test:e2e")) found.push("R6 browser install must precede test:e2e");
+  if (!before(e2e, "pnpm db:start", ENV_EXPORT) || !before(e2e, ENV_EXPORT, "pnpm test:e2e")) found.push("R6 e2e must start Supabase and export its env before test:e2e");
+
+  // db: pgTAP against the local stack, no e2e tooling.
+  if (JSON.stringify(runCommands(db)) !== JSON.stringify(DB_COMMANDS)) found.push("R9 db run commands differ");
+  if (/playwright|test:e2e/i.test(db)) found.push("R9 e2e or playwright inside db");
   if (!before(e2e, "pnpm test:e2e", "actions/upload-artifact@")) found.push("R6 artifact upload must follow test:e2e");
 
   // Whole file.
@@ -140,7 +153,7 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
@@ -156,6 +169,8 @@ jobs:
           path: ~/.cache/ms-playwright
           key: \${{ runner.os }}-playwright-\${{ hashFiles('pnpm-lock.yaml') }}
       - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm db:start
+      - run: pnpm exec tsx scripts/local-supabase-env.ts >> "$GITHUB_ENV"
       - run: pnpm test:e2e
       - uses: actions/upload-artifact@v7
         if: failure()
@@ -163,6 +178,22 @@ jobs:
           name: playwright-test-results
           path: test-results/
           retention-days: 7
+
+  db:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:start
+      - run: pnpm test:db
 `;
 
 describe("ci workflow contract", () => {
@@ -176,9 +207,10 @@ describe("ci workflow contract", () => {
 
   test("S1.4 / S4 / S6 the real workflow keeps its key lines", () => {
     const text = readWorkflow();
-    expect(jobNames(text)).toEqual(["checks", "e2e"]);
+    expect(jobNames(text)).toEqual(["checks", "e2e", "db"]);
     expect(runCommands(jobBlock(text, "checks"))).toEqual(CHECKS_COMMANDS);
     expect(runCommands(jobBlock(text, "e2e"))).toEqual(E2E_COMMANDS);
+    expect(runCommands(jobBlock(text, "db"))).toEqual(DB_COMMANDS);
     expect(usesRefs(text).every((ref) => /@v\d+$/.test(ref))).toBe(true);
   });
 });
@@ -218,7 +250,8 @@ describe("ci workflow guard (fixtures)", () => {
   test("S9.6 a missing or altered timeout fails in each job", () => {
     expect(violations(CONFORMING.replace("    timeout-minutes: 15\n", "")).join()).toMatch(/R8 checks/);
     expect(violations(CONFORMING.replace("timeout-minutes: 15", "timeout-minutes: 30")).join()).toMatch(/R8 checks/);
-    expect(violations(CONFORMING.replace("timeout-minutes: 20", "timeout-minutes: 30")).join()).toMatch(/R8 e2e/);
+    expect(violations(CONFORMING.replace("timeout-minutes: 25", "timeout-minutes: 30")).join()).toMatch(/R8 e2e/);
+    expect(violations(CONFORMING.replace("    timeout-minutes: 15\n    env:\n      NEXT_TELEMETRY_DISABLED: \"1\"\n    steps:\n      - uses: actions/checkout@v7\n      - uses: pnpm/action-setup@v6\n      - uses: actions/setup-node@v7\n        with:\n          node-version-file: .nvmrc\n          cache: pnpm\n      - run: pnpm install --frozen-lockfile\n      - run: pnpm db:start", "    timeout-minutes: 40\n    env:\n      NEXT_TELEMETRY_DISABLED: \"1\"\n    steps:\n      - uses: actions/checkout@v7\n      - uses: pnpm/action-setup@v6\n      - uses: actions/setup-node@v7\n        with:\n          node-version-file: .nvmrc\n          cache: pnpm\n      - run: pnpm install --frozen-lockfile\n      - run: pnpm db:start")).join()).toMatch(/R8 db/);
   });
 
   test("S1 pull_request_target, unrestricted push and missing workflow_dispatch fail", () => {
@@ -248,6 +281,7 @@ describe("ci workflow guard (fixtures)", () => {
   test("S6 the job layout is enforced", () => {
     expect(violations(CONFORMING.replace("  e2e:\n", "  e2e:\n    needs: checks\n")).join()).toMatch(/e2e has needs/);
     expect(violations(CONFORMING.replace("  checks:", "  verify:")).join()).toMatch(/R4 jobs are not exactly/);
+    expect(violations(CONFORMING.replace("  db:\n", "  db:\n    needs: checks\n")).join()).toMatch(/db has needs/);
   });
 
   test("S6 the e2e job needs the browser cache, install order and failure artifact", () => {
@@ -257,8 +291,15 @@ describe("ci workflow guard (fixtures)", () => {
     expect(violations(CONFORMING.replace("path: test-results/", "path: out/")).join()).toMatch(/test-results/);
   });
 
-  test("S2 the telemetry flag is required in both jobs", () => {
+  test("S2 the telemetry flag is required in every job", () => {
     const once = CONFORMING.replace('    env:\n      NEXT_TELEMETRY_DISABLED: "1"\n', "");
     expect(violations(once).join()).toMatch(/NEXT_TELEMETRY_DISABLED missing/);
+  });
+
+  test("D-26 the db job runs pgTAP and the e2e job exports the local Supabase env", () => {
+    expect(violations(CONFORMING.replace("      - run: pnpm test:db\n", "")).join()).toMatch(/R9 db run commands/);
+    expect(violations(CONFORMING.replace("      - run: pnpm test:db\n", "      - run: pnpm test:db\n      - run: pnpm test:e2e\n")).join()).toMatch(/R9/);
+    expect(violations(CONFORMING.replace("      - run: pnpm db:start\n      - run: pnpm exec tsx", "      - run: pnpm exec tsx")).join()).toMatch(/R6 e2e run commands/);
+    expect(violations(CONFORMING.replace('      - run: pnpm exec tsx scripts/local-supabase-env.ts >> "$GITHUB_ENV"\n', "")).join()).toMatch(/R6 e2e run commands/);
   });
 });
