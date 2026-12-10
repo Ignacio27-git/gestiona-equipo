@@ -13,7 +13,7 @@ export default async function NewTeamPage() {
   return (
     <>
       <h1 className="type-headline">Nuevo equipo</h1>
-      <p className="type-body text-ink-2">Elige el formato del partido. Los ajustes finos del equipo llegarán en otro paso.</p>
+      <p className="type-body text-ink-2">Indica el nombre, el formato del partido y la primera equipación. El resto de ajustes se hacen desde el equipo.</p>
       <CreateTeamForm options={formatOptions()} />
       <LinkButton href="/admin/equipos" tone="outline" label="Volver" />
     </>

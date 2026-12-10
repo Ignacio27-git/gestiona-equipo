@@ -69,6 +69,16 @@ describe("admin team detail page", () => {
     expect(container.querySelector('input[name="userId"][value="u-ana"]')).not.toBeNull();
   });
 
+  it("links to the team's hub, squad and format pages, even when the admin is not a member (S-SMU)", async () => {
+    teamAssignmentsFor.mockResolvedValue({ ok: true, value: { team: TEAM, members: [], available: [] } });
+
+    await renderPage();
+
+    expect(screen.getByRole("link", { name: "Plantilla" })).toHaveAttribute("href", "/equipos/t1/plantilla");
+    expect(screen.getByRole("link", { name: "Formato y reglas" })).toHaveAttribute("href", "/equipos/t1/formato");
+    expect(screen.getByRole("link", { name: "Equipaciones" })).toHaveAttribute("href", "/equipos/t1");
+  });
+
   it("shows empty states for a team without coaches and without anyone left to add", async () => {
     teamAssignmentsFor.mockResolvedValue({ ok: true, value: { team: TEAM, members: [], available: [] } });
 

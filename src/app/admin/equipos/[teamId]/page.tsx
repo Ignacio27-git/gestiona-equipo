@@ -29,6 +29,12 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/adm
       </header>
       <FormMessage error={errorForCode(error)} notice={noticeForCode(aviso)} />
 
+      <nav aria-label="Gestión del equipo" className="grid grid-cols-1 gap-2">
+        <LinkButton href={`/equipos/${team.id}/plantilla`} tone="primary" label="Plantilla" />
+        <LinkButton href={`/equipos/${team.id}/formato`} tone="outline" label="Formato y reglas" />
+        <LinkButton href={`/equipos/${team.id}`} tone="outline" label="Equipaciones" />
+      </nav>
+
       <section className="flex flex-col gap-3">
         <h2 className="type-title">Entrenadores</h2>
         {members.length === 0 ? (

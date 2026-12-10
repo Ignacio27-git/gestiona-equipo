@@ -78,6 +78,7 @@ test.describe.serial("a club admin manages coaches and teams", () => {
   test("creates a team from the F8 preset", async () => {
     await admin.goto("/admin/equipos/nuevo");
     await admin.getByLabel("Nombre del equipo").fill(TEAM);
+    await admin.getByLabel("Nombre de la primera equipación").fill("Home");
     await admin.getByLabel("Fútbol 8 · 2 × 30 min").check();
     await admin.getByRole("button", { name: "Crear equipo" }).click();
 

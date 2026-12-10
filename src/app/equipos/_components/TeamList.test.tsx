@@ -37,6 +37,21 @@ describe("TeamList", () => {
     expect(within(items[1]!).getByText("Fútbol 11 · 2 × 45 min")).toBeInTheDocument();
   });
 
+  it("links every team to its management page", () => {
+    render(
+      <TeamList
+        teams={[
+          { id: "t1", name: "Benjamín A", format: F7 },
+          { id: "t2", name: "Alevín B", format: F11 },
+        ]}
+      />,
+    );
+
+    const links = screen.getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/equipos/t1", "/equipos/t2"]);
+    expect(within(links[1]!).getByText("Alevín B")).toBeInTheDocument();
+  });
+
   it("explains the empty state and what to do (S-TA-17)", () => {
     render(<TeamList teams={[]} />);
 

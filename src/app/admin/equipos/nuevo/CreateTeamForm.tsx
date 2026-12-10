@@ -16,8 +16,15 @@ export function CreateTeamForm({ options }: { options: readonly { id: string; la
   return (
     <form action={formAction} className="flex flex-col gap-4">
       {/* Keyed by the kept values: React resets the form after the action and this restores what was typed. */}
-      <div key={`${state.values?.name ?? ""}|${state.values?.preset ?? ""}`} className="flex flex-col gap-4">
+      <div key={`${state.values?.name ?? ""}|${state.values?.preset ?? ""}|${state.values?.kitName ?? ""}`} className="flex flex-col gap-4">
         <TextField label="Nombre del equipo" name="name" autoComplete="off" required defaultValue={state.values?.name} />
+        <TextField
+          label="Nombre de la primera equipación"
+          name="kitName"
+          autoComplete="off"
+          required
+          defaultValue={state.values?.kitName}
+        />
         <ChoiceField name="preset" legend="Formato de partido" options={options} defaultValue={state.values?.preset} />
       </div>
       <FormMessage error={state.error} />

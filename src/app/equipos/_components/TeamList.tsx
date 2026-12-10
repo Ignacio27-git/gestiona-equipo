@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import type { TeamSummary } from "@/application/access/team-summary";
 
 function formatLabel({ playersOnField, periods, periodMinutes }: TeamSummary["format"]): string {
@@ -17,9 +19,14 @@ export function TeamList({ teams }: { teams: readonly TeamSummary[] }) {
   return (
     <ul className="flex flex-col gap-3">
       {teams.map((team) => (
-        <li key={team.id} className="flex min-h-16 flex-col justify-center rounded-lg border-2 border-ink bg-board px-4 py-2">
-          <span className="type-team">{team.name}</span>
-          <span className="type-body text-ink-2">{formatLabel(team.format)}</span>
+        <li key={team.id}>
+          <Link
+            href={`/equipos/${team.id}`}
+            className="flex min-h-16 flex-col justify-center rounded-lg border-2 border-ink bg-board px-4 py-2"
+          >
+            <span className="type-team">{team.name}</span>
+            <span className="type-body text-ink-2">{formatLabel(team.format)}</span>
+          </Link>
         </li>
       ))}
     </ul>
