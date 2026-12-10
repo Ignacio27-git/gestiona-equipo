@@ -13,7 +13,12 @@ export type FieldPath =
   | "kitId"
   | "teamId"
   | "matchId"
-  | "shirtNumber";
+  | "shirtNumber"
+  | "eventId"
+  | "at"
+  | "targetId"
+  | "playerId"
+  | "now";
 
 export type ErrorCode =
   | "required"
@@ -23,12 +28,16 @@ export type ErrorCode =
   | "unknown-kind"
   | "unknown-kit"
   | "duplicate"
-  | "mismatch";
+  | "mismatch"
+  | "unknown-event"
+  | "not-voidable"
+  | "next-period-started";
 
 /**
  * A single validation failure; `min`/`max` are set for `out-of-range`.
  * `kitId` says which kit a per-kit error is about; `index` is the position of
- * a kit in the `createTeam` kits input.
+ * a kit in the `createTeam` kits input. `eventId` names the match event an
+ * error is about (offending or referenced event).
  */
 export interface FieldError {
   readonly field: FieldPath;
@@ -37,4 +46,5 @@ export interface FieldError {
   readonly max?: number;
   readonly kitId?: string;
   readonly index?: number;
+  readonly eventId?: string;
 }
