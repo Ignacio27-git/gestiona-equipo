@@ -40,6 +40,8 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 | D-28 | El administrador importa los equipos desde URLs de la RFAF | Tomada | 2026-12-09 |
 | D-29 | Dirección visual: «Pizarra táctica» | Tomada | 2026-12-09 |
 | D-30 | Sistema de diseño: tokens, tema, fuente y muestrario (paso D.2) | Tomada | 2026-12-09 |
+| D-31 | Equipo, formato y reglas de cambios en el dominio (paso 1.1) | Tomada | 2026-12-09 |
+| D-32 | Jugadores, equipaciones, dorsales e invitados en el dominio (paso 1.2) | Tomada | 2026-12-10 |
 
 ---
 
@@ -288,6 +290,21 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
   - **Instantánea por partido.** `resolveMatchFormat(formatoDelEquipo, cambios?)` combina campo a campo (el límite de cambios se sustituye entero), valida y devuelve un formato congelado. Un cambio posterior del equipo no altera una instantánea ya resuelta; el paso 1.7 la guarda con el partido.
 - **Alternativas descartadas.** Un formato por defecto al crear el equipo; `number | null` para el límite de cambios; lanzar excepciones; fusión profunda del límite; un código de error propio para el nombre largo (se reutiliza `out-of-range` con `max`).
 - **Consecuencias.** Las pantallas leen `min` y `max` de cada error para sus mensajes. Los avisos de cambios (D-10) los generará un paso posterior; este solo modela las reglas. Los límites del formato quedan en `FORMAT_BOUNDS`, única fuente de verdad.
+
+### D-32 · Jugadores, equipaciones, dorsales e invitados en el dominio (paso 1.2)
+
+- **Contexto.** Paso 1.2. D-08 fija el dorsal por equipación, sin posiciones, y los invitados de un solo partido; faltaba concretar el modelo de equipaciones, los límites, los errores y la dependencia entre módulos.
+- **Decisión.**
+  - **Equipaciones en el equipo.** `Team.kits` es obligatorio al crear el equipo (sin equipación por defecto), con al menos una y sin máximo. El `id` es único (se compara recortado) y el nombre también (recortado y sin distinguir mayúsculas); ambos máximos de 60 caracteres. Quitar la última equipación se rechaza. `addKit`, `renameKit` y `removeKit` devuelven un equipo nuevo.
+  - **Cambio incompatible de `createTeam`.** El equipo del paso 1.1 no tenía equipaciones; ahora `createTeam({ id, name, format, kits })` las exige. No hay consumidores externos todavía.
+  - **Dorsal.** Opcional, entero de 1 a 99, uno por equipación (`Record` de id de equipación a número, clave ausente = sin dorsal). No es único: dos jugadores pueden compartirlo y un jugador puede repetirlo entre equipaciones o usar otro distinto en cada una.
+  - **Jugador.** `{ id, teamId, name, shirtNumbers }`; nada más (D-08, D-17). `createPlayer` recibe el equipo, toma de él el `teamId` y comprueba que las equipaciones existan.
+  - **Poda atómica.** El equipo no guarda jugadores. `removeKitAndPrune(team, players, kitId)` en el módulo `player` quita la equipación y borra su dorsal solo a los jugadores de ese equipo; si falla, nada cambia.
+  - **Invitado.** `GuestPlayer` es un tipo aparte, ligado a un único partido (`matchId` opaco, inmutable), con dorsal opcional sin equipación y sin equipo ni origen. Esta capacidad no lo convierte en jugador del equipo.
+  - **Errores.** El modelo de errores pasa a `src/domain/shared/field-error.ts`. Códigos nuevos: `unknown-kit`, `duplicate` (un único código para ids y nombres de equipación repetidos) y `mismatch` (jugador de otro equipo). Campos nuevos: `kits`, `kits.id`, `kits.name`, `kitId`, `teamId`, `matchId` y `shirtNumber`. Los errores por equipación llevan `kitId`; los de `createTeam` llevan `index`. «Última equipación» reutiliza `out-of-range` con `min: 1` en `kits`.
+  - **Dependencia.** `player` importa de `team` y de `shared`; `team` no importa de `player`.
+- **Alternativas descartadas.** Permitir nombres de equipación repetidos (los nombres son lo que elige el entrenador; los ids no se ven); un `Map` para los dorsales (no sirve para JSON ni IndexedDB); campos por ruta con plantilla (`shirtNumbers.${id}`); un código `last-kit`; que `removeKit` conozca a los jugadores (dependencia al revés); un dorsal único por equipación; congelar en profundidad los resultados.
+- **Consecuencias.** El paso 1.3 y siguientes reciben `Player` y `GuestPlayer` como datos. El paso 1.7 puede reubicar `MatchId`. Las pantallas leen `kitId`, `index`, `min` y `max` de cada error para sus mensajes.
 
 ---
 
