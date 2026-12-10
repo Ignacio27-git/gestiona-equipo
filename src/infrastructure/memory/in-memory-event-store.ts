@@ -1,5 +1,5 @@
 import type { MatchEventStore } from "@/application/match/event-store";
-import { sameEventContent, type RecordedEvent } from "@/domain/match/events";
+import { sameEventContent, type RecordedEvent } from "@/domain/match";
 import { err, ok } from "@/domain/shared/result";
 
 /**

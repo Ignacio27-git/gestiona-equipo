@@ -1,4 +1,4 @@
-import type { MatchEvent, RecordedEvent } from "@/domain/match/events";
+import type { MatchEvent, RecordedEvent } from "@/domain/match";
 import type { MatchId } from "@/domain/player";
 import type { FieldError } from "@/domain/shared/field-error";
 import type { Result } from "@/domain/shared/result";

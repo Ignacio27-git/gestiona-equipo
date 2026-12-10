@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import type { MatchEvent, RecordedEvent } from "@/domain/match/events";
+import type { MatchEvent, RecordedEvent } from "@/domain/match";
 import type { MatchId } from "@/domain/player";
 import type { MatchEventStore } from "@/application/match/event-store";
 

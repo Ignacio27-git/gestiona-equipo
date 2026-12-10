@@ -168,6 +168,24 @@ const forbidden: Case[] = [
     expectedRule: IMPORT_RULE,
   },
   {
+    name: "domain/match cannot import application",
+    filePath: "src/domain/match/x.ts",
+    code: 'import { y } from "@/application/match/y";\nexport const v = y;\n',
+    expectedRule: IMPORT_RULE,
+  },
+  {
+    name: "domain/match cannot import the in-memory adapter",
+    filePath: "src/domain/match/x.ts",
+    code: 'import { y } from "@/infrastructure/memory/x";\nexport const v = y;\n',
+    expectedRule: IMPORT_RULE,
+  },
+  {
+    name: "application/match cannot import infrastructure",
+    filePath: "src/application/match/x.ts",
+    code: 'import { y } from "@/infrastructure/rfaf";\nexport const v = y;\n',
+    expectedRule: IMPORT_RULE,
+  },
+  {
     name: "application source cannot import the in-memory adapter",
     filePath: "src/application/match/x.ts",
     code: 'import { y } from "@/infrastructure/memory/x";\nexport const v = y;\n',

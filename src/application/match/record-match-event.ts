@@ -1,6 +1,5 @@
 import type { MatchEventStore } from "@/application/match/event-store";
-import { checkAppend } from "@/domain/match/check-append";
-import { sameEventContent, type MatchEvent, type RecordedEvent } from "@/domain/match/events";
+import { checkAppend, sameEventContent, type MatchEvent, type RecordedEvent } from "@/domain/match";
 import type { MatchId } from "@/domain/player";
 import type { FieldError } from "@/domain/shared/field-error";
 import { ok, type Result } from "@/domain/shared/result";
