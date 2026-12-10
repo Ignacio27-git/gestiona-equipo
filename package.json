@@ -19,6 +19,7 @@
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
     "db:status": "supabase status",
+    "test:db": "supabase test db",
     "rfaf:spike": "tsx scripts/rfaf-spike.ts"
   },
   "dependencies": {

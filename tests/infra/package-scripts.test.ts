@@ -17,6 +17,7 @@ describe("package.json Supabase scripts and CLI pin", () => {
     ["db:stop", "supabase stop"],
     ["db:reset", "supabase db reset"],
     ["db:status", "supabase status"],
+    ["test:db", "supabase test db"],
   ])("S4.1 %s runs `%s`", (name, command) => {
     expect(normalize(pkg.scripts[name])).toBe(command);
   });
