@@ -3,7 +3,7 @@ import { useId } from "react";
 type TextFieldProps = {
   label: string;
   name: string;
-  type?: "text" | "email" | "password";
+  type?: "text" | "email" | "password" | "date" | "time";
   autoComplete?: string;
   required?: boolean;
   defaultValue?: string;

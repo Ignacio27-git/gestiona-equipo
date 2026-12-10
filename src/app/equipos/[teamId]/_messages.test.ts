@@ -48,6 +48,34 @@ describe("team management messages", () => {
     expect(errorForCode("equipacion-repetida")).toBe("Ya hay una equipación activa con ese nombre.");
   });
 
+  it("names the match field a validation issue is about (6.2)", () => {
+    expect(failureCode(invalid({ field: "opponent", code: "required" }))).toBe("rival-obligatorio");
+    expect(failureCode(invalid({ field: "opponent", code: "out-of-range", min: 1, max: 60 }))).toBe("rival-largo");
+    expect(failureCode(invalid({ field: "date", code: "required" }))).toBe("fecha-invalida");
+    expect(failureCode(invalid({ field: "date", code: "invalid-date" }))).toBe("fecha-invalida");
+    expect(failureCode(invalid({ field: "time", code: "invalid-time" }))).toBe("hora-invalida");
+    expect(failureCode(invalid({ field: "time", code: "nonexistent-time" }))).toBe("hora-inexistente");
+    expect(failureCode(invalid({ field: "round", code: "not-integer" }))).toBe("jornada-invalida");
+    expect(failureCode(invalid({ field: "round", code: "out-of-range", min: 1, max: 99 }))).toBe("jornada-invalida");
+    expect(failureCode(invalid({ field: "competition", code: "out-of-range", min: 1, max: 60 }))).toBe("competicion-larga");
+    expect(failureCode(invalid({ field: "isHome", code: "not-boolean" }))).toBe("datos-invalidos");
+    expect(failureCode(invalid({ field: "kitId", code: "unknown-kit" }))).toBe("sin-equipacion");
+    expect(failureCode(invalid({ field: "periodMinutes", code: "out-of-range", min: 1, max: 60 }))).toBe("minutos-invalido");
+  });
+
+  it("writes the text of the match codes, with the limits where they have them", () => {
+    expect(errorForCode("rival-obligatorio")).toBe("Escribe el nombre del rival.");
+    expect(errorForCode("rival-largo")).toBe("El nombre del rival admite como máximo 60 caracteres.");
+    expect(errorForCode("fecha-invalida")).toBe("Elige una fecha válida.");
+    expect(errorForCode("hora-invalida")).toBe("Escribe la hora con el formato HH:mm, o déjala vacía si está por confirmar.");
+    expect(errorForCode("hora-inexistente")).toBe(
+      "Esa hora no existe ese día por el cambio de hora. Elige otra o déjala por confirmar.",
+    );
+    expect(errorForCode("jornada-invalida")).toBe("Jornada: un número entero entre 1 y 99, o déjala vacía.");
+    expect(errorForCode("competicion-larga")).toBe("La competición admite como máximo 60 caracteres.");
+    expect(errorForCode("rival-desconocido")).toBeNull();
+  });
+
   it("never turns an unknown or malformed code into text", () => {
     expect(errorForCode("<script>alert(1)</script>")).toBeNull();
     expect(errorForCode("toString")).toBeNull();

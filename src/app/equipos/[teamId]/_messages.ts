@@ -1,6 +1,12 @@
 import type { FieldError } from "@/domain/shared/field-error";
 import type { TeamFailure } from "@/application/team/ports";
-import { FORMAT_BOUNDS, NAME_MAX_LENGTH, SHIRT_NUMBER_BOUNDS } from "@/application/team/presentation";
+import {
+  COMPETITION_MAX_LENGTH,
+  FORMAT_BOUNDS,
+  NAME_MAX_LENGTH,
+  ROUND_BOUNDS,
+  SHIRT_NUMBER_BOUNDS,
+} from "@/application/team/presentation";
 
 /**
  * Spanish copy for what a team-management action can answer. Redirects after an action carry a short code
@@ -32,6 +38,13 @@ const ERRORS = {
   "jugador-nombre-largo": `El nombre del jugador admite como máximo ${NAME_MAX_LENGTH} caracteres.`,
   "posicion-invalida": "Elige una posición de la lista o déjala sin posición.",
   "dorsal-invalido": between("Dorsal", SHIRT_NUMBER_BOUNDS),
+  "rival-obligatorio": "Escribe el nombre del rival.",
+  "rival-largo": `El nombre del rival admite como máximo ${NAME_MAX_LENGTH} caracteres.`,
+  "fecha-invalida": "Elige una fecha válida.",
+  "hora-invalida": "Escribe la hora con el formato HH:mm, o déjala vacía si está por confirmar.",
+  "hora-inexistente": "Esa hora no existe ese día por el cambio de hora. Elige otra o déjala por confirmar.",
+  "jornada-invalida": `Jornada: un número entero entre ${ROUND_BOUNDS.min} y ${ROUND_BOUNDS.max}, o déjala vacía.`,
+  "competicion-larga": `La competición admite como máximo ${COMPETITION_MAX_LENGTH} caracteres.`,
   "datos-invalidos": "Revisa los datos.",
 } as const satisfies Record<string, string>;
 
@@ -64,6 +77,16 @@ function issueCode({ field, code }: FieldError, subject: Subject): ErrorCode {
       return "ultima-equipacion";
     case "kitId":
       return "sin-equipacion";
+    case "opponent":
+      return code === "required" ? "rival-obligatorio" : code === "out-of-range" ? "rival-largo" : "datos-invalidos";
+    case "date":
+      return "fecha-invalida";
+    case "time":
+      return code === "nonexistent-time" ? "hora-inexistente" : "hora-invalida";
+    case "round":
+      return "jornada-invalida";
+    case "competition":
+      return "competicion-larga";
     case "playersOnField":
       return "jugadores-invalido";
     case "periods":

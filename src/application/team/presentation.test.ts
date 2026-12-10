@@ -3,7 +3,15 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { FORMAT_BOUNDS, NAME_MAX_LENGTH, POSITIONS, SHIRT_NUMBER_BOUNDS, SORT_MODES } from "./presentation";
+import {
+  COMPETITION_MAX_LENGTH,
+  FORMAT_BOUNDS,
+  NAME_MAX_LENGTH,
+  POSITIONS,
+  ROUND_BOUNDS,
+  SHIRT_NUMBER_BOUNDS,
+  SORT_MODES,
+} from "./presentation";
 
 describe("team presentation module", () => {
   it("re-exports the runtime bounds the UI renders (D-24)", () => {
@@ -12,6 +20,8 @@ describe("team presentation module", () => {
     expect(NAME_MAX_LENGTH).toBe(60);
     expect(POSITIONS).toEqual(["GK", "DEF", "MID", "FWD"]);
     expect(SORT_MODES).toEqual(["manual", "position", "position-desc", "number"]);
+    expect(ROUND_BOUNDS).toEqual({ min: 1, max: 99 });
+    expect(COMPETITION_MAX_LENGTH).toBe(60);
   });
 });
 

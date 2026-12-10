@@ -26,4 +26,20 @@ describe("TextField", () => {
     expect(screen.getByLabelText("Nombre")).not.toBeRequired();
     expect(screen.getByLabelText("Contraseña")).toHaveAttribute("type", "password");
   });
+
+  test("renders a date and a time input that a phone shows with its native picker", () => {
+    render(
+      <>
+        <TextField label="Fecha" name="date" type="date" required defaultValue="2026-12-20" />
+        <TextField label="Hora" name="time" type="time" defaultValue="16:00" />
+      </>,
+    );
+
+    expect(screen.getByLabelText("Fecha")).toHaveAttribute("type", "date");
+    expect(screen.getByLabelText("Fecha")).toHaveValue("2026-12-20");
+    expect(screen.getByLabelText("Fecha")).toBeRequired();
+    expect(screen.getByLabelText("Hora")).toHaveAttribute("type", "time");
+    expect(screen.getByLabelText("Hora")).toHaveValue("16:00");
+    expect(screen.getByLabelText("Hora")).not.toBeRequired();
+  });
 });
