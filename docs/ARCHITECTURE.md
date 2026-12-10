@@ -2,7 +2,7 @@
 
 Arquitectura hexagonal: núcleo de gestión puro en el centro, independiente de la fuente de los datos; los adaptadores de importación (entrada manual, RFAF) y de persistencia (Supabase, IndexedDB) quedan fuera. Fuente de verdad del plan: `docs/ROADMAP.md`.
 
-> **Estado (paso 1.5).** Existen el dominio (pasos 1.1–1.4), el stack local de Supabase con el esquema de acceso (equipos, membresías, perfiles y RLS), la raíz de composición, el Proxy, el inicio de sesión, «mis equipos» y la administración del club. Lo demás de este documento (partido en vivo, sin conexión, importador, familias) está **planificado** y se confirma (o se corrige) en el paso que lo construye.
+> **Estado (paso 1.6).** Existen el dominio (pasos 1.1–1.4), el stack local de Supabase con el esquema de acceso (equipos, membresías, perfiles y RLS) y el de equipaciones y plantilla, la raíz de composición, el Proxy, el inicio de sesión, «mis equipos», la administración del club y la gestión de equipo y plantilla. Lo demás de este documento (partido en vivo, sin conexión, importador, familias) está **planificado** y se confirma (o se corrige) en el paso que lo construye.
 
 ## Capas y reglas de dependencia
 
@@ -25,18 +25,20 @@ Las dependencias apuntan hacia dentro. Estas reglas son vinculantes.
 |---|---|
 | `src/domain/` | Núcleo de gestión, TypeScript puro |
 | `src/domain/shared/` | Utilidades puras compartidas por el dominio: `result.ts` (`Result`, `ok`, `err`), `deep-freeze.ts`, `field-error.ts` (`FieldError`, `FieldPath`, `ErrorCode`: el modelo de errores común, antes en `team/errors.ts`) y `text-fields.ts` (`trimmedOrNull`, `validateId`, `validateName`, `NAME_MAX_LENGTH`) |
-| `src/domain/team/` | Equipo, formato de partido y reglas de cambios (paso 1.1, D-31; equipaciones en el paso 1.2, D-32): `kit.ts` (`Kit`, `validateKits`, `addKit`, `renameKit`, `removeKit`), `match-format.ts` (tipos, `FORMAT_BOUNDS`, `validateMatchFormat`), `presets.ts` (F7, F8, F11), `resolve-match-format.ts`, `team.ts` y el punto de entrada `index.ts`; cada archivo con su `*.test.ts`; ya no define los errores (viven en `shared`) |
-| `src/domain/player/` | Jugadores, dorsales por equipación e invitados (paso 1.2, D-32): `shirt-number.ts` (`SHIRT_NUMBER_BOUNDS`, `validateShirtNumber`), `player.ts` (`createPlayer`, `renamePlayer`, `setShirtNumber`, `clearShirtNumber`, `pruneKitNumbers`, `removeKitAndPrune`), `guest.ts` (`GuestPlayer`, `createGuest` y operaciones) y `index.ts`; cada archivo con su `*.test.ts`. Depende de `@/domain/team` y `@/domain/shared`; el equipo nunca importa de `player` |
+| `src/domain/team/` | Equipo, formato de partido y reglas de cambios (paso 1.1, D-31; equipaciones en el paso 1.2, D-32): `kit.ts` (`Kit`, `validateKits`, `addKit`, `renameKit`, `archiveKit`; paso 1.6), `match-format.ts` (tipos, `FORMAT_BOUNDS`, `validateMatchFormat`), `presets.ts` (F7, F8, F11), `resolve-match-format.ts`, `team.ts` y el punto de entrada `index.ts`; cada archivo con su `*.test.ts`; ya no define los errores (viven en `shared`) |
+| `src/domain/player/` | Jugadores, dorsales por equipación e invitados (paso 1.2, D-32): `shirt-number.ts` (`SHIRT_NUMBER_BOUNDS`, `validateShirtNumber`), `player.ts` (`createPlayer`, `renamePlayer`, `setPosition`, `setShirtNumber`, `clearShirtNumber`), `position.ts` (`POSITIONS`, `validatePosition`; paso 1.6, D-08 enmendada), `squad-order.ts` (`SORT_MODES`, `sortSquad`, `moveInOrder`, `numberClashes`; paso 1.6), `guest.ts` (`GuestPlayer`, `createGuest` y operaciones) y `index.ts`; cada archivo con su `*.test.ts`. Depende de `@/domain/team` y `@/domain/shared`; el equipo nunca importa de `player` |
 | `src/domain/match/` | Motor de eventos del partido (paso 1.3, D-33): `events.ts` (`MatchEvent`, `RecordedEvent`, `VOIDABLE_TYPES`, `assertNever`, `sameEventContent`), `validate-log.ts`, `resolve-voids.ts` (`canonicalOrder`, `resolveVoids`), `fold.ts` (reloj, periodos, minutos y avisos en una pasada), `minutes.ts` (`floorMinutes`, `orderByLeastPlayed`, `fairShareSeconds`), `goals.ts` (goles, paso 1.4, D-34: `GoalEntry`, `Score`, minuto derivado y validación de goles), `warnings.ts` (`MatchWarning`), `check-append.ts`, `project.ts` (`projectMatch`) y el punto de entrada `index.ts`; cada archivo con su `*.test.ts`. `test-helpers.ts` solo lo usan las pruebas. Depende de `@/domain/player`, `@/domain/team` y `@/domain/shared` |
 | `src/application/` | Casos de uso y puertos |
 | `src/application/match/` | Puerto y caso de uso del partido (paso 1.3): `event-store.ts` (`MatchEventStore`), `event-store.contract.ts` (`describeEventStoreContract`, suite reutilizable por cada adaptador) y `record-match-event.ts` (`recordMatchEvent`) |
 | `src/infrastructure/` | Adaptadores: `supabase/`, `local-store/` (IndexedDB), `rfaf/` (solo servidor), `pdf/`, `memory/` |
-| `src/infrastructure/memory/` | Adaptadores en memoria: el del almacén de eventos (paso 1.3, `in-memory-event-store.ts`; su test ejecuta la suite del contrato) y los de acceso y administración (paso 1.5, `in-memory-access.ts`, `in-memory-admin.ts`) |
+| `src/infrastructure/memory/` | Adaptadores en memoria: el del almacén de eventos (paso 1.3, `in-memory-event-store.ts`; su test ejecuta la suite del contrato) los de acceso y administración (paso 1.5, `in-memory-access.ts`, `in-memory-admin.ts`) y el de equipo y plantilla (paso 1.6, `in-memory-team.ts`; su test ejecuta `describeSquadStoreContract`) |
+| `src/application/team/` | Gestión de equipo y plantilla (paso 1.6, D-36): puertos (`ports.ts`: `TeamStore`, `SquadStore`, `TeamDeps`, `TeamFailure`), `guard.ts` (`asTeamMember`, `asTeamAdmin`), casos de uso `team-settings.ts`, `kits.ts` y `squad.ts`, `presentation.ts` (reexporta los valores del dominio que necesita la interfaz; cierra D-24) y `squad-store.contract.ts` (`describeSquadStoreContract`, suite del contrato del almacén) |
 | `src/application/access/` | Acceso y administración (paso 1.5, D-35): puertos (`ports.ts`, `admin-ports.ts`), `viewer.ts`, `password-policy.ts` (mínimo de 10), `login.ts`, `list-my-teams.ts`, `route-guard.ts` (`decideAccess`), `admin-guard.ts` (`asAdmin`) y los casos de uso `coach-accounts.ts`, `team-admin.ts` y `format-options.ts` |
-| `src/infrastructure/supabase/` | Adaptadores de Supabase, todos `server-only`: `env`, `cookie-options`, `server-client`, `viewer`, `team-directory`, `authenticator`, `proxy-session` y los de administración `admin.ts` (único lector de `SUPABASE_SECRET_KEY`), `coach-accounts`, `memberships` y `team-catalog` |
-| `src/composition/` | Raíz de composición (D-23), solo servidor: `index.ts` (fachada para páginas y acciones), `session.ts` (cliente de sesión por petición), `proxy.ts` (renovación de sesión del Proxy) y `admin.ts` (cableado de la administración) |
+| `src/infrastructure/supabase/` | Adaptadores de Supabase, todos `server-only`: `env`, `cookie-options`, `server-client`, `viewer`, `team-directory`, `authenticator`, `proxy-session` y los de administración `admin.ts` (único lector de `SUPABASE_SECRET_KEY`), `coach-accounts`, `memberships` y `team-catalog` (que crea el equipo con su primera equipación mediante `create_team`), y desde el paso 1.6 `team-store` y `squad-store` |
+| `src/composition/` | Raíz de composición (D-23), solo servidor: `index.ts` (fachada para páginas y acciones), `session.ts` (cliente de sesión por petición), `proxy.ts` (renovación de sesión del Proxy) `admin.ts` (cableado de la administración) y `team.ts` (cableado de la gestión de equipo y plantilla, paso 1.6; el identificador nuevo sale de `crypto.randomUUID`) |
 | `src/proxy.ts` | Proxy de Next 16: renueva la cookie de sesión y redirige de forma optimista (`matcher`: `/entrar`, `/equipos/:path*`, `/admin/:path*`) |
 | `src/app/entrar/`, `src/app/equipos/`, `src/app/admin/` | Pantallas de acceso (paso 1.5): inicio y cierre de sesión, mis equipos y la administración del club (entrenadores y equipos) |
+| `src/app/equipos/[teamId]/` | Gestión de equipo y plantilla (paso 1.6, D-36): `page.tsx` (equipo y equipaciones), `formato/` (solo administradores), `plantilla/`, `plantilla/nuevo/` y `plantilla/[playerId]/`, con `actions.ts` (Server Actions), `_messages.ts` (códigos cerrados de `?error=` y `?aviso=` y su texto), `_guard.ts`, `_lib/` y `_components/` (`KitList`, `FormatForm`, `NoKitsPrompt`, `SquadRow`, `SortControl`, `PlayerForm`) |
 | `src/app/` | Rutas y UI (App Router) |
 | `src/app/globals.css` | Tokens del sistema de diseño (paso D.2, D-30): `@font-face`, variables CSS de tema claro y oscuro con los nombres de `DESIGN.md`, `@theme inline` para Tailwind, utilidades `type-*` y los estilos de `.pitch`, `.action` y `.magnet` |
 | `src/app/_components/<nombre>/` | Componentes base presentacionales (reloj, marcador, imán, fila de jugador, botones, insignia, iconos): reciben datos simples por props, sin reloj, sin dominio y sin RFAF; cada uno con su `*.test.tsx` |
@@ -44,10 +46,10 @@ Las dependencias apuntan hacia dentro. Estas reglas son vinculantes.
 | `src/app/muestrario/` | Ruta pública `/muestrario` (`noindex`, datos ficticios) que enseña todos los componentes con selector de tema automático, claro u oscuro; `ThemeScope` pone `data-theme` en un contenedor, sin guardar la elección |
 | `public/fonts/` | Archivo variable alojada en el propio proyecto (`archivo-latin.woff2`, `archivo-latin-ext.woff2`) y su aviso de licencia OFL; `layout.tsx` precarga solo la latina |
 | `supabase/config.toml` | Configuración del stack local (Postgres 17, puertos por defecto, registro público desactivado; D-25) |
-| `supabase/migrations/` | Migraciones versionadas `<14 dígitos UTC>_<nombre>.sql`: `baseline` (esquema `app_private` y `set_updated_at()`), `auth_teams` (tablas, RLS, esquema `app_rls`, disparador de perfiles) y `admin_directory` (`club_admin_ids()`) |
+| `supabase/migrations/` | Migraciones versionadas `<14 dígitos UTC>_<nombre>.sql`: `baseline` (esquema `app_private` y `set_updated_at()`), `auth_teams` (tablas, RLS, esquema `app_rls`, disparador de perfiles) y `admin_directory` (`club_admin_ids()`) y `team_squad` (tablas `kits`, `players` y `player_kit_numbers`, sus políticas y cuatro funciones; paso 1.6) |
 | `supabase/tests/database/` | Pruebas pgTAP de la base de datos (`pnpm test:db`), una por tema: esquema, aislamiento entre equipos, administrador, `anon`, disparador de perfiles, cuentas desactivadas y directorio de administradores |
 | `scripts/local-supabase-env.ts` | Convierte `supabase status -o json` en las variables `SUPABASE_*` (la usa el trabajo `e2e` de la CI) |
-| `tests/e2e/` | Pruebas E2E con Playwright (proyecto móvil de Chromium); `auth.spec.ts` y `admin.spec.ts` usan la pila local de Supabase y cuentas ficticias que crea `support/global-setup.ts` |
+| `tests/e2e/` | Pruebas E2E con Playwright (proyecto móvil de Chromium); `auth.spec.ts`, `admin.spec.ts` y `team-management.spec.ts` usan la pila local de Supabase y cuentas ficticias que crea `support/global-setup.ts` |
 | `tests/architecture/` | Pruebas de las reglas de capas (ejecutan ESLint sobre código de ejemplo en memoria), de las fronteras de servidor (`server-boundaries.test.ts`) y de que solo un módulo lee la clave secreta (`secret-key.test.ts`) |
 | `PRODUCT.md`, `DESIGN.md` | Contexto de producto y dirección visual (paso D.1, D-29); los leen las skills de diseño |
 | `docs/design/` | Pantalla de referencia (`reference.html`), fuentes (`fonts/`) y capturas de verificación (`evidence/`); no forma parte de la aplicación |
@@ -85,12 +87,45 @@ Todo el código vive en `src/domain/team/` y se usa solo a través de `@/domain/
 
 El código vive en `src/domain/player/` (se usa a través de `@/domain/player`) y en `src/domain/team/kit.ts`. La dependencia va en un solo sentido: `player` importa de `team` y de `shared`; `team` no conoce a los jugadores.
 
-1. El equipo guarda sus equipaciones (`Team.kits`: al menos una, sin máximo, con `id` y nombre únicos). `addKit`, `renameKit` y `removeKit` devuelven un equipo nuevo.
+1. El equipo guarda sus equipaciones (`Team.kits`: al menos una activa, sin máximo, con `id` y nombre únicos). `addKit`, `renameKit` y `archiveKit` (antes `removeKit`, paso 1.6) devuelven un equipo nuevo; `Team.kits` son solo las activas.
 2. `createPlayer(team, { id, name, shirtNumbers? })` toma el `teamId` del equipo y valida cada dorsal (entero de 1 a 99, opcional) contra las equipaciones del equipo. Los dorsales son un `Record` de id de equipación a número; una clave ausente significa «sin dorsal». No se comprueba que sean únicos.
 3. `setShirtNumber` y `clearShirtNumber` reciben el equipo y rechazan a un jugador de otro equipo (`teamId` / `mismatch`).
-4. El equipo no guarda jugadores, así que quitar una equipación es una operación atómica del módulo `player`: `removeKitAndPrune(team, players, kitId)` devuelve el equipo sin la equipación y los jugadores de ese equipo sin su dorsal; los de otros equipos no cambian. Si falla, nada cambia.
+4. Archivar una equipación (`archiveKit`) no toca los dorsales: la poda del paso 1.2 (`removeKitAndPrune`, `pruneKitNumbers`) desapareció en el paso 1.6 (D-32 enmendada, D-36). Los dorsales de una equipación archivada se conservan, ocultos.
+4b. Desde el paso 1.6 el jugador puede tener una posición opcional (`GK`, `DEF`, `MID` o `FWD`; `setPosition` la cambia o la quita) y existen funciones puras de orden: `sortSquad` (posición, posición inversa, dorsal de una equipación o manual; sin posición o sin dorsal al final), `moveInOrder` (intercambia con el vecino) y `numberClashes` (otros jugadores con el mismo dorsal en una equipación, solo para avisar).
 5. El invitado (`GuestPlayer`) es otro tipo: lleva `matchId` y un dorsal opcional sin equipación, no tiene equipo ni origen, y ninguna operación cambia su `matchId`. `MatchId` es un alias de `string` hasta el paso 1.7.
 6. Todas las operaciones devuelven `Result` con todos los errores de campo y no modifican sus argumentos. Los errores por equipación llevan `kitId` y los de `createTeam` sobre equipaciones llevan `index`.
+
+## Equipos, equipaciones y plantilla (paso 1.6)
+
+Decisión: D-36 (y D-08, D-24, D-32 enmendadas). Capa de aplicación en `src/application/team/`, adaptadores en `src/infrastructure/supabase/{team-store,squad-store}.ts` y `src/infrastructure/memory/in-memory-team.ts`, cableado en `src/composition/team.ts`, pantallas en `src/app/equipos/[teamId]/`.
+
+**Datos (migración `20261211090000_team_squad.sql`, aditiva; RLS activa en las tres tablas).** `kits` (id, equipo, nombre, `archived_at`), `players` (id, equipo, nombre, posición opcional, `sort_order`, `archived_at`) y `player_kit_numbers` (equipo, jugador, equipación, dorsal de 1 a 99). Claves compuestas `(team_id, id)` impiden que un dorsal apunte a otro equipo. Nombre de equipación activa único por equipo sin distinguir mayúsculas (índice parcial). Ni equipaciones ni jugadores tienen `DELETE`: se archivan.
+
+| Tabla | Entrenador miembro del equipo | Administrador del club |
+|---|---|---|
+| `kits`, `players` | Lee, inserta y actualiza (por columna) las de su equipo | Lo mismo en todos los equipos |
+| `player_kit_numbers` | Lo mismo y además puede borrar un dorsal | Lo mismo en todos los equipos |
+| `teams` (nombre, formato y reglas) | Solo lectura | Lee y actualiza |
+
+Un entrenador que no es miembro no ve ninguna fila. `anon` no tiene permisos.
+
+**Funciones (`security invoker`, solo `authenticated`; RLS sigue aplicándose).** `create_team(nombre, formato, equipación)` crea el equipo con su primera equipación en una transacción; `save_player(equipo, jugador, nombre, posición, dorsales)` inserta o actualiza y reemplaza los dorsales (rechaza equipaciones archivadas o de otro equipo; un jugador nuevo va al final); `reorder_players(equipo, ids)` reescribe el orden 0..n-1; `archive_kit(equipo, equipación)` se niega a archivar la última activa. Restaurar un jugador o una equipación es poner `archived_at` a nulo con el permiso por columna; un nombre de equipación repetido da `23505`, que el adaptador traduce a `duplicate`.
+
+**Flujo de una pantalla.** Formulario de componente de servidor → Server Action (`actions.ts`) → `@/composition` (un cliente de sesión por petición) → caso de uso (`asTeamMember` o `asTeamAdmin`, dominio) → almacén de Supabase → redirección con `?aviso=` o `?error=` (un código de una lista cerrada, `_messages.ts`) → la página se vuelve a pintar. `asTeamMember` responde `not-found` igual para un equipo que no existe y para uno que RLS oculta, para que no se puedan enumerar identificadores. Un error del adaptador se convierte en `unavailable` sin su texto.
+
+**Rutas.**
+
+| Ruta | Quién | Qué |
+|---|---|---|
+| `/equipos/[teamId]` | Miembro o administrador | Equipo, equipaciones (renombrar, archivar con confirmación en la URL, añadir), «Archivados» con «Recuperar» y aviso si no hay equipaciones |
+| `/equipos/[teamId]/formato` | Solo administrador (un entrenador vuelve al equipo con `?error=sin-permiso`) | Nombre, formato y reglas de cambios, con la nota «Los partidos ya creados conservan el formato con el que se crearon.» |
+| `/equipos/[teamId]/plantilla` | Miembro o administrador | Plantilla con orden, «Subir» y «Bajar» (solo en orden manual), dorsal repetido, «Archivados» con «Recuperar» |
+| `/equipos/[teamId]/plantilla/nuevo` | Miembro o administrador | Añadir jugador: nombre, posición opcional y un dorsal por equipación |
+| `/equipos/[teamId]/plantilla/[playerId]` | Miembro o administrador | Editar o archivar un jugador |
+
+**Orden recordado.** La cookie `squad-sort` (`HttpOnly`, `SameSite=Lax`, `Secure` en producción, un año) la escribe `setSortAction` y la lee el servidor (`readSortPreference`); `?orden=` manda sobre ella. No hay nada en la cuenta ni en la base de datos. En Next 16 `cookies()` es asíncrona y solo se escribe en una Server Action o un Route Handler, nunca al pintar un componente de servidor.
+
+**Pruebas.** Suite de contrato `describeSquadStoreContract` sobre el adaptador en memoria; cliente falso para el mapeo del adaptador de Supabase; pgTAP `08_squad_schema`, `09_squad_rls` y `10_squad_rpc` para restricciones, RLS y funciones; e2e `tests/e2e/team-management.spec.ts` (flujo completo del entrenador, tamaño de los objetivos y desbordamiento en 390 y 1440 px, claro y oscuro).
 
 ## Motor de eventos del partido (paso 1.3)
 
@@ -263,6 +298,5 @@ Nada de esto está decidido. No se adelanta en ningún documento.
 | Librería de PDF | Paso 1.10 |
 | Estrategia de caché del service worker | Paso 3.1 |
 | Cache Components de Next.js (D-22, desactivado de momento) | Fase de familias |
-| Si limitar la UI a tipos del dominio es demasiado estricto para ayudas de formato (D-24) | Paso 1.6 |
 
 Ver también `docs/DECISIONS.md`.
