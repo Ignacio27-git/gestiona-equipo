@@ -17,7 +17,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 | D-05 | Multiequipo y roles desde el primer día | Tomada | 2026-12-03 |
 | D-06 | Importador automático de la RFAF | Tomada | 2026-12-03 |
 | D-07 | Acceso de las familias con enlace secreto | Tomada | 2026-12-03 |
-| D-08 | Jugadores: dorsal por equipación, sin posiciones, invitados | Tomada | 2026-12-03 |
+| D-08 | Jugadores: dorsal por equipación, posición opcional, invitados | Tomada | 2026-12-03 (enmendada 2026-12-10) |
 | D-09 | Formato de partido configurable | Tomada | 2026-12-03 |
 | D-10 | Reglas de cambios configurables | Tomada | 2026-12-03 |
 | D-11 | Partido en vivo basado en eventos | Tomada | 2026-12-03 |
@@ -33,7 +33,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 | D-21 | Herramientas del esqueleto (paso 0.2) | Tomada | 2026-12-03 |
 | D-22 | Cache Components de Next.js | Abierta | Fase de familias |
 | D-23 | Raíz de composición de la aplicación | Tomada | 2026-12-10 |
-| D-24 | Interfaz limitada a tipos del dominio | Abierta | Paso 1.6 |
+| D-24 | Interfaz limitada a tipos del dominio | Tomada | 2026-12-10 |
 | D-25 | Supabase local y migraciones (paso 0.3) | Tomada | 2026-12-03 |
 | D-26 | Integración continua (paso 0.4) | Tomada | 2026-12-03 |
 | D-27 | Despliegue en Vercel y Supabase (paso 0.5) | Tomada | 2026-12-09 |
@@ -45,6 +45,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 | D-33 | Motor de eventos del partido (paso 1.3) | Tomada | 2026-12-10 |
 | D-34 | Goles y marcador derivado (paso 1.4) | Tomada | 2026-12-10 |
 | D-35 | Acceso, roles y aislamiento por equipo (paso 1.5) | Tomada | 2026-12-10 |
+| D-36 | Equipos, equipaciones y plantilla: datos, permisos, archivo y orden (paso 1.6) | Tomada | 2026-12-10 |
 
 ---
 
@@ -109,12 +110,13 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 - **Alternativas descartadas.** Usuario y contraseña compartidos («12345»): adivinables, datos de menores y no revocables.
 - **Consecuencias.** Regenerar el token revoca el acceso al instante; las páginas de familias no se indexan.
 
-### D-08 · Jugadores: dorsal por equipación, sin posiciones, invitados
+### D-08 · Jugadores: dorsal por equipación, posición opcional, invitados
 
 - **Contexto.** El equipo tiene dos equipaciones con dorsales distintos y a veces juegan jugadores de otros equipos.
 - **Decisión.** El nombre es obligatorio. El dorsal se modela por equipación. Sin posiciones. Se pueden añadir jugadores invitados solo para un partido.
 - **Alternativas descartadas.** Un único dorsal por jugador; posiciones.
 - **Consecuencias.** El partido registra qué equipación se usa. La foto de la ficha federativa queda aplazada (D-17).
+- **Enmienda (paso 1.6, 2026-12-10).** Se añade una posición **opcional** por jugador: portero, defensa, medio o delantero (`GK`, `DEF`, `MID`, `FWD`; en pantalla PT, DEF, MED y DEL). Un jugador sin posición es válido. La plantilla se puede ordenar por posición (de portero a delantero o al revés, los jugadores sin posición siempre al final), por dorsal de una equipación o a mano. «Sin posiciones» deja de valer; el resto de la decisión no cambia. Detalle en D-36.
 
 ### D-09 · Formato de partido configurable
 
@@ -209,6 +211,13 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
   - Construye los adaptadores por petición, con las cookies de esa petición. Nada se guarda entre peticiones, salvo el cliente de clave secreta, que se crea una sola vez y solo cuando un administrador llega a un adaptador de cuentas.
 - **Alternativas descartadas.** Un módulo de servidor dentro de `src/application/` (la aplicación importaría infraestructura y se rompería la regla de dependencias); ensamblar en cada página (duplica el cableado y deja a la UI al lado de los adaptadores); una excepción puntual de ESLint para `src/app/` (habría que revisarla página a página).
 - **Consecuencias.** Las páginas y las acciones llaman a `@/composition` y reciben casos de uso ya cableados. Una prueba de arquitectura (`tests/architecture/layer-boundaries.test.ts`) fija quién puede importar la composición, así que quitar la regla hace fallar `pnpm test`. Los pasos siguientes añaden su cableado aquí. Ver D-35.
+
+### D-24 · Interfaz limitada a tipos del dominio
+
+- **Contexto.** Abierta desde el paso 0.2 y cerrada en el paso 1.6, al construir la primera interfaz que necesita valores del dominio (límites del formato, posiciones, modos de orden, límites del dorsal). La regla de ESLint solo deja a `src/app/` importar tipos de `@/domain`.
+- **Decisión.** Se mantiene la regla tal cual. Los valores que la interfaz necesita en tiempo de ejecución llegan por `src/application/team/presentation.ts`, que los reexporta (`FORMAT_BOUNDS`, `SHIRT_NUMBER_BOUNDS`, `POSITIONS`, `SORT_MODES`, `NAME_MAX_LENGTH` y los tipos `Position` y `SortMode`). Es el mismo patrón que `format-options.ts` en el paso 1.5.
+- **Alternativas descartadas.** Relajar la regla para permitir valores del dominio en `src/app/` (se perdería la frontera que D-21 y D-23 protegen; cada importación nueva sería una excepción más).
+- **Consecuencias.** Un valor nuevo del dominio que la interfaz necesite se añade a `presentation.ts` con su prueba; una prueba estática (S-TSP-12) y `pnpm lint` fallan si una pantalla importa valores del dominio directamente.
 
 ### D-25 · Supabase local y migraciones (paso 0.3)
 
@@ -321,7 +330,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
   - **Cambio incompatible de `createTeam`.** El equipo del paso 1.1 no tenía equipaciones; ahora `createTeam({ id, name, format, kits })` las exige. No hay consumidores externos todavía.
   - **Dorsal.** Opcional, entero de 1 a 99, uno por equipación (`Record` de id de equipación a número, clave ausente = sin dorsal). No es único: dos jugadores pueden compartirlo y un jugador puede repetirlo entre equipaciones o usar otro distinto en cada una.
   - **Jugador.** `{ id, teamId, name, shirtNumbers }`; nada más (D-08, D-17). `createPlayer` recibe el equipo, toma de él el `teamId` y comprueba que las equipaciones existan.
-  - **Poda atómica.** El equipo no guarda jugadores. `removeKitAndPrune(team, players, kitId)` en el módulo `player` quita la equipación y borra su dorsal solo a los jugadores de ese equipo; si falla, nada cambia.
+  - **Poda atómica.** El equipo no guarda jugadores. `removeKitAndPrune(team, players, kitId)` en el módulo `player` quita la equipación y borra su dorsal solo a los jugadores de ese equipo; si falla, nada cambia. **Enmienda (paso 1.6): la poda desaparece.** `removeKit` pasa a llamarse `archiveKit` y `removeKitAndPrune` y `pruneKitNumbers` se eliminan: archivar una equipación no borra dorsales (D-36), y la regla de «al menos una equipación» cuenta solo las activas.
   - **Invitado.** `GuestPlayer` es un tipo aparte, ligado a un único partido (`matchId` opaco, inmutable), con dorsal opcional sin equipación y sin equipo ni origen. Esta capacidad no lo convierte en jugador del equipo.
   - **Errores.** El modelo de errores pasa a `src/domain/shared/field-error.ts`. Códigos nuevos: `unknown-kit`, `duplicate` (un único código para ids y nombres de equipación repetidos) y `mismatch` (jugador de otro equipo). Campos nuevos: `kits`, `kits.id`, `kits.name`, `kitId`, `teamId`, `matchId` y `shirtNumber`. Los errores por equipación llevan `kitId`; los de `createTeam` llevan `index`. «Última equipación» reutiliza `out-of-range` con `min: 1` en `kits`.
   - **Dependencia.** `player` importa de `team` y de `shared`; `team` no importa de `player`.
@@ -378,6 +387,23 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 - **Alternativas descartadas.** Cliente de Supabase en el navegador con RLS (amplía la superficie de ataque y obliga a una caché de sesión en el cliente; ninguna pantalla lo necesita aún); funciones de RLS en `app_private` con `grant usage` (rompe D-25); funciones en `public` (quedarían expuestas como RPC); escribir los datos con la clave secreta (se salta RLS); crear el perfil con una inserción explícita tras `createUser` (exigiría una compensación que sería un borrado); invitación por correo (requiere SMTP y decide el entrenador, no el administrador); borrar cuentas (pierde la autoría de los datos; se desactiva); que el administrador reinicie la contraseña de otro administrador.
 - **Consecuencias.** Un paso posterior que lea o escriba datos del equipo usa la sesión de quien llama y añade sus políticas en su propia migración. Un entrenador desactivado puede conservar su sesión hasta una hora, pero RLS ya no le devuelve datos. Los e2e con autenticación crean cuentas ficticias con la clave secreta, así que solo corren contra la pila local; el e2e deja en la base local cuentas bloqueadas `baja-*` en cada ejecución. Pasos manuales en producción (los ejecuta la persona y se anotan en `docs/ROADMAP.md`): desactivar el registro y fijar la contraseña mínima en 10 en el panel de Supabase alojado (`config.toml` solo vale en local), definir `SUPABASE_SECRET_KEY` en Vercel solo para el servidor, aplicar las migraciones y crear el primer administrador. Las familias no tienen cuenta (D-07) y quedan fuera de este modelo.
 
+### D-36 · Equipos, equipaciones y plantilla: datos, permisos, archivo y orden (paso 1.6)
+
+- **Contexto.** Paso 1.6, primera interfaz de gestión. D-05 y D-35 fijan roles y aislamiento por equipo; D-08 y D-32 fijan el dorsal por equipación. Faltaba concretar el modelo de datos de equipaciones y plantilla, qué puede hacer cada rol, cómo se archiva y recupera, cómo se ordena la plantilla y dónde se recuerda el orden elegido. Las respuestas del usuario son del 2026-12-10 (diseño y verificación de las preguntas abiertas).
+- **Decisión.** Extiende D-08, D-32 y D-35.
+  - **Datos.** Migración `20261211090000_team_squad.sql`, aditiva (no toca `teams`): `kits` (id, equipo, nombre, `archived_at`), `players` (id, equipo, nombre, posición opcional, `sort_order`, `archived_at`) y `player_kit_numbers` (equipo, jugador, equipación, dorsal de 1 a 99; clave `(player_id, kit_id)`). Las tres con RLS en la misma migración. Claves compuestas `(team_id, id)`: un dorsal no puede apuntar a la equipación o al jugador de otro equipo. Nombres recortados de 1 a 60 caracteres; el nombre de una equipación **activa** es único por equipo sin distinguir mayúsculas (índice parcial), y un nombre archivado se puede reutilizar. El dorsal no es único entre jugadores (D-32).
+  - **Permisos.** Un entrenador miembro de un equipo ve, crea y modifica equipaciones, jugadores y dorsales de ese equipo, y puede borrar dorsales (dejar un dorsal vacío); un entrenador que no es miembro no ve nada. El administrador del club hace lo mismo en todos los equipos (edita plantillas desde el enlace de `/admin`). Nadie tiene `DELETE` sobre equipaciones ni jugadores: solo se archivan. Permisos por columna: `update(name, archived_at)` en equipaciones, `update(name, position, sort_order, archived_at)` en jugadores y `update(number)` en dorsales, de modo que una fila no pueda cambiar de equipo. El nombre, el formato y las reglas del equipo los edita **solo el administrador** (la política de `teams` no cambia) y la pantalla `/equipos/[teamId]/formato` es solo para administradores.
+  - **Atomicidad.** Cuatro funciones `security invoker` (RLS sigue aplicándose), solo para `authenticated`: `create_team(nombre, formato, equipación)` (el equipo nace con su primera equipación o no nace), `save_player` (inserta o actualiza al jugador y reemplaza sus dorsales; rechaza equipaciones archivadas o ajenas; un jugador nuevo va al final), `reorder_players` (reescribe el orden 0..n-1) y `archive_kit` (se niega a archivar la última equipación activa).
+  - **Archivar y recuperar.** Archivar es poner `archived_at` con la hora de la base de datos; es reversible y conserva el id, el nombre y los dorsales. Lo archivado sale de las listas activas pero sigue resolviéndose por id (los nombres de partidos futuros no se rompen). Los dorsales de una equipación archivada se conservan, ocultos. Recuperar es poner `archived_at` a nulo, con pantalla en este paso: sección «Archivados» con «Recuperar» en la plantilla y en la lista de equipaciones. Recuperar una equipación cuyo nombre ya usa otra activa falla con un error cerrado (`equipacion-repetida`). `Team.kits` en el dominio son solo las equipaciones activas; el archivo es ciclo de vida de persistencia, no una marca del agregado.
+  - **Equipos sin equipaciones.** Un equipo anterior a este paso puede tener cero equipaciones: no se inventa ninguna ni se rellena. Las páginas del equipo y de la plantilla muestran un aviso permanente para añadir la primera. Crear un equipo desde `/admin` exige el nombre de la primera equipación.
+  - **Duplicados.** Un dorsal repetido en una equipación **avisa pero no bloquea** (D-32): el jugador se guarda y la plantilla muestra «Dorsal repetido» en las filas afectadas y el aviso `dorsal-repetido` tras guardar.
+  - **Orden.** Por defecto, el orden manual (`sort_order` entero, última escritura gana, sin versionado). «Subir» y «Bajar» son botones de formulario en cada fila (sin arrastrar, sin JavaScript necesario, con nombre accesible por jugador) y solo aparecen en el orden manual. Los otros modos son posición (de portero a delantero), posición inversa y dorsal de una equipación; sin posición o sin dorsal van al final y los empates conservan el orden dado.
+  - **Orden recordado por dispositivo.** El último modo elegido se guarda en la cookie `squad-sort` (`HttpOnly`, `SameSite=Lax`, `Secure` en producción, un año, `path=/`), que lee el servidor al pintar la plantilla; no se guarda en la cuenta ni en la base de datos. El parámetro `?orden=` (`manual`, `posicion`, `posicion-desc`, `dorsal`) manda sobre la cookie y los valores desconocidos se ignoran. Elegir un modo es un formulario que escribe la cookie desde una Server Action y redirige.
+  - **Formularios y mensajes.** Formularios de componente de servidor con redirección tras el envío (sin `useActionState`); tras un rechazo, un único código cerrado en `?error=` y los avisos en `?aviso=` (`guardado`, `creado`, `archivado`, `recuperado`, `dorsal-repetido`); solo los códigos de una lista cerrada se traducen a texto. La confirmación de archivar una equipación vive en la URL (`?confirmar=archivar&equipacion=<id>`) y solo se ofrece si hay más de una equipación activa; archivar un jugador es directo porque es reversible.
+  - **Contrato de adaptadores.** Una suite compartida (`describeSquadStoreContract`) pasa sobre el adaptador en memoria; el adaptador de Supabase se prueba con un cliente falso (mapeo de errores) y la semántica SQL con pgTAP (archivos 08, 09 y 10).
+- **Alternativas descartadas.** Los dorsales como `jsonb` dentro de `players` (no hay claves foráneas que impidan apuntar a otro equipo); un indicador `archived` en `Kit` y `Player` del dominio (rompería los invariantes de D-32 y mezclaría persistencia con dominio); funciones `security definer` (se saltarían RLS); orden con rangos fraccionarios o versionado (un solo escritor por equipo en la práctica); arrastrar y soltar (sin JavaScript no funciona, más dependencias, peor accesibilidad); guardar el orden elegido en la cuenta (el entrenador lo cambia según el momento y el dispositivo); borrado definitivo de jugadores y equipaciones (se pierde el historial que usarán los partidos y los informes); revalidar la caché desde la acción (no hay caché que revalidar: las páginas son dinámicas).
+- **Consecuencias.** Los pasos 1.7 y siguientes leen jugadores y equipaciones por id aunque estén archivados. Un cambio de formato no reescribe los partidos ya creados (nota fija en la pantalla). Rollback: revertir el PR y añadir una migración compensatoria que elimine las tres tablas y las cuatro funciones (migraciones solo hacia delante, D-25). El código nuevo antes de aplicar la migración responde `unavailable`. La comprobación visual con el MCP de Playwright queda anotada en `docs/DESIGN-ROADMAP.md`.
+
 ---
 
 ## Abiertas
@@ -389,4 +415,3 @@ Sin resultado decidido. Cada una se cierra en el paso indicado. No se adelanta e
 | D-16 | Estadísticas para las familias | Qué ven exactamente (minutos por jugador, goles, resultados) | Abierta | Paso 4.2 |
 | D-17 | Foto de la ficha federativa | Datos de menores: consentimiento de los padres para menores de 14 (LOPDGDD, art. 7), alojamiento en la UE, quién la ve y cuánto se conserva | Abierta | Candidatas |
 | D-22 | Cache Components de Next.js | El esqueleto los deja desactivados (no hay datos que cachear). Revisar si compensan cuando haya páginas de lectura, como el enlace de las familias | Abierta | Fase de familias |
-| D-24 | Interfaz limitada a tipos del dominio | La regla actual solo deja a `src/app/` importar tipos de `@/domain`; puede ser estricta para ayudas de formato. Revisar al construir la primera interfaz | Abierta | Paso 1.6 |
