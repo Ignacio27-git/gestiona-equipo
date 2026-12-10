@@ -481,7 +481,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
-## [ ] 1.3 · Motor de minutos basado en eventos
+## [x] 1.3 · Motor de minutos basado en eventos
 
 **Objetivo.** Derivar reloj, intervalos y minutos a partir de los eventos del partido
 (D-11).
@@ -526,7 +526,9 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - Interpretaciones del diseño que se fijaron al aplicar: el aviso `reentry` solo salta cuando el formato tiene `reentry === false`; un jugador quitado de la convocatoria que ya jugó conserva sus minutos; el aviso `period-over-duration` usa el id del evento `period-started` de ese periodo.
 - Los avisos `max-substitutions` solo existen en modo `limited` (D-31). Con 0 convocados el reparto equitativo es 0.
 - Tests: 935 en total con `pnpm test`; `pnpm lint` y `pnpm typecheck` en verde. Cada comportamiento se probó antes de escribirse (Strict TDD) con al menos dos casos; el partido completo (dos periodos, una pausa y tres cambios) se comprueba contra segundos calculados a mano.
-- Pendiente: archivar el cambio SDD tras la verificación y marcar el paso como `[x]`.
+- Cambio SDD `match-events` archivado. Verificación: PASS WITH WARNINGS, 0 críticos; 74 ficheros y 935 tests en verde, y `pnpm lint`, `pnpm typecheck` y `pnpm build` con código de salida 0 en `e381a71`.
+- Remediación tras la primera verificación (commit `e381a71`, solo tests): los tests de las tareas 1.1 y 8.3 pasan a demostrar que fallan con mutaciones del código. La primera verificación se dio por fallida por un error de proceso (el informe tenía valores de muestra; el código estaba bien); con autorización del usuario se reinició su registro y se repitió sobre `e381a71`. La especificación se reformateó con encabezados `### Requirement:` y `#### Scenario:` sin cambiar su contenido.
+- Aviso que queda abierto: la evidencia RED de las demás tareas la declaró la aplicación y no se volvió a observar en la verificación.
 
 ---
 
