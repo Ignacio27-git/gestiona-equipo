@@ -676,7 +676,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
-## [ ] 1.7 · Partidos y calendario manual
+## [x] 1.7 · Partidos y calendario manual
 
 **Objetivo.** Crear partidos a mano (rival, fecha, local/visitante, equipación) y ver el
 calendario.
@@ -721,6 +721,8 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - Pruebas (2026-12-11): `pnpm lint` y `pnpm typecheck` limpios; `pnpm test` 176 archivos y 1839 tests en verde; `pnpm test:e2e` 51 de 51 en verde contra la pila local (8 nuevas); `pnpm test:db` 12 archivos y 211 aserciones pgTAP en verde; `pnpm build` correcto. Cada comportamiento se probó antes de escribirse (Strict TDD); las tablas del cambio de hora se ejecutaron también con `TZ=UTC` y otras zonas del proceso.
 - Tamaño: unas 4200 líneas cambiadas en 66 archivos frente al presupuesto de 800, casi todo pruebas y pgTAP. Ver el registro de desviaciones.
 - Documentos actualizados: `docs/ROADMAP.md` (esta nota, el alcance y el prompt del paso, el prompt del 1.8, la nota pendiente del 1.4 y el registro de desviaciones), `docs/DECISIONS.md` (D-37 nueva e índice), `docs/ARCHITECTURE.md` y `docs/DESIGN-ROADMAP.md`.
+- Verificación final (2026-12-11, `sdd-verify`: PASS con avisos, sin críticos). El aviso sobre el formato de los encabezados de la especificación se resolvió antes de archivar; quedan como seguimiento la suite de contrato de `MatchStore` contra una base real y el `on delete cascade` de `matches.team_id`.
+- Cambio SDD `match-calendar` archivado el 2026-12-11.
 
 ---
 
