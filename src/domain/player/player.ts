@@ -1,7 +1,8 @@
 import type { FieldError } from "@/domain/shared/field-error";
 import { err, ok, type Result } from "@/domain/shared/result";
 import { validateId, validateName } from "@/domain/shared/text-fields";
-import { removeKit, type KitId, type Team, type TeamId } from "@/domain/team";
+import type { KitId, Team, TeamId } from "@/domain/team";
+import { validatePosition, type Position } from "./position";
 import { validateShirtNumber } from "./shirt-number";
 
 export type PlayerId = string;
@@ -14,6 +15,8 @@ export interface Player {
   readonly teamId: TeamId;
   readonly name: string;
   readonly shirtNumbers: ShirtNumbers;
+  /** Optional: an absent key means the player has no position. */
+  readonly position?: Position;
 }
 
 function hasKit(team: Team, kitId: KitId): boolean {
@@ -50,14 +53,36 @@ function checkNumbers(team: Team, input: unknown, errors: FieldError[]): ShirtNu
 
 export function createPlayer(
   team: Team,
-  input: { id: PlayerId; name: string; shirtNumbers?: ShirtNumbers },
+  input: { id: PlayerId; name: string; shirtNumbers?: ShirtNumbers; position?: Position },
 ): Result<Player, FieldError[]> {
   const errors: FieldError[] = [];
   const id = validateId("id", input.id, errors);
   const name = validateName("name", input.name, errors);
+  const position = checkPosition(input.position, errors);
   const shirtNumbers = checkNumbers(team, input.shirtNumbers, errors);
   if (errors.length > 0) return err(errors);
-  return ok({ id: id as PlayerId, teamId: team.id, name: name as string, shirtNumbers });
+  const player = { id: id as PlayerId, teamId: team.id, name: name as string, shirtNumbers };
+  return ok(position === undefined ? player : { ...player, position });
+}
+
+/** `undefined` means no position; anything else must be one of the four. */
+function checkPosition(value: unknown, errors: FieldError[]): Position | undefined {
+  if (value === undefined) return undefined;
+  const result = validatePosition(value);
+  if (!result.ok) {
+    errors.push(result.error);
+    return undefined;
+  }
+  return result.value;
+}
+
+/** Sets the position, or clears it when `undefined`; the key is removed, never set to undefined. */
+export function setPosition(player: Player, position: Position | undefined): Result<Player, FieldError[]> {
+  const errors: FieldError[] = [];
+  const valid = checkPosition(position, errors);
+  if (errors.length > 0) return err(errors);
+  const base = { id: player.id, teamId: player.teamId, name: player.name, shirtNumbers: player.shirtNumbers };
+  return ok(valid === undefined ? base : { ...base, position: valid });
 }
 
 export function renamePlayer(player: Player, name: string): Result<Player, FieldError[]> {
@@ -95,30 +120,4 @@ export function clearShirtNumber(player: Player, team: Team, kitId: KitId): Resu
   if (!hasKit(team, kitId)) errors.push(unknownKit(kitId));
   if (errors.length > 0) return err(errors);
   return ok({ ...player, shirtNumbers: Object.fromEntries(withoutKit(player.shirtNumbers, kitId)) });
-}
-
-/** Drops one kit's number from every player; players without it keep their identity. */
-export function pruneKitNumbers(players: readonly Player[], kitId: KitId): Player[] {
-  return players.map((player) =>
-    Object.hasOwn(player.shirtNumbers, kitId)
-      ? { ...player, shirtNumbers: Object.fromEntries(withoutKit(player.shirtNumbers, kitId)) }
-      : player,
-  );
-}
-
-/**
- * Removes a kit from the team and drops its numbers from that team's players
- * in one step. Players of other teams are untouched; on failure nothing changes.
- */
-export function removeKitAndPrune(
-  team: Team,
-  players: readonly Player[],
-  kitId: KitId,
-): Result<{ team: Team; players: Player[] }, FieldError[]> {
-  const removed = removeKit(team, kitId);
-  if (!removed.ok) return removed;
-  const pruned = players.map((player) =>
-    player.teamId === team.id ? (pruneKitNumbers([player], kitId)[0] as Player) : player,
-  );
-  return ok({ team: removed.value, players: pruned });
 }

@@ -12,7 +12,7 @@ describe("team public entry", () => {
     "validateKits",
     "addKit",
     "renameKit",
-    "removeKit",
+    "archiveKit",
   ])("exports the function %s", (name) => {
     expect(typeof (team as Record<string, unknown>)[name]).toBe("function");
   });

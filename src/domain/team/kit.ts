@@ -72,8 +72,11 @@ export function renameKit(team: Team, kitId: KitId, name: string): Result<Team, 
   return ok({ ...team, kits });
 }
 
-/** Removes a kit; a team always keeps at least one. */
-export function removeKit(team: Team, kitId: KitId): Result<Team, FieldError[]> {
+/**
+ * Archives a kit: it leaves the team's active kits (the domain only knows active kits; the archive itself is
+ * a persistence lifecycle). A team always keeps at least one active kit.
+ */
+export function archiveKit(team: Team, kitId: KitId): Result<Team, FieldError[]> {
   if (!findKit(team, kitId)) return err(unknownKit(kitId));
   if (team.kits.length === 1) return err([{ field: "kits", code: "out-of-range", min: 1 }]);
   return ok({ ...team, kits: team.kits.filter((kit) => kit.id !== kitId) });

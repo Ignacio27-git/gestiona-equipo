@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FieldError } from "@/domain/shared/field-error";
 import type { Result } from "@/domain/shared/result";
-import { addKit, removeKit, renameKit, validateKits, type Kit } from "./kit";
+import { addKit, archiveKit, renameKit, validateKits, type Kit } from "./kit";
 import { getFormatPreset } from "./presets";
 import type { Team } from "./team";
 
@@ -151,20 +151,20 @@ describe("renameKit", () => {
   });
 });
 
-describe("removeKit", () => {
-  it("returns a new team without the kit; the original is unchanged", () => {
+describe("archiveKit", () => {
+  it("returns a new team whose active kits no longer include it; the original is unchanged", () => {
     const team = teamWith([home, away]);
-    expect(valueOf(removeKit(team, "away")).kits).toEqual([home]);
+    expect(valueOf(archiveKit(team, "away")).kits).toEqual([home]);
     expect(team.kits).toEqual([home, away]);
   });
 
   it("rejects an unknown kit id", () => {
-    expect(errorsOf(removeKit(teamWith([home]), "x"))).toEqual([{ field: "kitId", code: "unknown-kit", kitId: "x" }]);
+    expect(errorsOf(archiveKit(teamWith([home]), "x"))).toEqual([{ field: "kitId", code: "unknown-kit", kitId: "x" }]);
   });
 
-  it("rejects removing the last kit as out-of-range min 1 and leaves the team unchanged", () => {
+  it("rejects archiving the last active kit as out-of-range min 1 and leaves the team unchanged", () => {
     const team = teamWith([home]);
-    expect(errorsOf(removeKit(team, "home"))).toEqual([{ field: "kits", code: "out-of-range", min: 1 }]);
+    expect(errorsOf(archiveKit(team, "home"))).toEqual([{ field: "kits", code: "out-of-range", min: 1 }]);
     expect(team.kits).toEqual([home]);
   });
 });

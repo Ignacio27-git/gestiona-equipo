@@ -1,5 +1,5 @@
 export type { ErrorCode, FieldError, FieldPath } from "@/domain/shared/field-error";
-export { addKit, removeKit, renameKit, validateKits, type Kit, type KitId } from "./kit";
+export { addKit, archiveKit, renameKit, validateKits, type Kit, type KitId } from "./kit";
 export {
   FORMAT_BOUNDS,
   validateMatchFormat,

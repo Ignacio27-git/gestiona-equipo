@@ -14,6 +14,7 @@ export type FieldPath =
   | "teamId"
   | "matchId"
   | "shirtNumber"
+  | "position"
   | "eventId"
   | "at"
   | "targetId"

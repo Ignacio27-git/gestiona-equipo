@@ -6,9 +6,8 @@ import { createTeam, getFormatPreset, type Team } from "@/domain/team";
 import {
   clearShirtNumber,
   createPlayer,
-  pruneKitNumbers,
-  removeKitAndPrune,
   renamePlayer,
+  setPosition,
   setShirtNumber,
   type Player,
 } from "./player";
@@ -225,58 +224,47 @@ describe("clearShirtNumber", () => {
   });
 });
 
-describe("pruneKitNumbers", () => {
-  it("drops only that kit's number from every player and keeps the other kits", () => {
-    const players = [playerOf({ home: 7, away: 10 }), playerOf({ away: 3 }), playerOf({ home: 9 })];
-    const pruned = pruneKitNumbers(players, "away");
-    expect(pruned.map((p) => p.shirtNumbers)).toEqual([{ home: 7 }, {}, { home: 9 }]);
+describe("position", () => {
+  it("creates a player without a position: the key is absent", () => {
+    expect("position" in playerOf({ home: 7 })).toBe(false);
   });
 
-  it("keeps the identity of players without that kit and returns a new array", () => {
-    const untouched = playerOf({ home: 9 });
-    const touched = playerOf({ away: 3 });
-    const players = [untouched, touched];
-    const pruned = pruneKitNumbers(players, "away");
-    expect(pruned).not.toBe(players);
-    expect(pruned[0]).toBe(untouched);
-    expect(pruned[1]).not.toBe(touched);
+  it.each(["GK", "DEF", "MID", "FWD"] as const)("creates a player with position %s", (position) => {
+    expect(valueOf(createPlayer(team, { id: "p1", name: "Lucía", position })).position).toBe(position);
   });
 
-  it("does not mutate the input list or its players", () => {
-    const players = deepFreeze([playerOf({ home: 7, away: 10 })]);
-    pruneKitNumbers(players, "away");
-    expect(players[0]?.shirtNumbers).toEqual({ home: 7, away: 10 });
-  });
-});
-
-describe("removeKitAndPrune", () => {
-  it("removes the kit and prunes only the players of that team", () => {
-    const mine = playerOf({ home: 7, away: 10 });
-    const otherTeam = valueOf(createPlayer(teamOf("t2"), { id: "p9", name: "Z", shirtNumbers: { away: 4 } }));
-    const result = valueOf(removeKitAndPrune(team, [mine, otherTeam], "away"));
-    expect(result.team.kits.map((kit) => kit.id)).toEqual(["home"]);
-    expect(result.players[0]?.shirtNumbers).toEqual({ home: 7 });
-    expect(result.players[1]).toBe(otherTeam);
-    expect(result.players[1]?.shirtNumbers).toEqual({ away: 4 });
-    expect(team.kits).toHaveLength(2);
-    expect(mine.shirtNumbers).toEqual({ home: 7, away: 10 });
-  });
-
-  it("fails on an unknown kit and changes nothing", () => {
-    const players = [playerOf({ home: 7 })];
-    expect(errorsOf(removeKitAndPrune(team, players, "ghost"))).toEqual([
-      { field: "kitId", code: "unknown-kit", kitId: "ghost" },
+  it("rejects an invalid position as an error on the position field", () => {
+    expect(errorsOf(createPlayer(team, { id: "p1", name: "Lucía", position: "ST" as never }))).toEqual([
+      { field: "position", code: "out-of-range" },
     ]);
-    expect(players[0]?.shirtNumbers).toEqual({ home: 7 });
   });
 
-  it("fails on the last kit and changes nothing", () => {
-    const single = teamOf("t1", ["home"]);
-    const players = [valueOf(createPlayer(single, { id: "p1", name: "A", shirtNumbers: { home: 7 } }))];
-    expect(errorsOf(removeKitAndPrune(single, players, "home"))).toEqual([
-      { field: "kits", code: "out-of-range", min: 1 },
+  it("aggregates a position error with the other errors", () => {
+    expect(errorsOf(createPlayer(team, { id: "p1", name: " ", position: "ST" as never })).map((e) => e.field)).toEqual([
+      "name",
+      "position",
     ]);
-    expect(players[0]?.shirtNumbers).toEqual({ home: 7 });
-    expect(single.kits).toHaveLength(1);
+  });
+
+  it("sets and clears the position without touching the original or the other fields", () => {
+    const original = playerOf({ home: 7 });
+    const set = valueOf(setPosition(original, "MID"));
+    expect(set).toEqual({ ...original, position: "MID" });
+    expect("position" in original).toBe(false);
+    const cleared = valueOf(setPosition(set, undefined));
+    expect(cleared).toEqual(original);
+    expect("position" in cleared).toBe(false);
+  });
+
+  it("rejects an invalid position on setPosition and keeps the player unchanged", () => {
+    const original = playerOf();
+    expect(errorsOf(setPosition(original, "ST" as never))).toEqual([{ field: "position", code: "out-of-range" }]);
+    expect(original).toEqual(playerOf());
+  });
+
+  it("keeps the position when renaming and setting numbers", () => {
+    const withPosition = valueOf(setPosition(playerOf(), "GK"));
+    expect(valueOf(renamePlayer(withPosition, "Ana")).position).toBe("GK");
+    expect(valueOf(setShirtNumber(withPosition, team, "home", 3)).position).toBe("GK");
   });
 });
