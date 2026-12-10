@@ -329,3 +329,150 @@ describe("foldMatch player minutes", () => {
     expect(result.warnings).toEqual([]);
   });
 });
+
+const noReentry: MatchFormat = { ...F7, substitutions: { reentry: false, maxSubstitutions: { kind: "unlimited" } } };
+const limited = (max: number): MatchFormat => ({
+  ...F7,
+  substitutions: { reentry: true, maxSubstitutions: { kind: "limited", max } },
+});
+const warningsOf = (result: ReturnType<typeof run>) => result.warnings;
+
+describe("foldMatch substitution warnings", () => {
+  it("warns on a re-entry when the format forbids it, without blocking", () => {
+    const events = [
+      lineup("l"),
+      start("s1", 0),
+      sub("x1", 100_000, "p1", "b1"),
+      sub("x2", 200_000, "b1", "b2"),
+      sub("x3", 300_000, "b2", "b1"),
+    ];
+    const result = run(events, 400_000, noReentry);
+    expect(warningsOf(result)).toEqual([{ code: "reentry", eventId: "x3" }]);
+    expect(result.onField).toContain("b1");
+    expect(secondsOf(result).b1).toBe(100 + 100);
+  });
+
+  it("warns when a starter who was substituted off comes back", () => {
+    const events = [lineup("l"), start("s1", 0), sub("x1", 100_000, "p1", "b1"), sub("x2", 200_000, "b1", "p1")];
+    expect(warningsOf(run(events, 300_000, noReentry))).toEqual([{ code: "reentry", eventId: "x2" }]);
+  });
+
+  it("does not warn on a re-entry when the format allows it", () => {
+    const events = [lineup("l"), start("s1", 0), sub("x1", 100_000, "p1", "b1"), sub("x2", 200_000, "b1", "p1")];
+    expect(warningsOf(run(events, 300_000, F7))).toEqual([]);
+  });
+
+  it("warns on every substitution beyond the limit with the running count", () => {
+    const subs = ["b1", "b2", "b3"].flatMap((inn, index) => [
+      sub(`x${index}a`, 10_000 * (index + 1), STARTERS[index] ?? "p1", inn),
+    ]);
+    const result = run([lineup("l"), start("s1", 0), ...subs], 100_000, limited(2));
+    expect(warningsOf(result)).toEqual([{ code: "max-substitutions", eventId: "x2a", max: 2, count: 3 }]);
+    expect(result.onField).toContain("b3");
+  });
+
+  it("never warns about the number of substitutions when unlimited or unset", () => {
+    const subs = ["b1", "b2", "b3"].map((inn, index) => sub(`x${index}`, 10_000 * (index + 1), STARTERS[index] ?? "p1", inn));
+    const unset: MatchFormat = { ...F7, substitutions: { reentry: true, maxSubstitutions: { kind: "unset" } } };
+    expect(warningsOf(run([lineup("l"), start("s1", 0), ...subs], 100_000, F7))).toEqual([]);
+    expect(warningsOf(run([lineup("l"), start("s1", 0), ...subs], 100_000, unset))).toEqual([]);
+  });
+
+  it("does not count voided substitutions toward the limit", () => {
+    const events = [
+      lineup("l"),
+      start("s1", 0),
+      sub("x1", 10_000, "p1", "b1"),
+      sub("x2", 20_000, "p2", "b2"),
+      sub("x3", 30_000, "p3", "b3"),
+      voidOf("v", "x3", 40_000),
+    ];
+    expect(warningsOf(run(events, 100_000, limited(2)))).toEqual([]);
+  });
+
+  it("warns when the player going out is not on the field and still brings the other one in", () => {
+    const events = [lineup("l"), start("s1", 0), sub("x", 10_000, "b3", "b1")];
+    const result = run(events, 20_000);
+    expect(warningsOf(result)).toEqual([
+      { code: "out-not-on-field", eventId: "x" },
+      { code: "too-many-on-field", eventId: "x", expected: 7, actual: 8 },
+    ]);
+    expect(result.onField).toEqual([...STARTERS, "b1"]);
+    expect(secondsOf(result).b1).toBe(10);
+  });
+
+  it("warns when the player coming in is already on the field, without duplicating", () => {
+    const events = [lineup("l"), start("s1", 0), sub("x", 10_000, "p1", "p2")];
+    const result = run(events, 20_000);
+    expect(warningsOf(result)).toEqual([{ code: "in-already-on-field", eventId: "x" }]);
+    expect(result.onField).toEqual(["p2", "p3", "p4", "p5", "p6", "p7"]);
+    expect(secondsOf(result).p2).toBe(20);
+  });
+
+  it("appends a player who was not called up and warns", () => {
+    const events = [lineup("l"), start("s1", 0), sub("x", 10_000, "p1", "stranger")];
+    const result = run(events, 20_000);
+    expect(warningsOf(result)).toEqual([{ code: "in-not-called-up", eventId: "x" }]);
+    expect(result.calledUp).toEqual([...STARTERS, ...BENCH, "stranger"]);
+    expect(secondsOf(result).stranger).toBe(10);
+  });
+
+  it("treats a removed player as not called up when he is substituted in", () => {
+    const events = [lineup("l"), start("s1", 0), benchRemove("r", 5_000, "b1"), sub("x", 10_000, "p1", "b1")];
+    const result = run(events, 20_000);
+    expect(warningsOf(result)).toEqual([{ code: "in-not-called-up", eventId: "x" }]);
+    expect(result.calledUp).toContain("b1");
+  });
+
+  it("flags a bench change that names an on-field player and leaves the field alone", () => {
+    const events = [lineup("l"), start("s1", 0), benchRemove("r", 5_000, "p1"), benchAdd("a", 6_000, "p2")];
+    const result = run(events, 20_000);
+    expect(warningsOf(result)).toEqual([
+      { code: "bench-player-on-field", eventId: "r" },
+      { code: "bench-player-on-field", eventId: "a" },
+    ]);
+    expect(result.onField).toEqual(STARTERS);
+    expect(result.calledUp).toContain("p1");
+    expect(secondsOf(result).p1).toBe(20);
+  });
+
+  it("warns when the starters do not match the players on the field of the format", () => {
+    const six = lineup("l", STARTERS.slice(0, 6), BENCH);
+    const result = run([six, start("s1", 0)], 10_000);
+    expect(warningsOf(result)).toEqual([{ code: "starters-count", eventId: "l", expected: 7, actual: 6 }]);
+    expect(result.onField).toHaveLength(6);
+  });
+
+  it("warns about the starters count of the lineup that wins, not of a replaced one", () => {
+    const events = [lineup("l1", STARTERS.slice(0, 6)), lineup("l2"), start("s1", 0)];
+    expect(warningsOf(run(events, 10_000))).toEqual([]);
+  });
+
+  it("warns about the starters count even before the match starts", () => {
+    const result = run([lineup("l", [...STARTERS, "extra"])], 10_000);
+    expect(warningsOf(result)).toEqual([{ code: "starters-count", eventId: "l", expected: 7, actual: 8 }]);
+  });
+
+  it("ignores a lineup stored after the first start and warns", () => {
+    const other = lineup("late", ["q1", "q2"], ["q3"]);
+    const result = run([lineup("l"), start("s1", 0), other], 10_000);
+    expect(warningsOf(result)).toEqual([{ code: "lineup-after-start", eventId: "late" }]);
+    expect(result.calledUp).toEqual([...STARTERS, ...BENCH]);
+    expect(result.onField).toEqual(STARTERS);
+  });
+
+  it("emits warnings in canonical order", () => {
+    const events = [
+      lineup("l", STARTERS.slice(0, 6)),
+      start("s1", 0),
+      pause("p1", 10_000),
+      pause("p2", 20_000),
+      sub("x", 30_000, "b3", "b1"),
+    ];
+    expect(warningsOf(run(events, 40_000)).map((warning) => warning.code)).toEqual([
+      "starters-count",
+      "period-state",
+      "out-not-on-field",
+    ]);
+  });
+});

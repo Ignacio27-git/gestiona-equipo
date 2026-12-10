@@ -60,6 +60,8 @@ interface FoldState {
   clock: ClockState;
   started: boolean;
   starters: readonly PlayerId[];
+  lineupId: string | undefined;
+  substitutions: number;
   /** Insertion order is the roster order: starters, bench, late additions. */
   roster: Map<PlayerId, RosterEntry>;
   readonly onField: Set<PlayerId>;
@@ -113,9 +115,25 @@ function newEntry(): RosterEntry {
   return { ms: 0, calledUp: true, stints: [] };
 }
 
-function setLineup(state: FoldState, starters: readonly PlayerId[], bench: readonly PlayerId[]): void {
-  state.roster = new Map([...starters, ...bench].map((playerId) => [playerId, newEntry()]));
-  state.starters = starters;
+function setLineup(state: FoldState, event: { id: string; starters: readonly PlayerId[]; bench: readonly PlayerId[] }): void {
+  if (state.started) {
+    state.warnings.push({ code: "lineup-after-start", eventId: event.id });
+    return;
+  }
+  state.roster = new Map([...event.starters, ...event.bench].map((playerId) => [playerId, newEntry()]));
+  state.starters = event.starters;
+  state.lineupId = event.id;
+}
+
+/** Reports a lineup whose starters do not match the format; checked once, for the lineup that wins. */
+function checkStartersCount(state: FoldState, format: MatchFormat): void {
+  if (state.lineupId === undefined || state.starters.length === format.playersOnField) return;
+  state.warnings.push({
+    code: "starters-count",
+    eventId: state.lineupId,
+    expected: format.playersOnField,
+    actual: state.starters.length,
+  });
 }
 
 function takeField(state: FoldState, playerId: PlayerId, at: number): void {
@@ -129,20 +147,72 @@ function leaveField(state: FoldState, playerId: PlayerId, at: number): void {
   if (open) open.out = at;
 }
 
-function substitute(state: FoldState, event: { at: number; outPlayerId: PlayerId; inPlayerId: PlayerId }): void {
-  advance(state, event.at);
-  leaveField(state, event.outPlayerId, event.at);
-  if (!state.onField.has(event.inPlayerId)) takeField(state, event.inPlayerId, event.at);
+function warnIfOverLimit(state: FoldState, eventId: string, format: MatchFormat): void {
+  const limit = format.substitutions.maxSubstitutions;
+  if (limit.kind === "limited" && state.substitutions > limit.max) {
+    state.warnings.push({ code: "max-substitutions", eventId, max: limit.max, count: state.substitutions });
+  }
 }
 
-function addBenchPlayer(state: FoldState, playerId: PlayerId): void {
+function hasLeftTheField(state: FoldState, playerId: PlayerId): boolean {
+  return state.roster.get(playerId)?.stints.some((stint) => stint.out !== null) ?? false;
+}
+
+/** Brings a player in; a player who was not called up joins the called-up list at the end. */
+function bringIn(state: FoldState, eventId: string, playerId: PlayerId, at: number, format: MatchFormat): void {
+  if (state.onField.has(playerId)) {
+    state.warnings.push({ code: "in-already-on-field", eventId });
+    return;
+  }
+  if (!format.substitutions.reentry && hasLeftTheField(state, playerId)) {
+    state.warnings.push({ code: "reentry", eventId });
+  }
+  const entry = state.roster.get(playerId);
+  if (!entry?.calledUp) {
+    state.warnings.push({ code: "in-not-called-up", eventId });
+    addCalledUp(state, playerId);
+  }
+  takeField(state, playerId, at);
+  if (state.onField.size > format.playersOnField) {
+    state.warnings.push({
+      code: "too-many-on-field",
+      eventId,
+      expected: format.playersOnField,
+      actual: state.onField.size,
+    });
+  }
+}
+
+function substitute(
+  state: FoldState,
+  event: { id: string; at: number; outPlayerId: PlayerId; inPlayerId: PlayerId },
+  format: MatchFormat,
+): void {
+  advance(state, event.at);
+  state.substitutions += 1;
+  warnIfOverLimit(state, event.id, format);
+  if (state.onField.has(event.outPlayerId)) leaveField(state, event.outPlayerId, event.at);
+  else state.warnings.push({ code: "out-not-on-field", eventId: event.id });
+  bringIn(state, event.id, event.inPlayerId, event.at, format);
+}
+
+function addCalledUp(state: FoldState, playerId: PlayerId): void {
   const entry = state.roster.get(playerId);
   if (entry) entry.calledUp = true;
   else state.roster.set(playerId, newEntry());
 }
 
-function removeBenchPlayer(state: FoldState, playerId: PlayerId): void {
-  const entry = state.roster.get(playerId);
+/** Bench changes never move players on or off the field: that is what substitutions are for. */
+function changeBench(state: FoldState, event: { id: string; playerId: PlayerId; type: "bench-player-added" | "bench-player-removed" }): void {
+  if (state.onField.has(event.playerId)) {
+    state.warnings.push({ code: "bench-player-on-field", eventId: event.id });
+    return;
+  }
+  if (event.type === "bench-player-added") {
+    addCalledUp(state, event.playerId);
+    return;
+  }
+  const entry = state.roster.get(event.playerId);
   if (entry) entry.calledUp = false;
 }
 
@@ -153,6 +223,7 @@ function startPeriod(state: FoldState, event: { id: string; at: number }, format
     state.warnings.push({ code: "period-state", eventId: event.id });
   }
   if (!state.started) {
+    checkStartersCount(state, format);
     state.started = true;
     for (const playerId of state.starters) takeField(state, playerId, event.at);
   }
@@ -196,16 +267,14 @@ function applyEvent(state: FoldState, event: ActiveEvent, format: MatchFormat): 
       if (isOpen(state)) state.clock = "paused";
       break;
     case "lineup-set":
-      setLineup(state, event.starters, event.bench);
+      setLineup(state, event);
       break;
     case "bench-player-added":
-      addBenchPlayer(state, event.playerId);
-      break;
     case "bench-player-removed":
-      removeBenchPlayer(state, event.playerId);
+      changeBench(state, event);
       break;
     case "substitution":
-      substitute(state, event);
+      substitute(state, event, format);
       break;
     default:
       return assertNever(event);
@@ -252,6 +321,8 @@ export function foldMatch(events: readonly ActiveEvent[], format: MatchFormat, n
     clock: "not-started",
     started: false,
     starters: [],
+    lineupId: undefined,
+    substitutions: 0,
     roster: new Map(),
     onField: new Set(),
     lastTick: 0,
@@ -263,6 +334,7 @@ export function foldMatch(events: readonly ActiveEvent[], format: MatchFormat, n
   };
   for (const event of events) applyEvent(state, event, format);
   advance(state, now);
+  if (!state.started) checkStartersCount(state, format);
   if (isOpen(state)) warnOverDuration(state, format);
   return { ...summarize(state), ...summarizePlayers(state), warnings: state.warnings };
 }
