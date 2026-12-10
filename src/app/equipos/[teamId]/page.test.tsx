@@ -61,6 +61,7 @@ describe("team hub page", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Benjamín A" })).toBeInTheDocument();
     expect(screen.getByText("Fútbol 7 · 2 × 30 min")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Plantilla" })).toHaveAttribute("href", "/equipos/t1/plantilla");
+    expect(screen.getByRole("link", { name: "Partidos" })).toHaveAttribute("href", "/equipos/t1/partidos");
     const kits = screen.getByRole("list", { name: "Equipaciones" });
     expect(within(kits).getAllByRole("listitem")).toHaveLength(2);
     expect(teamDetailsFor).toHaveBeenCalledWith("t1");

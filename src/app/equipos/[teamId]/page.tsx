@@ -28,6 +28,7 @@ export default async function TeamHubPage({ params, searchParams }: PageProps<"/
 
       <nav aria-label="Gestión del equipo" className="grid grid-cols-1 gap-2">
         <LinkButton href={`/equipos/${team.id}/plantilla`} tone="primary" label="Plantilla" />
+        <LinkButton href={`/equipos/${team.id}/partidos`} tone="primary" label="Partidos" />
         {viewer?.isClubAdmin ? <LinkButton href={`/equipos/${team.id}/formato`} tone="outline" label="Formato y reglas" /> : null}
       </nav>
 
