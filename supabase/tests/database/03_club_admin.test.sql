@@ -23,12 +23,17 @@ insert into public.memberships (team_id, user_id) values
   ('a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1', '44444444-4444-4444-4444-444444444444'),
   ('a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1', '55555555-5555-5555-5555-555555555555');
 
+-- Totals as the database owner: the local database may hold rows from other runs (e2e fixtures), so counts are relative.
+select set_config('test.teams_total', (select count(*) from public.teams)::text, true);
+select set_config('test.memberships_total', (select count(*) from public.memberships)::text, true);
+select set_config('test.profiles_total', (select count(*) from public.profiles)::text, true);
+
 select set_config('request.jwt.claims', '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated"}', true);
 set local role authenticated;
 
-select is((select count(*)::int from public.teams), 2, 'adminX (no memberships) sees all teams');
-select is((select count(*)::int from public.memberships), 4, 'adminX sees all memberships');
-select is((select count(*)::int from public.profiles), 5, 'adminX sees all profiles');
+select is((select count(*)::int from public.teams), current_setting('test.teams_total')::int, 'adminX (no memberships) sees all teams');
+select is((select count(*)::int from public.memberships), current_setting('test.memberships_total')::int, 'adminX sees all memberships');
+select is((select count(*)::int from public.profiles), current_setting('test.profiles_total')::int, 'adminX sees all profiles');
 select is((select public.is_club_admin()), true, 'public.is_club_admin() is true for adminX');
 
 select lives_ok(
@@ -79,7 +84,7 @@ select results_eq(
 select is((select count(*)::int from public.teams where name in ('Team 1', 'Team 2')), 2, 'adminC admin list returns T1 and T2');
 
 reset role;
-select is((select count(*)::int from public.teams), 3, 'the admin-created team persists');
+select is((select count(*)::int from public.teams), current_setting('test.teams_total')::int + 1, 'the admin-created team persists');
 
 select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}', true);
 set local role authenticated;

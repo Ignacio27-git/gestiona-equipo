@@ -29,13 +29,18 @@ export function toEnvLines(status: SupabaseStatus): string[] {
   });
 }
 
-function main(): void {
+/** Asks the Supabase CLI for the status of the running local stack. */
+export function readLocalStatus(): SupabaseStatus {
   const raw = execFileSync("pnpm", ["exec", "supabase", "status", "-o", "json"], {
     encoding: "utf8",
     shell: process.platform === "win32",
     stdio: ["ignore", "pipe", "ignore"],
   });
-  console.log(toEnvLines(parseStatusJson(raw)).join("\n"));
+  return parseStatusJson(raw);
+}
+
+function main(): void {
+  console.log(toEnvLines(readLocalStatus()).join("\n"));
 }
 
 // Run only as the entry script, never when imported by a test.
