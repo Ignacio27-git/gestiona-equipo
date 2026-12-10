@@ -476,3 +476,244 @@ describe("foldMatch substitution warnings", () => {
     ]);
   });
 });
+
+const goalAt = (id: string, at: number, scorer = "p1", extra: object = {}): MatchEvent =>
+  ({ id, at, type: "goal-scored", scorer, ...extra }) as MatchEvent;
+const conceded = (id: string, at: number, extra: object = {}): MatchEvent =>
+  ({ id, at, type: "opponent-goal-scored", ...extra }) as MatchEvent;
+/** A stored goal-scored with arbitrary (possibly invalid) fields, bypassing append. */
+const rawGoal = (id: string, at: number, extra: object): MatchEvent => ({ id, at, type: "goal-scored", ...extra }) as MatchEvent;
+
+const goalsOf = (result: ReturnType<typeof run>) =>
+  result.goals.map(({ eventId, side, period, minute, minuteSource }) => ({ eventId, side, period, minute, minuteSource }));
+
+describe("foldMatch goal minute derivation", () => {
+  it("derives period and minute from the elapsed time of the period", () => {
+    const result = run([lineup("l"), start("s1", 0), goalAt("g1", 30_000), goalAt("g2", 60_000), goalAt("g3", 59_000)], 0);
+    expect(goalsOf(result)).toEqual([
+      { eventId: "g1", side: "own", period: 1, minute: 1, minuteSource: "derived" },
+      { eventId: "g3", side: "own", period: 1, minute: 1, minuteSource: "derived" },
+      { eventId: "g2", side: "own", period: 1, minute: 2, minuteSource: "derived" },
+    ]);
+    expect(result.warnings).toEqual([]);
+  });
+
+  it("restarts the minute in the second period", () => {
+    const events = [lineup("l"), start("s1", 0), end("e1", 1_500_000), start("s2", 2_000_000), goalAt("g", 2_090_000)];
+    expect(goalsOf(run(events, 9_000_000))).toEqual([
+      { eventId: "g", side: "own", period: 2, minute: 2, minuteSource: "derived" },
+    ]);
+  });
+
+  it("excludes the paused gap from the minute", () => {
+    const events = [lineup("l"), start("s1", 0), pause("p", 600_000), resume("r", 900_000), goalAt("g", 960_000)];
+    expect(goalsOf(run(events, 2_000_000))[0]?.minute).toBe(12);
+  });
+
+  it("does not cap the minute: a clock stopped at 25:00 gives 26 and stoppage grows", () => {
+    const events = [lineup("l"), start("s1", 0), goalAt("g1", 1_500_000), goalAt("g2", 1_570_000), end("e", 1_600_000)];
+    const result = run(events, 9_000_000);
+    expect(goalsOf(result).map((goal) => goal.minute)).toEqual([26, 27]);
+    // Only the period-length warning: the goals themselves raise nothing.
+    expect(result.warnings).toEqual([{ code: "period-over-duration", eventId: "s1", period: 1, limitSeconds: 1500 }]);
+  });
+
+  it("does not move the clock for a goal: minutes of players are unchanged", () => {
+    const result = run([lineup("l"), start("s1", 0), goalAt("g", 30_000), end("e", 120_000)], 0);
+    expect(secondsOf(result).p1).toBe(120);
+    expect(result.clock).toEqual({ period: 1, state: "ended", elapsedSeconds: 120 });
+  });
+});
+
+describe("foldMatch goal clock and scorer warnings", () => {
+  it("warns clock-not-running for a goal while paused, with the frozen minute", () => {
+    const result = run([lineup("l"), start("s1", 0), pause("p", 150_000), goalAt("g", 400_000)], 9_000_000);
+    expect(result.warnings).toEqual([{ code: "clock-not-running", eventId: "g" }]);
+    expect(goalsOf(result)).toEqual([{ eventId: "g", side: "own", period: 1, minute: 3, minuteSource: "derived" }]);
+  });
+
+  it("warns between periods and after the match end with the last minute of the closed period", () => {
+    const events = [
+      lineup("l"),
+      start("s1", 0),
+      end("e1", 600_000),
+      conceded("between", 700_000),
+      start("s2", 800_000),
+      end("e2", 1_100_000),
+      goalAt("after", 1_200_000),
+    ];
+    const result = run(events, 9_000_000);
+    expect(result.warnings).toEqual([
+      { code: "clock-not-running", eventId: "between" },
+      { code: "clock-not-running", eventId: "after" },
+    ]);
+    expect(goalsOf(result)).toEqual([
+      { eventId: "between", side: "opponent", period: 1, minute: 11, minuteSource: "derived" },
+      { eventId: "after", side: "own", period: 2, minute: 6, minuteSource: "derived" },
+    ]);
+  });
+
+  it("does not warn while the clock runs", () => {
+    expect(run([lineup("l"), start("s1", 0), goalAt("g", 5_000)], 9_000).warnings).toEqual([]);
+  });
+
+  it("warns scorer-not-on-field for a bench player and still counts the goal", () => {
+    const result = run([lineup("l"), start("s1", 0), goalAt("g", 5_000, "b1")], 9_000);
+    expect(result.warnings).toEqual([{ code: "scorer-not-on-field", eventId: "g" }]);
+    expect(result.score).toEqual({ own: 1, opponent: 0 });
+    expect(result.goals[0]?.scorer).toBe("b1");
+  });
+
+  it("does not warn for a scorer on the field or subbed on just before", () => {
+    const events = [lineup("l"), start("s1", 0), sub("x", 10_000, "p1", "b1"), goalAt("g1", 20_000, "b1"), goalAt("g2", 21_000, "p2")];
+    expect(run(events, 90_000).warnings).toEqual([]);
+  });
+
+  it("warns for a player already subbed off", () => {
+    const events = [lineup("l"), start("s1", 0), sub("x", 10_000, "p1", "b1"), goalAt("g", 20_000, "p1")];
+    expect(run(events, 90_000).warnings).toEqual([{ code: "scorer-not-on-field", eventId: "g" }]);
+  });
+
+  it("never warns scorer-not-on-field for an opponent own goal or a goal against us", () => {
+    const events = [lineup("l"), start("s1", 0), rawGoal("own", 5_000, { opponentOwnGoal: true }), conceded("c", 6_000)];
+    expect(run(events, 90_000).warnings).toEqual([]);
+  });
+});
+
+describe("foldMatch manual goal minute", () => {
+  it("wins over the derived minute with no warning on mismatch", () => {
+    const events = [lineup("l"), start("s1", 0), goalAt("g", 150_000, "p1", { minute: { period: 1, minute: 7 } })];
+    const result = run(events, 300_000);
+    expect(goalsOf(result)).toEqual([{ eventId: "g", side: "own", period: 1, minute: 7, minuteSource: "manual" }]);
+    expect(result.warnings).toEqual([]);
+  });
+
+  it("warns manual-minute-period when the period is later than the one running at the goal", () => {
+    const events = [lineup("l"), start("s1", 0), goalAt("g", 150_000, "p1", { minute: { period: 2, minute: 1 } })];
+    const result = run(events, 300_000);
+    expect(result.warnings).toEqual([{ code: "manual-minute-period", eventId: "g", period: 2, currentPeriod: 1, max: 2 }]);
+    expect(goalsOf(result)).toEqual([{ eventId: "g", side: "own", period: 2, minute: 1, minuteSource: "manual" }]);
+    expect(result.score.own).toBe(1);
+  });
+
+  it("warns when the period is beyond the format even if it is running", () => {
+    const events = [lineup("l"), start("s1", 0), end("e", 1_000), start("s2", 2_000), end("e2", 3_000), start("s3", 4_000), conceded("g", 5_000, { minute: { period: 3, minute: 4 } })];
+    const warnings = run(events, 300_000).warnings.filter((warning) => warning.eventId === "g");
+    expect(warnings).toEqual([{ code: "manual-minute-period", eventId: "g", period: 3, currentPeriod: 3, max: 2 }]);
+  });
+
+  it("does not warn for a manual period equal to or earlier than the running one", () => {
+    const events = [lineup("l"), start("s1", 0), end("e", 1_000), start("s2", 2_000), conceded("g", 5_000, { minute: { period: 1, minute: 20 } })];
+    const result = run(events, 300_000);
+    expect(result.warnings).toEqual([]);
+    expect(goalsOf(result)).toEqual([{ eventId: "g", side: "opponent", period: 1, minute: 20, minuteSource: "manual" }]);
+  });
+});
+
+describe("foldMatch stored invalid goals", () => {
+  it("counts a goal with a malformed manual minute using the derived minute", () => {
+    const bad = [{ period: 1, minute: 0 }, { period: 1.5, minute: 2 }, "3", null, { period: 1 }];
+    for (const minute of bad) {
+      const result = run([lineup("l"), start("s1", 0), rawGoal("g", 150_000, { scorer: "p1", minute })], 300_000);
+      expect(result.score).toEqual({ own: 1, opponent: 0 });
+      expect(goalsOf(result)).toEqual([{ eventId: "g", side: "own", period: 1, minute: 3, minuteSource: "derived" }]);
+      expect(result.warnings).toEqual([{ code: "manual-minute-ignored", eventId: "g" }]);
+    }
+  });
+
+  it("applies the same rule to a goal against us", () => {
+    const result = run([lineup("l"), start("s1", 0), conceded("c", 150_000, { minute: { period: 0, minute: 1 } })], 300_000);
+    expect(result.score).toEqual({ own: 0, opponent: 1 });
+    expect(result.warnings).toEqual([{ code: "manual-minute-ignored", eventId: "c" }]);
+  });
+
+  it("ignores a goal with broken attribution with a single goal-ignored warning", () => {
+    const broken = [
+      { scorer: "p1", opponentOwnGoal: true },
+      {},
+      { opponentOwnGoal: false },
+      { scorer: "   " },
+      { scorer: 7 },
+      { scorer: "p1", opponentOwnGoal: "yes" },
+    ];
+    for (const extra of broken) {
+      const result = run([lineup("l"), start("s1", 0), rawGoal("bad", 10_000, extra), goalAt("ok", 20_000)], 300_000);
+      expect(result.score).toEqual({ own: 1, opponent: 0 });
+      expect(goalsOf(result)).toEqual([{ eventId: "ok", side: "own", period: 1, minute: 1, minuteSource: "derived" }]);
+      expect(result.warnings).toEqual([{ code: "goal-ignored", eventId: "bad" }]);
+    }
+  });
+
+  it("keeps the clock and later minutes unaffected by an ignored goal", () => {
+    const withBad = run([lineup("l"), start("s1", 0), rawGoal("bad", 30_000, {}), goalAt("g", 90_000)], 120_000);
+    const without = run([lineup("l"), start("s1", 0), goalAt("g", 90_000)], 120_000);
+    expect(withBad.clock).toEqual(without.clock);
+    expect(withBad.players).toEqual(without.players);
+    expect(withBad.goals).toEqual(without.goals);
+  });
+
+  it("emits only goal-ignored (no minute or clock warnings) for a broken goal with a bad minute while paused", () => {
+    const events = [lineup("l"), start("s1", 0), pause("p", 10_000), rawGoal("bad", 20_000, { minute: { period: 0, minute: 0 } })];
+    expect(run(events, 300_000).warnings).toEqual([{ code: "goal-ignored", eventId: "bad" }]);
+  });
+
+  it("ignores a goal before the first period start with only goal-before-start", () => {
+    const events = [lineup("l"), rawGoal("early", 0, {}), start("s1", 10_000), goalAt("g", 20_000)];
+    const result = run(events, 300_000);
+    expect(result.warnings).toEqual([{ code: "goal-before-start", eventId: "early" }]);
+    expect(result.score).toEqual({ own: 1, opponent: 0 });
+    expect(result.goals).toHaveLength(1);
+  });
+
+  it("ignores a goal in a log that never starts", () => {
+    const result = run([conceded("c", 5_000)], 9_000);
+    expect(result.warnings).toEqual([{ code: "goal-before-start", eventId: "c" }]);
+    expect(result.score).toEqual({ own: 0, opponent: 0 });
+  });
+
+  it("ignores stray scorer and flag fields on a goal against us", () => {
+    const result = run([lineup("l"), start("s1", 0), conceded("c", 5_000, { scorer: "p1", opponentOwnGoal: true })], 9_000);
+    expect(result.warnings).toEqual([]);
+    expect(result.goals).toEqual([
+      { eventId: "c", side: "opponent", scorer: null, opponentOwnGoal: false, period: 1, minute: 1, minuteSource: "derived" },
+    ]);
+  });
+});
+
+describe("foldMatch score and goals", () => {
+  it("lists an own goal, a guest goal and a goal against us with the exact entry shape", () => {
+    const events = [
+      lineup("l"),
+      start("s1", 0),
+      goalAt("a", 10_000, "p1"),
+      rawGoal("b", 20_000, { opponentOwnGoal: true }),
+      conceded("c", 30_000),
+      goalAt("d", 40_000, "guest-1"),
+    ];
+    const result = run(events, 9_000);
+    expect(result.score).toEqual({ own: 3, opponent: 1 });
+    expect(result.goals).toEqual([
+      { eventId: "a", side: "own", scorer: "p1", opponentOwnGoal: false, period: 1, minute: 1, minuteSource: "derived" },
+      { eventId: "b", side: "own", scorer: null, opponentOwnGoal: true, period: 1, minute: 1, minuteSource: "derived" },
+      { eventId: "c", side: "opponent", scorer: null, opponentOwnGoal: false, period: 1, minute: 1, minuteSource: "derived" },
+      { eventId: "d", side: "own", scorer: "guest-1", opponentOwnGoal: false, period: 1, minute: 1, minuteSource: "derived" },
+    ]);
+    expect(result.warnings).toEqual([{ code: "scorer-not-on-field", eventId: "d" }]);
+  });
+
+  it("treats opponentOwnGoal false as a normal scorer goal", () => {
+    const result = run([lineup("l"), start("s1", 0), goalAt("g", 5_000, "p2", { opponentOwnGoal: false })], 9_000);
+    expect(result.goals[0]).toMatchObject({ scorer: "p2", opponentOwnGoal: false });
+  });
+
+  it("is zero-zero with no goals once the match has started", () => {
+    const result = run([lineup("l"), start("s1", 0)], 9_000);
+    expect(result.score).toEqual({ own: 0, opponent: 0 });
+    expect(result.goals).toEqual([]);
+  });
+
+  it("orders goals by instant, ties by sequence, whatever the append order", () => {
+    const result = run([lineup("l"), start("s1", 0), goalAt("late", 50_000), goalAt("tie1", 20_000), conceded("tie2", 20_000), goalAt("early", 10_000)], 9_000_000);
+    expect(result.goals.map((goal) => goal.eventId)).toEqual(["early", "tie1", "tie2", "late"]);
+  });
+});

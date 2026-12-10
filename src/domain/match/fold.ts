@@ -1,4 +1,11 @@
 import { assertNever } from "@/domain/match/events";
+import {
+  checkGoalAttribution,
+  derivedMinute,
+  isValidGoalMinute,
+  type GoalEntry,
+  type Score,
+} from "@/domain/match/goals";
 import type { PlayerId } from "@/domain/player";
 import type { ActiveEvent } from "@/domain/match/resolve-voids";
 import type { MatchWarning } from "@/domain/match/warnings";
@@ -42,6 +49,9 @@ export interface FoldResult {
   /** Called-up players, plus removed players who already played, in roster order. */
   readonly players: readonly PlayerMinutes[];
   readonly warnings: readonly MatchWarning[];
+  /** Counted goals in canonical order; derived, never stored (D-34). */
+  readonly goals: readonly GoalEntry[];
+  readonly score: Score;
 }
 
 interface ClosedPeriod {
@@ -71,6 +81,7 @@ interface FoldState {
   periodStartId: string;
   readonly closed: ClosedPeriod[];
   readonly warnings: MatchWarning[];
+  readonly goals: GoalEntry[];
 }
 
 function floorSeconds(ms: number): number {
@@ -237,6 +248,60 @@ function startPeriod(state: FoldState, event: { id: string; at: number }, format
   }
 }
 
+type GoalEvent = Extract<ActiveEvent, { readonly type: "goal-scored" | "opponent-goal-scored" }>;
+
+/** Period and minute of a goal: a valid manual minute wins, otherwise derived from the frozen or running clock. */
+function goalMinute(
+  state: FoldState,
+  event: GoalEvent,
+  format: MatchFormat,
+): Pick<GoalEntry, "period" | "minute" | "minuteSource"> {
+  const manual = event.minute;
+  if (isValidGoalMinute(manual)) {
+    if (manual.period > state.period || manual.period > format.periods) {
+      state.warnings.push({
+        code: "manual-minute-period",
+        eventId: event.id,
+        period: manual.period,
+        currentPeriod: state.period,
+        max: format.periods,
+      });
+    }
+    return { period: manual.period, minute: manual.minute, minuteSource: "manual" };
+  }
+  if (manual !== undefined) state.warnings.push({ code: "manual-minute-ignored", eventId: event.id });
+  return { period: state.period, minute: derivedMinute(state.periodMs), minuteSource: "derived" };
+}
+
+/**
+ * Counts a goal at its place in canonical order. The clock always advances
+ * first; then, in order: before the first start, broken attribution (ignored,
+ * one warning each), minute, clock and scorer warnings.
+ */
+function recordGoal(state: FoldState, event: GoalEvent, format: MatchFormat): void {
+  advance(state, event.at);
+  if (!state.started) {
+    state.warnings.push({ code: "goal-before-start", eventId: event.id });
+    return;
+  }
+  if (event.type === "goal-scored" && checkGoalAttribution(event, event.id).length > 0) {
+    state.warnings.push({ code: "goal-ignored", eventId: event.id });
+    return;
+  }
+  const time = goalMinute(state, event, format);
+  if (state.clock !== "running") state.warnings.push({ code: "clock-not-running", eventId: event.id });
+  if (event.type === "opponent-goal-scored") {
+    state.goals.push({ eventId: event.id, side: "opponent", scorer: null, opponentOwnGoal: false, ...time });
+    return;
+  }
+  const opponentOwnGoal = event.opponentOwnGoal === true;
+  const scorer = opponentOwnGoal ? null : (event.scorer ?? null);
+  if (scorer !== null && !state.onField.has(scorer)) {
+    state.warnings.push({ code: "scorer-not-on-field", eventId: event.id });
+  }
+  state.goals.push({ eventId: event.id, side: "own", scorer, opponentOwnGoal, ...time });
+}
+
 function ignoreTransition(state: FoldState, eventId: string): void {
   state.warnings.push({ code: "period-state", eventId });
 }
@@ -278,7 +343,8 @@ function applyEvent(state: FoldState, event: ActiveEvent, format: MatchFormat): 
       break;
     case "goal-scored":
     case "opponent-goal-scored":
-      break; // Projected in unit 3 (recordGoal).
+      recordGoal(state, event, format);
+      break;
     default:
       return assertNever(event);
   }
@@ -299,7 +365,7 @@ function summarizePlayers(state: FoldState): Pick<FoldResult, "calledUp" | "onFi
   };
 }
 
-function summarize(state: FoldState): Pick<FoldResult, "clock" | "periods" | "totalElapsedSeconds"> {
+function summarize(state: FoldState): Pick<FoldResult, "clock" | "periods" | "totalElapsedSeconds" | "goals" | "score"> {
   const periods: PeriodSummary[] = state.closed.map(({ number, ms }) => ({
     number,
     elapsedSeconds: floorSeconds(ms),
@@ -312,6 +378,11 @@ function summarize(state: FoldState): Pick<FoldResult, "clock" | "periods" | "to
     clock: { period: state.period, state: state.clock, elapsedSeconds: floorSeconds(current) },
     periods,
     totalElapsedSeconds: floorSeconds(totalMs),
+    goals: state.goals,
+    score: {
+      own: state.goals.filter((goal) => goal.side === "own").length,
+      opponent: state.goals.filter((goal) => goal.side === "opponent").length,
+    },
   };
 }
 
@@ -334,6 +405,7 @@ export function foldMatch(events: readonly ActiveEvent[], format: MatchFormat, n
     periodStartId: "",
     closed: [],
     warnings: [],
+    goals: [],
   };
   for (const event of events) applyEvent(state, event, format);
   advance(state, now);

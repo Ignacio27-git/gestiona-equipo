@@ -14,12 +14,23 @@ export type MatchWarning = { readonly eventId: EventId } & (
         | "bench-player-on-field"
         | "lineup-after-start"
         | "period-state"
-        | "void-ignored";
+        | "void-ignored"
+        | "goal-before-start"
+        | "goal-ignored"
+        | "clock-not-running"
+        | "scorer-not-on-field"
+        | "manual-minute-ignored";
     }
   | { readonly code: "max-substitutions"; readonly max: number; readonly count: number }
   | { readonly code: "too-many-on-field" | "starters-count"; readonly expected: number; readonly actual: number }
   | { readonly code: "period-over-duration"; readonly period: number; readonly limitSeconds: number }
   | { readonly code: "period-count"; readonly period: number; readonly max: number }
+  | {
+      readonly code: "manual-minute-period";
+      readonly period: number;
+      readonly currentPeriod: number;
+      readonly max: number;
+    }
 );
 
 export type MatchWarningCode = MatchWarning["code"];

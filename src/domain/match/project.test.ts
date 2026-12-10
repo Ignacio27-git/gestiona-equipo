@@ -178,3 +178,85 @@ describe("projectMatch stored conflicts never fail", () => {
     expect(warnings).toContainEqual({ code: "lineup-after-start", eventId: "late" });
   });
 });
+
+describe("projectMatch score and goals", () => {
+  const goal = (id: string, minutes: number, scorer: string, extra: object = {}): MatchEvent =>
+    ({ id, at: at(minutes), type: "goal-scored", scorer, ...extra }) as MatchEvent;
+  const conceded = (id: string, minutes: number): MatchEvent => ({ id, at: at(minutes), type: "opponent-goal-scored" });
+  const ownGoal = (id: string, minutes: number): MatchEvent => ({
+    id,
+    at: at(minutes),
+    type: "goal-scored",
+    opponentOwnGoal: true,
+  });
+  const base = [LINEUP, start("p1", 0)];
+
+  it("derives the score and goals list end to end, counting an opponent own goal for us", () => {
+    const log = recorded([...base, goal("g1", 3, "s1"), conceded("c1", 8), ownGoal("o1", 12), goal("g2", 20, "guest-1")]);
+    const projection = projectOk(log, at(30));
+    expect(projection.score).toEqual({ own: 3, opponent: 1 });
+    expect(projection.goals.map(({ eventId, side, scorer, opponentOwnGoal, period, minute }) => [eventId, side, scorer, opponentOwnGoal, period, minute])).toEqual([
+      ["g1", "own", "s1", false, 1, 4],
+      ["c1", "opponent", null, false, 1, 9],
+      ["o1", "own", null, true, 1, 13],
+      ["g2", "own", "guest-1", false, 1, 21],
+    ]);
+  });
+
+  it("exposes no per-player tally or assist fields", () => {
+    const projection = projectOk(recorded([...base, goal("g1", 3, "s1")]), at(30));
+    expect(Object.keys(projection.goals[0] ?? {}).sort()).toEqual(
+      ["eventId", "minute", "minuteSource", "opponentOwnGoal", "period", "scorer", "side"].sort(),
+    );
+    expect(Object.keys(projection).sort()).toEqual(
+      ["calledUp", "clock", "goals", "onField", "periods", "players", "score", "totalElapsedSeconds", "warnings"].sort(),
+    );
+    expect(projection.players.every((player) => !("goals" in player) && !("assists" in player))).toBe(true);
+  });
+
+  it("removes a voided goal from the score and the list, then restores it with a void of the void", () => {
+    const goals = [goal("g1", 3, "s1"), conceded("c1", 8)];
+    const voided = projectOk(recorded([...base, ...goals, voidOf("v1", "g1", 9)]), at(30));
+    expect(voided.score).toEqual({ own: 0, opponent: 1 });
+    expect(voided.goals.map((entry) => entry.eventId)).toEqual(["c1"]);
+    const voidedOpponent = projectOk(recorded([...base, ...goals, voidOf("v1", "c1", 9)]), at(30));
+    expect(voidedOpponent.score).toEqual({ own: 1, opponent: 0 });
+    const restored = projectOk(recorded([...base, ...goals, voidOf("v1", "g1", 9), voidOf("v2", "v1", 10)]), at(30));
+    expect(restored.score).toEqual({ own: 1, opponent: 1 });
+    expect(restored.goals.map((entry) => entry.eventId)).toEqual(["g1", "c1"]);
+  });
+
+  it("emits no warnings for a voided goal and brings them back when reactivated", () => {
+    const warns = [pause("pa", 5), goal("g1", 6, "b1")];
+    const voided = projectOk(recorded([...base, ...warns, voidOf("v1", "g1", 7)]), at(30));
+    expect(voided.warnings).toEqual([]);
+    const active = projectOk(recorded([...base, ...warns]), at(30));
+    expect(active.warnings.map((warning) => warning.code)).toEqual(["clock-not-running", "scorer-not-on-field"]);
+    const restored = projectOk(recorded([...base, ...warns, voidOf("v1", "g1", 7), voidOf("v2", "v1", 8)]), at(30));
+    expect(restored.warnings.map((warning) => warning.code)).toEqual(["clock-not-running", "scorer-not-on-field"]);
+  });
+
+  it("corrects a wrong scorer with a void plus a new goal", () => {
+    const log = recorded([...base, goal("g1", 3, "s1"), voidOf("v1", "g1", 4), goal("g2", 5, "s2")]);
+    const projection = projectOk(log, at(30));
+    expect(projection.score).toEqual({ own: 1, opponent: 0 });
+    expect(projection.goals.map((entry) => [entry.eventId, entry.scorer])).toEqual([["g2", "s2"]]);
+  });
+
+  it("ignores a stored goal with broken attribution end to end", () => {
+    const broken = { id: "bad", at: at(2), type: "goal-scored" } as MatchEvent;
+    const projection = projectOk(recorded([...base, broken, goal("g1", 3, "s1")]), at(10));
+    expect(projection.score).toEqual({ own: 1, opponent: 0 });
+    expect(projection.warnings).toEqual([{ code: "goal-ignored", eventId: "bad" }]);
+  });
+
+  it("is deterministic, order independent and deeply frozen", () => {
+    const log = recorded([...base, goal("g1", 3, "s1"), conceded("c1", 8)]);
+    const first = projectOk(log, at(30));
+    expect(projectOk(log, at(30))).toEqual(first);
+    expect(projectOk([...log].reverse(), at(30))).toEqual(first);
+    expect(Object.isFrozen(first.score)).toBe(true);
+    expect(Object.isFrozen(first.goals)).toBe(true);
+    expect(Object.isFrozen(first.goals[0])).toBe(true);
+  });
+});
