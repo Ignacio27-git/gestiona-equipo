@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { FORMAT_PRESETS } from "@/domain/team";
 import { createTeamStore } from "@/infrastructure/supabase/team-store";
-import { fakeSupabase, type RecordedCall } from "../../../tests/support/fake-supabase";
+import { fakeSupabase, type RecordedCall } from "@/infrastructure/supabase/fake-client";
 
 const TEAM = "a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1";
 const teamRow = { id: TEAM, name: "Benjamín", format: FORMAT_PRESETS.F7 };

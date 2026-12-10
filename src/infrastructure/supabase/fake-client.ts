@@ -1,3 +1,6 @@
+import "server-only";
+
+/** Test double for the Supabase client (used by adapter and composition tests only). */
 export type Reply = { data: unknown; error: unknown };
 
 /** One query as the adapter built it: the entry point and every chained call, in order. */

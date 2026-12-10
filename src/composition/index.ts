@@ -45,3 +45,21 @@ export {
   resetCoachAccountPassword,
   teamAssignmentsFor,
 } from "./admin";
+
+export {
+  addKitToTeam,
+  archiveKitOfTeam,
+  archivePlayerOfSquad,
+  listTeamArchivedPlayers,
+  listTeamSquad,
+  movePlayerInSquad,
+  renameKitOfTeam,
+  restoreKitOfTeam,
+  restorePlayerOfSquad,
+  savePlayerToSquad,
+  saveTeamSettingsAs,
+  squadPlayerFor,
+  teamDetailsFor,
+} from "./team";
+export type { Squad, NumberClash, SavedPlayer } from "@/application/team/squad";
+export type { TeamDetails, TeamFailure, TeamResult } from "@/application/team/ports";

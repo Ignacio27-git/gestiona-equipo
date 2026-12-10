@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Player } from "@/domain/player";
 import { createSquadStore } from "@/infrastructure/supabase/squad-store";
-import { fakeSupabase, type Reply, type RecordedCall } from "../../../tests/support/fake-supabase";
+import { fakeSupabase, type Reply, type RecordedCall } from "@/infrastructure/supabase/fake-client";
 
 const TEAM = "a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1";
 const KIT = "c1000000-0000-4000-8000-000000000001";

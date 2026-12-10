@@ -1,3 +1,5 @@
+import "server-only";
+
 /**
  * The few query-builder calls the squad adapters make. Narrowing keeps the generated client types out of
  * the rest of the code (like the other adapters); tests satisfy it with a recording fake.
