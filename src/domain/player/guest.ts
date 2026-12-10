@@ -1,11 +1,9 @@
 import type { FieldError } from "@/domain/shared/field-error";
 import { err, ok, type Result } from "@/domain/shared/result";
 import { validateId, validateName } from "@/domain/shared/text-fields";
+import type { MatchId } from "@/domain/match/match";
 import type { PlayerId } from "./player";
 import { validateShirtNumber } from "./shirt-number";
-
-/** Opaque id of the match a guest plays in; the Match model arrives in step 1.7. */
-export type MatchId = string;
 
 /** A guest plays one match only: no team, no kit, never promoted by this module. */
 export interface GuestPlayer {

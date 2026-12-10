@@ -1,3 +1,4 @@
+export { splitCalendar, type Calendar } from "./calendar";
 export { checkAppend } from "./check-append";
 export {
   assertNever,
@@ -15,3 +16,13 @@ export type { GoalEntry, GoalSide, Score } from "./goals";
 export { fairShareSeconds, floorMinutes, orderByLeastPlayed } from "./minutes";
 export { projectMatch, type MatchProjection } from "./project";
 export type { MatchWarning, MatchWarningCode } from "./warnings";
+export {
+  COMPETITION_MAX_LENGTH,
+  createMatch,
+  ROUND_BOUNDS,
+  validateLocalDate,
+  validateLocalTime,
+  type LocalDate,
+  type Match,
+  type MatchId,
+} from "./match";

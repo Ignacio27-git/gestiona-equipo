@@ -17,3 +17,15 @@ describe("FieldError extensions for match events", () => {
     expect(error).toEqual({ field: "targetId", code: "unknown-event", eventId: "e1" });
   });
 });
+
+describe("FieldError extensions for the match calendar", () => {
+  it("accepts the match field paths", () => {
+    const paths: FieldPath[] = ["opponent", "date", "time", "round", "competition", "isHome"];
+    expect(paths).toEqual(["opponent", "date", "time", "round", "competition", "isHome"]);
+  });
+
+  it("accepts the date and time error codes", () => {
+    const codes: ErrorCode[] = ["invalid-date", "invalid-time", "nonexistent-time"];
+    expect(codes).toEqual(["invalid-date", "invalid-time", "nonexistent-time"]);
+  });
+});

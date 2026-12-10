@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { MatchEvent, RecordedEvent } from "@/domain/match";
-import type { MatchId } from "@/domain/player";
+import type { MatchId } from "@/domain/match";
 import type { MatchEventStore } from "@/application/match/event-store";
 
 const MATCH = "match-1" as MatchId;

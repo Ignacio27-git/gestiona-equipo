@@ -24,7 +24,13 @@ export type FieldPath =
   | "minute"
   | "minute.period"
   | "minute.minute"
-  | "now";
+  | "now"
+  | "opponent"
+  | "date"
+  | "time"
+  | "round"
+  | "competition"
+  | "isHome";
 
 export type ErrorCode =
   | "required"
@@ -39,7 +45,10 @@ export type ErrorCode =
   | "not-voidable"
   | "next-period-started"
   | "mutually-exclusive"
-  | "match-not-started";
+  | "match-not-started"
+  | "invalid-date"
+  | "invalid-time"
+  | "nonexistent-time";
 
 /**
  * A single validation failure; `min`/`max` are set for `out-of-range`.

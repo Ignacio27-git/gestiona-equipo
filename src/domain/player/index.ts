@@ -4,7 +4,6 @@ export {
   renameGuest,
   setGuestShirtNumber,
   type GuestPlayer,
-  type MatchId,
 } from "./guest";
 export {
   clearShirtNumber,

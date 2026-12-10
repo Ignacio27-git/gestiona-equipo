@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { MatchEventStore } from "@/application/match/event-store";
 import { recordMatchEvent } from "@/application/match/record-match-event";
 import type { MatchEvent } from "@/domain/match";
-import type { MatchId } from "@/domain/player";
+import type { MatchId } from "@/domain/match";
 import { createInMemoryEventStore } from "@/infrastructure/memory/in-memory-event-store";
 
 const MATCH = "match-1" as MatchId;

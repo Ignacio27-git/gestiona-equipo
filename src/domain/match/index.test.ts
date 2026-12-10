@@ -6,15 +6,21 @@ import { getFormatPreset } from "@/domain/team";
 describe("match public entry", () => {
   it("exports exactly the public runtime surface", () => {
     expect(Object.keys(match).sort()).toEqual([
+      "COMPETITION_MAX_LENGTH",
+      "ROUND_BOUNDS",
       "VOIDABLE_TYPES",
       "assertNever",
       "checkAppend",
+      "createMatch",
       "fairShareSeconds",
       "floorMinutes",
       "isVoidable",
       "orderByLeastPlayed",
       "projectMatch",
       "sameEventContent",
+      "splitCalendar",
+      "validateLocalDate",
+      "validateLocalTime",
     ]);
   });
 
