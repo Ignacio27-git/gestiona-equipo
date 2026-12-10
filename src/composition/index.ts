@@ -61,5 +61,8 @@ export {
   squadPlayerFor,
   teamDetailsFor,
 } from "./team";
+export { archiveMatchOf, calendarFor, matchFor, restoreMatchOf, saveMatchAs } from "./match";
+export type { CalendarView } from "@/application/match/list-calendar";
+export type { MatchView } from "@/application/match/get-match";
 export type { Squad, NumberClash, SavedPlayer } from "@/application/team/squad";
 export type { TeamDetails, TeamFailure, TeamResult } from "@/application/team/ports";
