@@ -59,4 +59,16 @@ describe("ActionButton", () => {
     render(<ActionButton tone="outline" label="Gol rival" />);
     expect(screen.getByRole("button")).toHaveAttribute("type", "button");
   });
+
+  test("is a plain button by default and a submit button inside a form when asked", () => {
+    const { rerender } = render(<ActionButton tone="primary" label="Enviar" />);
+    expect(screen.getByRole("button", { name: "Enviar" })).toHaveAttribute("type", "button");
+
+    rerender(
+      <form aria-label="Formulario">
+        <ActionButton tone="primary" label="Enviar" submit />
+      </form>,
+    );
+    expect(screen.getByRole("button", { name: "Enviar" })).toHaveAttribute("type", "submit");
+  });
 });

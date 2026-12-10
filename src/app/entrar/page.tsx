@@ -1,0 +1,20 @@
+import type { Metadata } from "next";
+
+import { sanitizeNext } from "@/application/access/route-guard";
+import { LoginForm } from "@/app/entrar/LoginForm";
+
+export const metadata: Metadata = { title: "Entrar · Gestiona Equipo" };
+
+export default async function LoginPage({ searchParams }: PageProps<"/entrar">) {
+  const { next } = await searchParams;
+
+  return (
+    <main className="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-center gap-6 px-4 py-8">
+      <header className="flex flex-col gap-1">
+        <p className="type-label text-ink-2">Gestiona Equipo</p>
+        <h1 className="type-headline">Entrar</h1>
+      </header>
+      <LoginForm next={sanitizeNext(next)} />
+    </main>
+  );
+}
