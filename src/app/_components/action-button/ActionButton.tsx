@@ -3,6 +3,8 @@ import { Icon, type IconName } from "@/app/_components/icon/Icon";
 type ActionButtonProps = {
   tone: "magnet" | "outline" | "primary";
   label: string;
+  /** Accessible name when the visible label alone is ambiguous (several "Recuperar" in a list); starts with `label`. */
+  ariaLabel?: string;
   icon?: IconName;
   /** Renders `aria-pressed` only when defined (toggle buttons). */
   pressed?: boolean;
@@ -15,12 +17,13 @@ type ActionButtonProps = {
 };
 
 /** Thumb-bar action: 64px tall, 12px radius, tone and pressed look come from globals.css `.action`. */
-export function ActionButton({ tone, label, icon, pressed, disabled = false, submit = false, data, onPress }: ActionButtonProps) {
+export function ActionButton({ tone, label, ariaLabel, icon, pressed, disabled = false, submit = false, data, onPress }: ActionButtonProps) {
   return (
     <button
       type={submit ? "submit" : "button"}
       className="action type-action min-h-16 min-w-16"
       data-tone={tone}
+      aria-label={ariaLabel}
       aria-pressed={pressed}
       aria-disabled={disabled ? true : undefined}
       disabled={disabled}

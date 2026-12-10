@@ -1,6 +1,6 @@
 import type { FieldError } from "@/domain/shared/field-error";
 import type { TeamFailure } from "@/application/team/ports";
-import { FORMAT_BOUNDS, NAME_MAX_LENGTH } from "@/application/team/presentation";
+import { FORMAT_BOUNDS, NAME_MAX_LENGTH, SHIRT_NUMBER_BOUNDS } from "@/application/team/presentation";
 
 /**
  * Spanish copy for what a team-management action can answer. Redirects after an action carry a short code
@@ -28,16 +28,34 @@ const ERRORS = {
   "periodos-invalido": between("Periodos", periods),
   "minutos-invalido": between("Minutos por periodo", periodMinutes),
   "limite-invalido": "Límite de cambios: elige una opción y, si es limitado, un número entero de 1 en adelante.",
+  "jugador-nombre-obligatorio": "Escribe el nombre del jugador.",
+  "jugador-nombre-largo": `El nombre del jugador admite como máximo ${NAME_MAX_LENGTH} caracteres.`,
+  "posicion-invalida": "Elige una posición de la lista o déjala sin posición.",
+  "dorsal-invalido": between("Dorsal", SHIRT_NUMBER_BOUNDS),
   "datos-invalidos": "Revisa los datos.",
 } as const satisfies Record<string, string>;
 
 export type ErrorCode = keyof typeof ERRORS;
 
+/** What a failed action was about: `name` means the team's name or a player's. */
+export type Subject = "team" | "player";
+
+function nameCode(code: FieldError["code"], subject: Subject): ErrorCode {
+  const [required, tooLong]: [ErrorCode, ErrorCode] =
+    subject === "player" ? ["jugador-nombre-obligatorio", "jugador-nombre-largo"] : ["nombre-obligatorio", "nombre-largo"];
+  if (code === "required") return required;
+  return code === "out-of-range" ? tooLong : "datos-invalidos";
+}
+
 /** The first issue decides the code: a redirect carries one, and fixing it shows the next. */
-function issueCode({ field, code }: FieldError): ErrorCode {
+function issueCode({ field, code }: FieldError, subject: Subject): ErrorCode {
   switch (field) {
     case "name":
-      return code === "required" ? "nombre-obligatorio" : code === "out-of-range" ? "nombre-largo" : "datos-invalidos";
+      return nameCode(code, subject);
+    case "position":
+      return "posicion-invalida";
+    case "shirtNumber":
+      return "dorsal-invalido";
     case "kits.name":
       if (code === "duplicate") return "equipacion-repetida";
       if (code === "required") return "equipacion-obligatoria";
@@ -60,7 +78,7 @@ function issueCode({ field, code }: FieldError): ErrorCode {
   }
 }
 
-export function failureCode(failure: TeamFailure): ErrorCode {
+export function failureCode(failure: TeamFailure, subject: Subject = "team"): ErrorCode {
   switch (failure.kind) {
     case "unauthenticated":
       return "sin-sesion";
@@ -69,7 +87,7 @@ export function failureCode(failure: TeamFailure): ErrorCode {
     case "not-found":
       return "no-encontrado";
     case "invalid":
-      return failure.issues[0] === undefined ? "datos-invalidos" : issueCode(failure.issues[0]);
+      return failure.issues[0] === undefined ? "datos-invalidos" : issueCode(failure.issues[0], subject);
     case "unavailable":
       return "no-disponible";
   }
@@ -88,6 +106,7 @@ const NOTICES = {
   creado: "Añadido correctamente.",
   archivado: "Archivado. Puedes recuperarlo desde Archivados.",
   recuperado: "Recuperado correctamente.",
+  "dorsal-repetido": "Guardado. Otro jugador ya lleva ese dorsal en esa equipación; puedes dejarlo así o cambiarlo.",
 } as const satisfies Record<string, string>;
 
 export type NoticeCode = keyof typeof NOTICES;

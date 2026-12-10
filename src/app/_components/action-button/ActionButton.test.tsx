@@ -71,4 +71,10 @@ describe("ActionButton", () => {
     );
     expect(screen.getByRole("button", { name: "Enviar" })).toHaveAttribute("type", "submit");
   });
+
+  test("can be named for assistive technology beyond its visible label, e.g. one Recuperar per player", () => {
+    render(<ActionButton tone="outline" label="Recuperar" ariaLabel="Recuperar a Paula" />);
+    expect(screen.getByRole("button", { name: "Recuperar a Paula" })).toHaveTextContent("Recuperar");
+    expect(screen.queryByRole("button", { name: "Recuperar" })).toBeNull();
+  });
 });

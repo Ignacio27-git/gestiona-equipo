@@ -27,6 +27,19 @@ describe("team management messages", () => {
     expect(failureCode(invalid({ field: "matchId", code: "required" }))).toBe("datos-invalidos");
   });
 
+  it("names the player, not the team, when the failed field is a player's (3.3)", () => {
+    expect(failureCode(invalid({ field: "name", code: "required" }), "player")).toBe("jugador-nombre-obligatorio");
+    expect(failureCode(invalid({ field: "name", code: "out-of-range", min: 1, max: 60 }), "player")).toBe("jugador-nombre-largo");
+    expect(failureCode(invalid({ field: "name", code: "required" }))).toBe("nombre-obligatorio");
+    expect(failureCode(invalid({ field: "position", code: "out-of-range" }), "player")).toBe("posicion-invalida");
+    expect(failureCode(invalid({ field: "shirtNumber", code: "not-integer", kitId: "k" }), "player")).toBe("dorsal-invalido");
+    expect(failureCode(invalid({ field: "shirtNumber", code: "out-of-range", kitId: "k", min: 1, max: 99 }), "player")).toBe("dorsal-invalido");
+    expect(errorForCode("jugador-nombre-obligatorio")).toBe("Escribe el nombre del jugador.");
+    expect(errorForCode("jugador-nombre-largo")).toBe("El nombre del jugador admite como máximo 60 caracteres.");
+    expect(errorForCode("posicion-invalida")).toBe("Elige una posición de la lista o déjala sin posición.");
+    expect(errorForCode("dorsal-invalido")).toBe("Dorsal: un número entero entre 1 y 99.");
+  });
+
   it("writes the bounds into the text of a field that has them", () => {
     expect(errorForCode("periodos-invalido")).toBe("Periodos: un número entero entre 1 y 4.");
     expect(errorForCode("jugadores-invalido")).toBe("Jugadores en el campo: un número entero entre 1 y 11.");
@@ -47,6 +60,9 @@ describe("team management messages", () => {
     expect(noticeForCode("creado")).toBe("Añadido correctamente.");
     expect(noticeForCode("archivado")).toBe("Archivado. Puedes recuperarlo desde Archivados.");
     expect(noticeForCode("recuperado")).toBe("Recuperado correctamente.");
+    expect(noticeForCode("dorsal-repetido")).toBe(
+      "Guardado. Otro jugador ya lleva ese dorsal en esa equipación; puedes dejarlo así o cambiarlo.",
+    );
     expect(noticeForCode("nada")).toBeNull();
     expect(noticeForCode(undefined)).toBeNull();
   });
