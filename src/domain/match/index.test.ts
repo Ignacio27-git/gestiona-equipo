@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as match from "@/domain/match";
-import type { MatchEvent, MatchProjection, MatchWarning } from "@/domain/match";
+import type { GoalEntry, GoalMinute, GoalSide, MatchEvent, MatchProjection, MatchWarning, Score } from "@/domain/match";
 import { getFormatPreset } from "@/domain/team";
 
 describe("match public entry", () => {
@@ -49,5 +49,22 @@ describe("match public entry", () => {
     const warnings: readonly MatchWarning[] = projection.warnings;
     expect(projection.calledUp).toEqual(["a"]);
     expect(warnings).toEqual([{ code: "starters-count", eventId: "l", expected: 7, actual: 1 }]);
+  });
+
+  it("exposes the goal types and projects a score through the public entry", () => {
+    const events: MatchEvent[] = [
+      { id: "s", at: 0, type: "period-started" },
+      { id: "g", at: 90_000, type: "goal-scored", scorer: "a", minute: { period: 1, minute: 5 } satisfies GoalMinute },
+    ];
+    const log = events.map((event, index) => ({ ...event, sequence: index + 1 }));
+    const projected = match.projectMatch(log, getFormatPreset("F7"), 100_000);
+    if (!projected.ok) throw new Error("expected ok");
+    const score: Score = projected.value.score;
+    const side: GoalSide = "own";
+    const goals: readonly GoalEntry[] = projected.value.goals;
+    expect(score).toEqual({ own: 1, opponent: 0 });
+    expect(goals).toEqual([
+      { eventId: "g", side, scorer: "a", opponentOwnGoal: false, period: 1, minute: 5, minuteSource: "manual" },
+    ]);
   });
 });

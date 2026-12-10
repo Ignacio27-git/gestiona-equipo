@@ -113,4 +113,28 @@ describe("recordMatchEvent", () => {
     const result = await recordMatchEvent(racing, MATCH, { id: "s1", at: 99, type: "clock-paused" });
     expect(result).toEqual({ ok: false, error: [{ field: "eventId", code: "duplicate", eventId: "s1" }] });
   });
+
+  it("does not store a goal before the match has started", async () => {
+    const { store, append } = setup();
+    await seed(store, [lineup]);
+    append.mockClear();
+    const result = await recordMatchEvent(store, MATCH, { id: "g", at: 5, type: "goal-scored", scorer: "a" });
+    expect(result).toEqual({ ok: false, error: [{ field: "at", code: "match-not-started", eventId: "g" }] });
+    expect(append).not.toHaveBeenCalled();
+    expect(await store.list(MATCH)).toHaveLength(1);
+  });
+
+  it("stores a goal after the start and treats a retry with reordered minute keys as the same event", async () => {
+    const { store, append } = setup();
+    await seed(store, [lineup, start]);
+    append.mockClear();
+    const goal: MatchEvent = { id: "g", at: 15, type: "goal-scored", scorer: "a", minute: { period: 1, minute: 3 } };
+    const first = await recordMatchEvent(store, MATCH, goal);
+    expect(first).toEqual({ ok: true, value: { ...goal, sequence: 3 } });
+    const retry = JSON.parse('{"minute":{"minute":3,"period":1},"scorer":"a","type":"goal-scored","at":15,"id":"g"}') as MatchEvent;
+    const second = await recordMatchEvent(store, MATCH, retry);
+    expect(second).toEqual({ ok: true, value: { ...goal, sequence: 3 } });
+    expect(append).toHaveBeenCalledTimes(1);
+    expect(await store.list(MATCH)).toHaveLength(3);
+  });
 });
