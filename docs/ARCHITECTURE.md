@@ -26,8 +26,11 @@ Las dependencias apuntan hacia dentro. Estas reglas son vinculantes.
 | `src/domain/shared/` | Utilidades puras compartidas por el dominio: `result.ts` (`Result`, `ok`, `err`), `deep-freeze.ts`, `field-error.ts` (`FieldError`, `FieldPath`, `ErrorCode`: el modelo de errores común, antes en `team/errors.ts`) y `text-fields.ts` (`trimmedOrNull`, `validateId`, `validateName`, `NAME_MAX_LENGTH`) |
 | `src/domain/team/` | Equipo, formato de partido y reglas de cambios (paso 1.1, D-31; equipaciones en el paso 1.2, D-32): `kit.ts` (`Kit`, `validateKits`, `addKit`, `renameKit`, `removeKit`), `match-format.ts` (tipos, `FORMAT_BOUNDS`, `validateMatchFormat`), `presets.ts` (F7, F8, F11), `resolve-match-format.ts`, `team.ts` y el punto de entrada `index.ts`; cada archivo con su `*.test.ts`; ya no define los errores (viven en `shared`) |
 | `src/domain/player/` | Jugadores, dorsales por equipación e invitados (paso 1.2, D-32): `shirt-number.ts` (`SHIRT_NUMBER_BOUNDS`, `validateShirtNumber`), `player.ts` (`createPlayer`, `renamePlayer`, `setShirtNumber`, `clearShirtNumber`, `pruneKitNumbers`, `removeKitAndPrune`), `guest.ts` (`GuestPlayer`, `createGuest` y operaciones) y `index.ts`; cada archivo con su `*.test.ts`. Depende de `@/domain/team` y `@/domain/shared`; el equipo nunca importa de `player` |
+| `src/domain/match/` | Motor de eventos del partido (paso 1.3, D-33): `events.ts` (`MatchEvent`, `RecordedEvent`, `VOIDABLE_TYPES`, `assertNever`, `sameEventContent`), `validate-log.ts`, `resolve-voids.ts` (`canonicalOrder`, `resolveVoids`), `fold.ts` (reloj, periodos, minutos y avisos en una pasada), `minutes.ts` (`floorMinutes`, `orderByLeastPlayed`, `fairShareSeconds`), `warnings.ts` (`MatchWarning`), `check-append.ts`, `project.ts` (`projectMatch`) y el punto de entrada `index.ts`; cada archivo con su `*.test.ts`. `test-helpers.ts` solo lo usan las pruebas. Depende de `@/domain/player`, `@/domain/team` y `@/domain/shared` |
 | `src/application/` | Casos de uso y puertos |
-| `src/infrastructure/` | Adaptadores: `supabase/`, `local-store/` (IndexedDB), `rfaf/` (solo servidor), `pdf/` |
+| `src/application/match/` | Puerto y caso de uso del partido (paso 1.3): `event-store.ts` (`MatchEventStore`), `event-store.contract.ts` (`describeEventStoreContract`, suite reutilizable por cada adaptador) y `record-match-event.ts` (`recordMatchEvent`) |
+| `src/infrastructure/` | Adaptadores: `supabase/`, `local-store/` (IndexedDB), `rfaf/` (solo servidor), `pdf/`, `memory/` |
+| `src/infrastructure/memory/` | Adaptador en memoria del puerto del almacén de eventos (paso 1.3): `in-memory-event-store.ts`; su test ejecuta la suite del contrato |
 | `src/app/` | Rutas y UI (App Router) |
 | `src/app/globals.css` | Tokens del sistema de diseño (paso D.2, D-30): `@font-face`, variables CSS de tema claro y oscuro con los nombres de `DESIGN.md`, `@theme inline` para Tailwind, utilidades `type-*` y los estilos de `.pitch`, `.action` y `.magnet` |
 | `src/app/_components/<nombre>/` | Componentes base presentacionales (reloj, marcador, imán, fila de jugador, botones, insignia, iconos): reciben datos simples por props, sin reloj, sin dominio y sin RFAF; cada uno con su `*.test.tsx` |
@@ -57,6 +60,8 @@ Los tests unitarios viven junto al código (`*.test.ts(x)`). En el paso 0.2 solo
 | `src/infrastructure/` | `react`, `react-dom`, `@/app`, rutas con `../` (`next/*` se permite: los adaptadores de servidor usarán `next/headers`) |
 | `src/app/` | `@/infrastructure`, rutas con `../`; de `@/domain` solo `import type` |
 
+Excepción acotada: los tests de `src/application/**` (`*.test.ts`) pueden importar `@/infrastructure/memory` para probar los casos de uso con el adaptador en memoria; cualquier otro adaptador sigue prohibido, y el código de aplicación que no es un test nunca importa infraestructura. `tests/architecture/layer-boundaries.test.ts` cubre estos casos.
+
 `src/app/` no puede importar `@/infrastructure`: dónde se ensamblan los adaptadores (raíz de composición) es una decisión abierta (D-23, ver «Abierto»).
 
 ## Equipo y formato de partido (paso 1.1)
@@ -78,7 +83,28 @@ El código vive en `src/domain/player/` (se usa a través de `@/domain/player`) 
 5. El invitado (`GuestPlayer`) es otro tipo: lleva `matchId` y un dorsal opcional sin equipación, no tiene equipo ni origen, y ninguna operación cambia su `matchId`. `MatchId` es un alias de `string` hasta el paso 1.7.
 6. Todas las operaciones devuelven `Result` con todos los errores de campo y no modifican sus argumentos. Los errores por equipación llevan `kitId` y los de `createTeam` sobre equipaciones llevan `index`.
 
-## Partido en vivo (planificado)
+## Motor de eventos del partido (paso 1.3)
+
+Dominio en `src/domain/match/` (se usa a través de `@/domain/match`), puerto y caso de uso en `src/application/match/` y adaptador en `src/infrastructure/memory/`. Decisión: D-33.
+
+**Eventos.** Unión cerrada `MatchEvent` (`lineup-set`, `bench-player-added`, `bench-player-removed`, `period-started`, `clock-paused`, `clock-resumed`, `period-ended`, `substitution`, `void`). Cada evento lleva un `id` opaco generado por quien lo crea y un instante `at` en milisegundos (entero seguro); el almacén le asigna un `sequence` por partido, empezando en 1. Todo `switch` sobre `type` termina en `assertNever`, así que añadir un miembro (el paso 1.9 añade el cambio manual) hace que el compilador señale cada reductor.
+
+**Proyección.** `projectMatch(log, formato, now)` es una función pura y total sobre un registro estructuralmente válido:
+
+1. `validateLog`: ids no vacíos y únicos, instantes enteros. Es lo único que puede devolver errores, junto con un `now` que no sea entero.
+2. `resolveVoids`: ordena en el orden canónico (`at` ascendente, empates por `sequence`) y resuelve las anulaciones por `sequence` descendente. Un evento está activo si ninguna anulación activa lo apunta, así que anular una anulación lo reactiva. Una anulación sin destino, sobre un tipo no anulable, sobre un `sequence` mayor o que cambiaría un fin de periodo ya seguido de otro inicio se ignora con el aviso `void-ignored`. Un `period-ended` anulado se convierte en un marcador interno `period-reopened`.
+3. `foldMatch`: una sola pasada que avanza el reloj hasta cada evento y luego lo aplica. Todo se calcula en milisegundos enteros y los segundos se truncan una vez, al final. `now` solo cierra el tramo en marcha de un periodo abierto: un registro cerrado da el mismo resultado con cualquier `now`.
+4. `deepFreeze` del resultado: reloj, periodos, convocados, jugadores en el campo, segundos y tramos (`{ in, out | null }`) por jugador, y `warnings`.
+
+**Errores y avisos.** `checkAppend(log, evento)` rechaza al añadir lo imposible, con errores de campo (`FieldError`): id vacío o repetido, instante no entero, ids de jugador vacíos o repetidos, `targetId` vacío, anulación de un id desconocido (`unknown-event`) o de un evento no anulable (`not-voidable`), deshacer un fin de periodo cuando ya empezó el siguiente (`next-period-started`) y una alineación después del primer inicio. La proyección nunca falla por eso: lo que ya esté guardado y no cumpla una regla se ignora o se aplica con un aviso (`reentry`, `max-substitutions`, `out-not-on-field`, `in-already-on-field`, `in-not-called-up`, `bench-player-on-field`, `too-many-on-field`, `starters-count`, `lineup-after-start`, `period-state`, `period-over-duration`, `period-count`, `void-ignored`). Un registro de solo añadir no debe quedar inservible porque un evento tardío, con un instante anterior, rompa una regla con retraso. Los avisos de las reglas de cambios nunca bloquean (D-10).
+
+**Puerto.** `MatchEventStore` solo tiene `append(matchId, evento)` y `list(matchId)`: no hay actualizar ni borrar, y una corrección es un evento nuevo (D-11). `append` es idempotente por id (D-12): el mismo id con el mismo contenido devuelve el registro ya guardado sin duplicarlo ni cambiar su `sequence`; el mismo id con otro contenido es un error de valor `duplicate`, nunca una excepción. `list` devuelve copias en orden de `sequence` y los partidos están aislados. `describeEventStoreContract` (en `src/application/match`) es la suite que debe pasar cada adaptador: hoy el de memoria y en la Fase 3 los de Supabase e IndexedDB.
+
+**Caso de uso.** `recordMatchEvent(almacén, matchId, evento)` lista el registro, devuelve el registro existente si llega el mismo evento otra vez (un reintento no es un duplicado), pasa `checkAppend` y solo entonces llama a `append`. Un evento rechazado no se guarda.
+
+**Capas.** El adaptador en memoria vive en `src/infrastructure/memory/` y no en `application` porque los adaptadores son infraestructura y la aplicación no puede importarla; el puerto y su contrato viven con la aplicación.
+
+## Partido en vivo (planificado; el motor es el del paso 1.3)
 
 El partido es una secuencia de eventos que solo se añaden (D-11).
 
