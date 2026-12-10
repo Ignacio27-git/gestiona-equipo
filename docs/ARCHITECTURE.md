@@ -203,7 +203,7 @@ Nada de esto está decidido. No se adelanta en ningún documento.
 
 | Tema | Se decide en |
 |---|---|
-| Acceso del navegador a Supabase (RLS, cliente o solo servidor) y cuentas de entrenadores (D-18) | Paso 1.5 |
+| Acceso del navegador a Supabase (RLS, cliente o solo servidor); cuentas de entrenadores ya cerradas en D-18 | Paso 1.5 |
 | Librería de PDF | Paso 1.10 |
 | Estrategia de caché del service worker | Paso 3.1 |
 | Raíz de composición (D-23): dónde `src/app/` ensambla los adaptadores sin importar `@/infrastructure` | Paso 1.5 |

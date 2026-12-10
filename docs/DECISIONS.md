@@ -27,7 +27,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 | D-15 | `gestorMinutosRFAF` solo como referencia de ideas | Tomada | 2026-12-03 |
 | D-16 | Estadísticas visibles para las familias | Abierta | Paso 4.2 |
 | D-17 | Foto de la ficha federativa y privacidad | Abierta | Candidatas |
-| D-18 | Cuentas de entrenadores: individuales o compartidas | Abierta | Paso 1.5 |
+| D-18 | Cuentas de entrenadores: una por entrenador | Tomada | 2026-12-10 |
 | D-19 | Solicitar permiso a la RFAF | Tomada | 2026-12-09 |
 | D-20 | Versionar `AGENTS.md` | Tomada | 2026-12-03 |
 | D-21 | Herramientas del esqueleto (paso 0.2) | Tomada | 2026-12-03 |
@@ -163,6 +163,13 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 - **Decisión.** Se reutilizan ideas, nunca código: el repositorio no tiene licencia.
 - **Alternativas descartadas.** Partir de su código.
 - **Consecuencias.** Todo el código se escribe desde cero.
+
+### D-18 · Cuentas de entrenadores: una por entrenador
+
+- **Contexto.** Abierta desde el paso 0.1 y cerrada al empezar el paso 1.5, antes de diseñar Auth y RLS. D-05 exige roles y aislamiento por equipo.
+- **Decisión.** Cada entrenador tiene su propia cuenta, dada de alta a mano por el administrador; no hay registro público (respuesta del usuario el 2026-12-10).
+- **Alternativas descartadas.** Una cuenta compartida del club: sin identidad por persona no hay aislamiento por equipo con RLS, cualquiera con la contraseña vería y editaría todos los equipos y no se podría retirar el acceso a una sola persona.
+- **Consecuencias.** RLS filtra por el usuario autenticado y su relación con cada equipo. Retirar el acceso a un entrenador no afecta a los demás. Se puede saber qué cuenta registró cada evento si más adelante hace falta.
 
 ### D-19 · Solicitar permiso a la RFAF
 
@@ -350,7 +357,6 @@ Sin resultado decidido. Cada una se cierra en el paso indicado. No se adelanta e
 |---|---|---|---|---|
 | D-16 | Estadísticas para las familias | Qué ven exactamente (minutos por jugador, goles, resultados) | Abierta | Paso 4.2 |
 | D-17 | Foto de la ficha federativa | Datos de menores: consentimiento de los padres para menores de 14 (LOPDGDD, art. 7), alojamiento en la UE, quién la ve y cuánto se conserva | Abierta | Candidatas |
-| D-18 | Cuentas de los entrenadores | Una cuenta por entrenador o una cuenta compartida del club | Abierta | Paso 1.5 |
 | D-22 | Cache Components de Next.js | El esqueleto los deja desactivados (no hay datos que cachear). Revisar si compensan cuando haya páginas de lectura, como el enlace de las familias | Abierta | Fase de familias |
 | D-23 | Raíz de composición de la aplicación | `src/app/` no puede importar `@/infrastructure`, pero alguien debe ensamblar adaptadores y casos de uso. Dónde vive esa raíz (carpeta propia, módulo de servidor en `src/application`, otra) queda por decidir. El paso 0.3 no la necesita (no toca `src/`), así que se decide al conectar la primera pieza real, en el paso 1.5 | Abierta | Paso 1.5 |
 | D-24 | Interfaz limitada a tipos del dominio | La regla actual solo deja a `src/app/` importar tipos de `@/domain`; puede ser estricta para ayudas de formato. Revisar al construir la primera interfaz | Abierta | Paso 1.6 |
