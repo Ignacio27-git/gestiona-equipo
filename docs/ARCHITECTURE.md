@@ -23,8 +23,9 @@ Las dependencias apuntan hacia dentro. Estas reglas son vinculantes.
 | Ruta | Contenido |
 |---|---|
 | `src/domain/` | Núcleo de gestión, TypeScript puro |
-| `src/domain/shared/` | Utilidades puras compartidas por el dominio: `result.ts` (`Result`, `ok`, `err`) y `deep-freeze.ts` |
-| `src/domain/team/` | Equipo, formato de partido y reglas de cambios (paso 1.1, D-31): `errors.ts`, `match-format.ts` (tipos, `FORMAT_BOUNDS`, `validateMatchFormat`), `presets.ts` (F7, F8, F11), `resolve-match-format.ts`, `team.ts` y el punto de entrada `index.ts`; cada archivo con su `*.test.ts` |
+| `src/domain/shared/` | Utilidades puras compartidas por el dominio: `result.ts` (`Result`, `ok`, `err`), `deep-freeze.ts`, `field-error.ts` (`FieldError`, `FieldPath`, `ErrorCode`: el modelo de errores común, antes en `team/errors.ts`) y `text-fields.ts` (`trimmedOrNull`, `validateId`, `validateName`, `NAME_MAX_LENGTH`) |
+| `src/domain/team/` | Equipo, formato de partido y reglas de cambios (paso 1.1, D-31; equipaciones en el paso 1.2, D-32): `kit.ts` (`Kit`, `validateKits`, `addKit`, `renameKit`, `removeKit`), `match-format.ts` (tipos, `FORMAT_BOUNDS`, `validateMatchFormat`), `presets.ts` (F7, F8, F11), `resolve-match-format.ts`, `team.ts` y el punto de entrada `index.ts`; cada archivo con su `*.test.ts`; ya no define los errores (viven en `shared`) |
+| `src/domain/player/` | Jugadores, dorsales por equipación e invitados (paso 1.2, D-32): `shirt-number.ts` (`SHIRT_NUMBER_BOUNDS`, `validateShirtNumber`), `player.ts` (`createPlayer`, `renamePlayer`, `setShirtNumber`, `clearShirtNumber`, `pruneKitNumbers`, `removeKitAndPrune`), `guest.ts` (`GuestPlayer`, `createGuest` y operaciones) y `index.ts`; cada archivo con su `*.test.ts`. Depende de `@/domain/team` y `@/domain/shared`; el equipo nunca importa de `player` |
 | `src/application/` | Casos de uso y puertos |
 | `src/infrastructure/` | Adaptadores: `supabase/`, `local-store/` (IndexedDB), `rfaf/` (solo servidor), `pdf/` |
 | `src/app/` | Rutas y UI (App Router) |
@@ -62,9 +63,20 @@ Los tests unitarios viven junto al código (`*.test.ts(x)`). En el paso 0.2 solo
 
 Todo el código vive en `src/domain/team/` y se usa solo a través de `@/domain/team`.
 
-1. El administrador elige un preset (`getFormatPreset`) o escribe un formato y llama a `createTeam({ id, name, format })`. El formato es obligatorio: no hay valor por defecto.
+1. El administrador elige un preset (`getFormatPreset`) o escribe un formato y llama a `createTeam({ id, name, format, kits })`. El formato y las equipaciones (al menos una) son obligatorios: no hay valor por defecto.
 2. `createTeam`, `renameTeam` y `changeTeamFormat` devuelven `Result<Team, FieldError[]>`: o el equipo nuevo o todos los errores de campo. Nunca lanzan ni modifican sus argumentos.
 3. Para un partido, `resolveMatchFormat(team.format, cambios?)` combina los cambios puntuales con el formato del equipo, valida el resultado con `validateMatchFormat` y devuelve una instantánea congelada. El paso 1.7 la guarda con el partido, así que editar el equipo después no cambia partidos ya creados.
+
+## Jugadores, dorsales e invitados (paso 1.2)
+
+El código vive en `src/domain/player/` (se usa a través de `@/domain/player`) y en `src/domain/team/kit.ts`. La dependencia va en un solo sentido: `player` importa de `team` y de `shared`; `team` no conoce a los jugadores.
+
+1. El equipo guarda sus equipaciones (`Team.kits`: al menos una, sin máximo, con `id` y nombre únicos). `addKit`, `renameKit` y `removeKit` devuelven un equipo nuevo.
+2. `createPlayer(team, { id, name, shirtNumbers? })` toma el `teamId` del equipo y valida cada dorsal (entero de 1 a 99, opcional) contra las equipaciones del equipo. Los dorsales son un `Record` de id de equipación a número; una clave ausente significa «sin dorsal». No se comprueba que sean únicos.
+3. `setShirtNumber` y `clearShirtNumber` reciben el equipo y rechazan a un jugador de otro equipo (`teamId` / `mismatch`).
+4. El equipo no guarda jugadores, así que quitar una equipación es una operación atómica del módulo `player`: `removeKitAndPrune(team, players, kitId)` devuelve el equipo sin la equipación y los jugadores de ese equipo sin su dorsal; los de otros equipos no cambian. Si falla, nada cambia.
+5. El invitado (`GuestPlayer`) es otro tipo: lleva `matchId` y un dorsal opcional sin equipación, no tiene equipo ni origen, y ninguna operación cambia su `matchId`. `MatchId` es un alias de `string` hasta el paso 1.7.
+6. Todas las operaciones devuelven `Result` con todos los errores de campo y no modifican sus argumentos. Los errores por equipación llevan `kitId` y los de `createTeam` sobre equipaciones llevan `index`.
 
 ## Partido en vivo (planificado)
 
