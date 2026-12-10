@@ -167,6 +167,18 @@ const forbidden: Case[] = [
     code: 'import { cookies } from "next/headers";\nexport const v = cookies;\n',
     expectedRule: IMPORT_RULE,
   },
+  {
+    name: "application source cannot import the in-memory adapter",
+    filePath: "src/application/match/x.ts",
+    code: 'import { y } from "@/infrastructure/memory/x";\nexport const v = y;\n',
+    expectedRule: IMPORT_RULE,
+  },
+  {
+    name: "application tests cannot import adapters other than the in-memory one",
+    filePath: "src/application/match/x.test.ts",
+    code: 'import { y } from "@/infrastructure/rfaf";\nexport const v = y;\n',
+    expectedRule: IMPORT_RULE,
+  },
 ];
 
 const allowed: Case[] = [
@@ -227,6 +239,18 @@ const allowed: Case[] = [
     name: "domain can import domain through the alias",
     filePath: "src/domain/a/x.ts",
     code: 'import { y } from "@/domain/b/y";\nexport const v = y;\n',
+    expectedRule: null,
+  },
+  {
+    name: "application tests can import the in-memory adapter",
+    filePath: "src/application/match/x.test.ts",
+    code: 'import { y } from "@/infrastructure/memory/x";\nexport const v = y;\n',
+    expectedRule: null,
+  },
+  {
+    name: "infrastructure/memory can import application ports",
+    filePath: "src/infrastructure/memory/x.ts",
+    code: 'import type { Y } from "@/application/match/y";\nexport type V = Y;\n',
     expectedRule: null,
   },
   {

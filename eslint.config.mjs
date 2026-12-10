@@ -79,6 +79,20 @@ const eslintConfig = defineConfig([
       layer("app", "Application must not depend on the UI layer."),
     ],
   ),
+  // Tests may wire the in-memory adapter to exercise use cases (D-33); real adapters stay off limits.
+  restrictImports(
+    ["src/application/**/*.test.ts"],
+    [
+      NO_PARENT_RELATIVE,
+      UI_LIBRARIES,
+      STORAGE_SDKS,
+      {
+        regex: "^@/infrastructure(?!/memory(/|$))",
+        message: "Application tests may only use the in-memory adapter.",
+      },
+      layer("app", "Application must not depend on the UI layer."),
+    ],
+  ),
   restrictImports(
     ["src/infrastructure/**"],
     [
