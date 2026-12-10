@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { FormMessage } from "@/app/admin/_components/FormMessage";
+import { FormMessage } from "@/app/_components/form-message/FormMessage";
 import { redirectIfRefused } from "@/app/admin/_guard";
 import { failureMessage, noticeForCode } from "@/app/admin/_messages";
 import { LinkButton } from "@/app/_components/link-button/LinkButton";

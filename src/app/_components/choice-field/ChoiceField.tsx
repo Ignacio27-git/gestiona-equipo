@@ -1,4 +1,4 @@
-type PresetFieldProps = {
+type ChoiceFieldProps = {
   name: string;
   legend: string;
   options: readonly { id: string; label: string }[];
@@ -7,7 +7,7 @@ type PresetFieldProps = {
 };
 
 /** A group of radios, one per option, each a 56px target; the checked one gets a heavier border. */
-export function PresetField({ name, legend, options, defaultValue }: PresetFieldProps) {
+export function ChoiceField({ name, legend, options, defaultValue }: ChoiceFieldProps) {
   const selected = options.some((option) => option.id === defaultValue) ? defaultValue : options[0]?.id;
   return (
     <fieldset className="flex flex-col gap-2">

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { FormMessage } from "@/app/admin/_components/FormMessage";
+import { FormMessage } from "@/app/_components/form-message/FormMessage";
 import { redirectIfRefused } from "@/app/admin/_guard";
 import { assignCoachAction, removeCoachAction } from "@/app/admin/equipos/actions";
 import { errorForCode, failureMessage, noticeForCode } from "@/app/admin/_messages";

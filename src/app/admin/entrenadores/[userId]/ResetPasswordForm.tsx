@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 
 import { resetPasswordAction, type CoachFormState } from "@/app/admin/entrenadores/actions";
-import { FormMessage } from "@/app/admin/_components/FormMessage";
+import { FormMessage } from "@/app/_components/form-message/FormMessage";
 import { ActionButton } from "@/app/_components/action-button/ActionButton";
 import { TextField } from "@/app/_components/text-field/TextField";
 
