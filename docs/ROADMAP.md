@@ -446,8 +446,9 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 **Cambio SDD.** `player-domain`
 
 **Entregables.**
-- Jugador con nombre obligatorio y dorsal por equipación; sin posiciones.
-- Invitado ligado a un único partido.
+- Equipaciones en el equipo (al menos una; añadir, renombrar y quitar), con dorsales que se podan al quitar una.
+- Jugador con nombre obligatorio y dorsal opcional (1–99) por equipación; sin posiciones.
+- Invitado ligado a un único partido, sin equipo.
 
 **Depende de.** 1.1.
 
@@ -462,14 +463,20 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 /gentle-sdd-new player-domain
 Paso 1.2 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
 Objetivo: modelo puro del jugador con dorsal por equipación e invitados por partido (D-08).
-Entregables: jugador con nombre obligatorio y un dorsal por cada equipación del equipo, sin
-posiciones; jugador invitado (de otro equipo) ligado a un único partido. Sin foto ni ficha
+Entregables: equipaciones en el equipo (al menos una; `createTeam` las exige); jugador con nombre
+obligatorio y un dorsal opcional por cada equipación del equipo, sin posiciones; jugador invitado
+(de otro equipo) ligado a un único partido. Sin foto ni ficha
 federativa (D-17 abierta). Datos de menores: solo los campos imprescindibles.
 Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
 ```
 
 **Notas:**
+- Cambio SDD `player-domain` implementado en `src/domain/player/` y `src/domain/team/kit.ts`, en la rama `feature-1-core` (7 commits por unidad de trabajo). Decisión: D-32. No se marca `[x]` hasta archivar el cambio.
+- Entregables del dominio: equipaciones en el equipo (`Team.kits`, `addKit`, `renameKit`, `removeKit`), jugador con dorsal opcional por equipación (1–99, no único), poda atómica de dorsales al quitar una equipación (`removeKitAndPrune`) e invitados de un solo partido sin equipo.
+- `createTeam` ahora exige `kits` (cambio incompatible respecto al 1.1; sin consumidores externos). El modelo de errores pasó a `src/domain/shared/field-error.ts` y los ayudantes de texto a `src/domain/shared/text-fields.ts`.
+- Tests: 266 del dominio en verde (771 en total con `pnpm test`); `pnpm lint`, `pnpm typecheck` y `pnpm build` en verde. Cada operación se probó antes de escribirse (Strict TDD).
+- Los nombres de equipación son únicos en el equipo sin distinguir mayúsculas (decisión del usuario tras el diseño; ver D-32).
 
 ---
 
@@ -1121,3 +1128,5 @@ completa, incluidos Revisar y Prompt de arranque.
 | 2026-12-09 | 0.6 | El detector de captcha por defecto deja de buscar la palabra «captcha» suelta y busca solo marcadores de widget o de desafío. | Afinado contra las páginas reales: evita falsos positivos con texto que mencione la palabra y mantiene la detección de los widgets habituales. |
 | 2026-12-09 | 0.6 | `pnpm-workspace.yaml` añade `allowBuilds` con `esbuild: false`, y `vitest.config.mts` añade `scripts/**/*.test.ts` a `include`; `node-html-parser` entra como dependencia y `tsx` como dependencia de desarrollo. | `tsx` arrastra `esbuild` y `pnpm install` fallaba con `ERR_PNPM_IGNORED_BUILDS` (el binario llega como dependencia opcional, sin necesitar el script de instalación). Las pruebas del script viven en `scripts/`. |
 | 2026-12-09 | 1.1 | El PR supera el umbral de 400 líneas y el presupuesto de 800 (unas 880 añadidas en total, de ellas unas 840 de código y tests) y se entrega como un único PR por fases de commits. Además se añadió el preset F8 y el nombre del equipo se limita a 60 caracteres. | Excepción de tamaño autorizada de antemano por el usuario (`size:exception`): el dominio con sus tests es una unidad cohesiva. F8 y el límite del nombre se acordaron durante el diseño.
+| 2026-12-10 | 1.2 | El PR supera el umbral de 400 líneas y el presupuesto de 800 (unas 1190 añadidas y 80 borradas en código y tests, unas 390 de código y 800 de tests) y se entrega como un único PR de 7 commits, uno por unidad de trabajo. La estimación del diseño era de unas 900. | Excepción de tamaño (`size:exception`) autorizada de antemano por D-01; un PR por fase. El dominio con sus tests es una unidad cohesiva y la mayor parte son tablas de casos. |
+| 2026-12-10 | 1.2 | Tras el diseño, los nombres de equipación pasan a ser únicos en el equipo (sin distinguir mayúsculas ni espacios de los extremos) y el código de repetido es `duplicate` para ids y nombres, no `duplicate-id` como decía la especificación. | Decisión del usuario sobre los nombres y reconciliación del orquestador entre especificación y diseño; ver D-32. |
