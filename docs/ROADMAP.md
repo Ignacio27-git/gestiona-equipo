@@ -624,7 +624,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
-## [ ] 1.6 · Gestión de equipos y plantilla
+## [x] 1.6 · Gestión de equipos y plantilla
 
 **Objetivo.** Primera interfaz: crear equipos, configurar formato y reglas y gestionar
 jugadores.
@@ -672,6 +672,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - Verificación final (2026-12-10, `sdd-verify`: PASS con avisos, sin críticos): `pnpm lint` y `pnpm typecheck` limpios; `pnpm test` 157 archivos y 1564 tests en verde; `pnpm test:e2e` 43 de 43 en verde contra la pila local; `pnpm test:db` 10 archivos y 167 aserciones pgTAP en verde. Una ejecución completa previa de `pnpm test` falló una vez en `layer-boundaries.test.ts` («domain cannot import react») y pasó al repetirla: inestable con carga.
 - Tamaño: el cambio entero (unidades 1 a 3 y las correcciones visuales) añade unas 6200 líneas y borra unas 170 en 118 archivos, casi todo pruebas, pgTAP y especificaciones. Ver el registro de desviaciones.
 - Documentos actualizados en la unidad 3: `docs/ROADMAP.md` (esta nota, el alcance y el prompt del paso, y el registro de desviaciones), `docs/DECISIONS.md` (D-08 enmendada, D-24 cerrada, D-32 enmendada, D-36 nueva e índice), `docs/ARCHITECTURE.md` (capa `application/team`, almacenes, funciones, rutas y mapa de carpetas) y `docs/DESIGN-ROADMAP.md` (componentes nuevos, desviaciones y resultados de la revisión visual con el MCP de Playwright).
+- Cambio SDD `team-management` archivado el 2026-12-10.
 
 ---
 
