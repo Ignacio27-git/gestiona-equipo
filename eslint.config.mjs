@@ -37,6 +37,16 @@ const RFAF_INTERNALS = {
   message: 'Use the public entry "@/infrastructure/rfaf"; the adapter internals stay private (D-06).',
 };
 
+const COMPOSITION_ONLY_FOR_UI = "Only the app layer and the proxy reach composition.";
+
+const GET_SESSION_MESSAGE =
+  "getSession() is not trusted on the server (cookies can be forged): use getClaims() or getUser() (D-25).";
+
+const GET_SESSION_RULE = {
+  selector: "CallExpression[callee.property.name='getSession']",
+  message: GET_SESSION_MESSAGE,
+};
+
 const CLOCK_MESSAGE = "The domain has no clock: receive instants as data (D-04, D-11).";
 
 const eslintConfig = defineConfig([
@@ -51,8 +61,13 @@ const eslintConfig = defineConfig([
       layer("application", "The domain depends on nothing else."),
       layer("infrastructure", "The domain depends on nothing else."),
       layer("app", "The domain depends on nothing else."),
+      layer("composition", "The domain depends on nothing else."),
     ],
   ),
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    rules: { "no-restricted-syntax": ["error", GET_SESSION_RULE] },
+  },
   {
     files: ["src/domain/**"],
     rules: {
@@ -66,6 +81,7 @@ const eslintConfig = defineConfig([
           selector: "NewExpression[callee.name='Date'][arguments.length=0]",
           message: CLOCK_MESSAGE,
         },
+        GET_SESSION_RULE,
       ],
     },
   },
@@ -77,6 +93,7 @@ const eslintConfig = defineConfig([
       STORAGE_SDKS,
       layer("infrastructure", "Application reaches adapters through ports."),
       layer("app", "Application must not depend on the UI layer."),
+      layer("composition", COMPOSITION_ONLY_FOR_UI),
     ],
   ),
   // Tests may wire the in-memory adapter to exercise use cases (D-33); real adapters stay off limits.
@@ -91,6 +108,7 @@ const eslintConfig = defineConfig([
         message: "Application tests may only use the in-memory adapter.",
       },
       layer("app", "Application must not depend on the UI layer."),
+      layer("composition", COMPOSITION_ONLY_FOR_UI),
     ],
   ),
   restrictImports(
@@ -102,14 +120,31 @@ const eslintConfig = defineConfig([
         message: "Infrastructure has no UI.",
       },
       layer("app", "Infrastructure must not depend on the UI layer."),
+      layer("composition", COMPOSITION_ONLY_FOR_UI),
+      RFAF_INTERNALS,
+    ],
+  ),
+  // Composition wires adapters into use cases for the app layer; it may use next/headers but no UI and no SDKs.
+  restrictImports(
+    ["src/composition/**"],
+    [
+      NO_PARENT_RELATIVE,
+      {
+        group: ["react", "react/*", "react-dom", "react-dom/*"],
+        message: "Composition has no UI.",
+      },
+      STORAGE_SDKS,
+      layer("app", "Composition must not depend on the UI layer."),
       RFAF_INTERNALS,
     ],
   ),
   restrictImports(["scripts/**"], [UI_LIBRARIES, RFAF_INTERNALS]),
+  // The proxy is routing code: same boundaries as the UI layer (optimistic redirects only, AS-4).
   restrictImports(
-    ["src/app/**"],
+    ["src/app/**", "src/proxy.ts"],
     [
       NO_PARENT_RELATIVE,
+      STORAGE_SDKS,
       layer("infrastructure", "Composition goes through application, not adapters."),
       { ...layer("domain", "The UI uses domain types only."), allowTypeImports: true },
     ],
