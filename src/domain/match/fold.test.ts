@@ -191,3 +191,141 @@ describe("foldMatch period limits never block", () => {
     expect(result.periods.map((period) => period.number)).toEqual([1, 2]);
   });
 });
+
+const STARTERS = ["p1", "p2", "p3", "p4", "p5", "p6", "p7"];
+const BENCH = ["b1", "b2", "b3"];
+
+const lineup = (id: string, starters: readonly string[] = STARTERS, bench: readonly string[] = BENCH): MatchEvent => ({
+  id,
+  at: 0,
+  type: "lineup-set",
+  starters,
+  bench,
+});
+const sub = (id: string, at: number, outPlayerId: string, inPlayerId: string): MatchEvent => ({
+  id,
+  at,
+  type: "substitution",
+  outPlayerId,
+  inPlayerId,
+});
+const benchAdd = (id: string, at: number, playerId: string): MatchEvent => ({
+  id,
+  at,
+  type: "bench-player-added",
+  playerId,
+});
+const benchRemove = (id: string, at: number, playerId: string): MatchEvent => ({
+  id,
+  at,
+  type: "bench-player-removed",
+  playerId,
+});
+
+const secondsOf = (result: ReturnType<typeof run>) =>
+  Object.fromEntries(result.players.map((player) => [player.playerId, player.seconds]));
+
+describe("foldMatch player minutes", () => {
+  it("puts starters on the field from the first start and credits running time", () => {
+    const result = run([lineup("l"), start("s1", 0)], 60_000);
+    expect(result.onField).toEqual(STARTERS);
+    expect(secondsOf(result)).toEqual({ p1: 60, p2: 60, p3: 60, p4: 60, p5: 60, p6: 60, p7: 60, b1: 0, b2: 0, b3: 0 });
+    expect(result.players.find((player) => player.playerId === "p1")?.stints).toEqual([{ in: 0, out: null }]);
+    expect(result.players.find((player) => player.playerId === "b1")?.stints).toEqual([]);
+  });
+
+  it("lists players in called-up order: starters, then bench", () => {
+    const result = run([lineup("l"), start("s1", 0)], 1_000);
+    expect(result.calledUp).toEqual([...STARTERS, ...BENCH]);
+    expect(result.players.map((player) => player.playerId)).toEqual([...STARTERS, ...BENCH]);
+  });
+
+  it("credits nobody before the first start", () => {
+    const result = run([lineup("l")], 600_000);
+    expect(result.onField).toEqual([]);
+    expect(secondsOf(result).p1).toBe(0);
+    expect(result.calledUp).toEqual([...STARTERS, ...BENCH]);
+  });
+
+  it("splits the time of a substitution made on a running clock", () => {
+    const result = run([lineup("l"), start("s1", 0), sub("x", 600_000, "p1", "b1"), end("e", 1_200_000)], 9_999_999);
+    expect(secondsOf(result)).toMatchObject({ p1: 600, b1: 600, p2: 1200, b2: 0 });
+    expect(result.onField).toEqual(["p2", "p3", "p4", "p5", "p6", "p7", "b1"]);
+    const stints = (id: string) => result.players.find((player) => player.playerId === id)?.stints;
+    expect(stints("p1")).toEqual([{ in: 0, out: 600_000 }]);
+    expect(stints("b1")).toEqual([{ in: 600_000, out: null }]);
+  });
+
+  it("credits nothing for a substitution made while paused", () => {
+    const events = [
+      lineup("l"),
+      start("s1", 0),
+      pause("p", 300_000),
+      sub("x", 400_000, "p1", "b1"),
+      resume("r", 500_000),
+      end("e", 800_000),
+    ];
+    const result = run(events, 0);
+    expect(secondsOf(result)).toMatchObject({ p1: 300, b1: 300, p2: 600 });
+  });
+
+  it("credits nothing for a substitution made between periods", () => {
+    const events = [
+      lineup("l"),
+      start("s1", 0),
+      end("e1", 600_000),
+      sub("x", 700_000, "p1", "b1"),
+      start("s2", 1_000_000),
+      end("e2", 1_600_000),
+    ];
+    const result = run(events, 0);
+    expect(secondsOf(result)).toMatchObject({ p1: 600, b1: 600, p2: 1200 });
+  });
+
+  it("keeps the on-field set into the next period", () => {
+    const events = [lineup("l"), start("s1", 0), sub("x", 600_000, "p1", "b1"), end("e1", 1_200_000), start("s2", 2_000_000)];
+    const result = run(events, 2_300_000);
+    expect(result.onField).toContain("b1");
+    expect(result.onField).not.toContain("p1");
+    expect(secondsOf(result)).toMatchObject({ p1: 600, b1: 900, p2: 1500 });
+  });
+
+  it("excludes a voided substitution", () => {
+    const events = [lineup("l"), start("s1", 0), sub("x", 600_000, "p1", "b1"), voidOf("v", "x", 700_000), end("e", 1_200_000)];
+    const result = run(events, 0);
+    expect(secondsOf(result)).toMatchObject({ p1: 1200, b1: 0 });
+    expect(result.onField).toContain("p1");
+  });
+
+  it("gives the same minutes for any now once the log is closed", () => {
+    const events = [lineup("l"), start("s1", 0), sub("x", 600_000, "p1", "b1"), end("e", 1_200_000)];
+    expect(run(events, 1_200_000).players).toEqual(run(events, 10 ** 12).players);
+  });
+
+  it("appends a late bench player with 0 s after the bench", () => {
+    const result = run([lineup("l"), start("s1", 0), benchAdd("a", 100_000, "late")], 200_000);
+    expect(result.calledUp).toEqual([...STARTERS, ...BENCH, "late"]);
+    expect(secondsOf(result).late).toBe(0);
+  });
+
+  it("excludes a removed bench player from the called-up list", () => {
+    const result = run([lineup("l"), start("s1", 0), benchRemove("r", 100_000, "b2")], 200_000);
+    expect(result.calledUp).toEqual([...STARTERS, "b1", "b3"]);
+    expect(result.players.map((player) => player.playerId)).not.toContain("b2");
+  });
+
+  it("keeps the minutes of a removed player who already played", () => {
+    const events = [lineup("l"), start("s1", 0), sub("x", 600_000, "p1", "b1"), benchRemove("r", 700_000, "p1")];
+    const result = run(events, 900_000);
+    expect(result.calledUp).not.toContain("p1");
+    expect(secondsOf(result).p1).toBe(600);
+  });
+
+  it("uses the last lineup before the first start without warnings", () => {
+    const second = lineup("l2", ["q1", "q2", "q3", "q4", "q5", "q6", "q7"], ["r1"]);
+    const result = run([lineup("l1"), second, start("s1", 0)], 10_000);
+    expect(result.calledUp).toEqual(["q1", "q2", "q3", "q4", "q5", "q6", "q7", "r1"]);
+    expect(result.onField).toEqual(["q1", "q2", "q3", "q4", "q5", "q6", "q7"]);
+    expect(result.warnings).toEqual([]);
+  });
+});
