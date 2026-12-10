@@ -3,6 +3,7 @@ import {
   assertNever,
   VOIDABLE_TYPES,
   isVoidable,
+  sameEventContent,
   type MatchEvent,
   type MatchEventType,
   type RecordedEvent,
@@ -85,5 +86,27 @@ describe("MatchEvent union", () => {
   it("RecordedEvent adds the store-assigned sequence", () => {
     const recorded: RecordedEvent = { id: "a", at: 5, type: "period-started", sequence: 1 };
     expect(recorded.sequence).toBe(1);
+  });
+});
+
+describe("sameEventContent", () => {
+  const lineup: MatchEvent = { id: "l", at: 5, type: "lineup-set", starters: ["a", "b"], bench: ["c"] };
+
+  it("ignores the store-assigned sequence and key order", () => {
+    const stored: RecordedEvent = { sequence: 9, bench: ["c"], starters: ["a", "b"], type: "lineup-set", at: 5, id: "l" };
+    expect(sameEventContent(stored, lineup)).toBe(true);
+    expect(sameEventContent(lineup, { ...lineup })).toBe(true);
+  });
+
+  it("detects a different field, array content or type", () => {
+    expect(sameEventContent(lineup, { ...lineup, at: 6 })).toBe(false);
+    expect(sameEventContent(lineup, { ...lineup, starters: ["b", "a"] })).toBe(false);
+    expect(sameEventContent({ id: "x", at: 1, type: "clock-paused" }, { id: "x", at: 1, type: "clock-resumed" })).toBe(false);
+    expect(
+      sameEventContent(
+        { id: "v", at: 1, type: "void", targetId: "a" },
+        { id: "v", at: 1, type: "void", targetId: "b" },
+      ),
+    ).toBe(false);
   });
 });

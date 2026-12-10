@@ -48,3 +48,14 @@ export function isVoidable(type: MatchEventType): boolean {
 export function assertNever(value: never): never {
   throw new Error(`Unexpected value: ${JSON.stringify(value)}`);
 }
+
+/** Canonical JSON of the event without its store-assigned sequence: key order is irrelevant. */
+function contentKey(event: MatchEvent | RecordedEvent): string {
+  const entries = Object.entries(event).filter(([key]) => key !== "sequence");
+  return JSON.stringify(entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+}
+
+/** True when two events say exactly the same thing; used to tell a retry from a clash on the same id. */
+export function sameEventContent(a: MatchEvent | RecordedEvent, b: MatchEvent | RecordedEvent): boolean {
+  return contentKey(a) === contentKey(b);
+}
