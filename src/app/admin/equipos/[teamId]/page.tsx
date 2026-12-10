@@ -1,0 +1,77 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+
+import { FormMessage } from "@/app/admin/_components/FormMessage";
+import { redirectIfRefused } from "@/app/admin/_guard";
+import { assignCoachAction, removeCoachAction } from "@/app/admin/equipos/actions";
+import { errorForCode, failureMessage, noticeForCode } from "@/app/admin/_messages";
+import { ActionButton } from "@/app/_components/action-button/ActionButton";
+import { LinkButton } from "@/app/_components/link-button/LinkButton";
+import { formatLabel } from "@/application/access/format-options";
+import { teamAssignmentsFor } from "@/composition";
+
+export const metadata: Metadata = { title: "Equipo · Gestiona Equipo" };
+
+export default async function TeamPage({ params, searchParams }: PageProps<"/admin/equipos/[teamId]">) {
+  const [{ teamId }, { aviso, error }] = await Promise.all([params, searchParams]);
+  const result = redirectIfRefused(await teamAssignmentsFor(teamId));
+  if (!result.ok) {
+    if (result.error.kind === "not-found") notFound();
+    return <FormMessage error={failureMessage(result.error)} />;
+  }
+  const { team, members, available } = result.value;
+
+  return (
+    <>
+      <header className="flex flex-col gap-1">
+        <h1 className="type-headline">{team.name}</h1>
+        <p className="type-body text-ink-2">{formatLabel(team.format)}</p>
+      </header>
+      <FormMessage error={errorForCode(error)} notice={noticeForCode(aviso)} />
+
+      <section className="flex flex-col gap-3">
+        <h2 className="type-title">Entrenadores</h2>
+        {members.length === 0 ? (
+          <p className="type-body text-ink-2">Este equipo todavía no tiene entrenadores.</p>
+        ) : (
+          <ul aria-label="Entrenadores del equipo" className="flex flex-col gap-3">
+            {members.map((member) => (
+              <li key={member.userId} className="flex items-center justify-between gap-3 rounded-lg border-2 border-ink bg-board px-4 py-2">
+                <span className="type-team">{member.displayName}</span>
+                <form action={removeCoachAction}>
+                  <input type="hidden" name="teamId" value={team.id} />
+                  <input type="hidden" name="userId" value={member.userId} />
+                  <ActionButton tone="outline" label="Quitar" submit />
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="type-title">Añadir entrenador</h2>
+        {available.length === 0 ? (
+          <p className="type-body text-ink-2">No hay más cuentas activas que añadir.</p>
+        ) : (
+          <ul aria-label="Cuentas que se pueden añadir" className="flex flex-col gap-3">
+            {available.map((account) => (
+              <li key={account.userId} className="flex items-center justify-between gap-3 rounded-lg border-2 border-line-strong bg-board px-4 py-2">
+                <span className="flex min-w-0 flex-col">
+                  <span className="type-team">{account.displayName}</span>
+                  <span className="type-body truncate text-ink-2">{account.email}</span>
+                </span>
+                <form action={assignCoachAction}>
+                  <input type="hidden" name="teamId" value={team.id} />
+                  <input type="hidden" name="userId" value={account.userId} />
+                  <ActionButton tone="primary" label="Añadir" submit />
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <LinkButton href="/admin/equipos" tone="outline" label="Volver" />
+    </>
+  );
+}
