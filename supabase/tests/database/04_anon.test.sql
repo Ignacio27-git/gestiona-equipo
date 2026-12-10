@@ -40,11 +40,11 @@ reset role;
 
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'app_rls'),
-  3, 'app_rls holds exactly the three helpers');
+  4, 'app_rls holds exactly the four helpers');
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app_rls' and p.prosecdef and 'search_path=""' = any (p.proconfig)),
-  3, 'every app_rls helper is security definer with an empty search_path');
+  4, 'every app_rls helper is security definer with an empty search_path');
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app_rls' and has_function_privilege('anon', p.oid, 'execute')),
@@ -56,7 +56,7 @@ select is(
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app_rls' and has_function_privilege('authenticated', p.oid, 'execute')),
-  3, 'authenticated can execute the app_rls helpers');
+  4, 'authenticated can execute the app_rls helpers');
 select is(
   (select prosecdef from pg_proc where oid = 'public.is_club_admin()'::regprocedure),
   false, 'the public wrapper is security invoker');

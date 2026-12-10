@@ -23,7 +23,9 @@ select is(
     '11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', '33333333-3333-3333-3333-333333333333')),
   3, 'one profile per new user');
 select is(
-  (select count(*)::int from app_private.club_admins), 0, 'a new user is never an admin');
+  (select count(*)::int from app_private.club_admins where user_id in (
+    '11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', '33333333-3333-3333-3333-333333333333')),
+  0, 'a new user is never an admin');
 
 select is(
   (select has_function_privilege('authenticated', 'app_private.handle_new_user()', 'execute')),
