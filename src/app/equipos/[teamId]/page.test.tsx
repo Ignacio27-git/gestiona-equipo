@@ -96,6 +96,17 @@ describe("team hub page", () => {
     expect(screen.queryByRole("group", { name: "Confirmar archivo" })).toBeNull();
   });
 
+  it("shows archived kits so they can be restored, and the duplicate-name refusal of a restore (2.7)", async () => {
+    teamDetailsFor.mockResolvedValue({ ok: true, value: { ...TEAM, archivedKits: [{ id: "k-old", name: "Retro" }] } });
+
+    await renderPage({ error: "equipacion-repetida" });
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Ya hay una equipación activa con ese nombre.");
+    const archived = screen.getByRole("list", { name: "Equipaciones archivadas" });
+    expect(within(archived).getByText("Retro")).toBeInTheDocument();
+    expect(within(archived).getByRole("button", { name: "Recuperar" })).toBeInTheDocument();
+  });
+
   it("shows the notice and the closed error codes, and nothing for an unknown one", async () => {
     teamDetailsFor.mockResolvedValue({ ok: true, value: TEAM });
 

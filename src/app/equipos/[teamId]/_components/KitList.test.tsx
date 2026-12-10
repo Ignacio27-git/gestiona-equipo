@@ -71,4 +71,38 @@ describe("KitList", () => {
     expect(screen.queryByRole("heading", { name: "Este equipo todavía no tiene equipaciones" })).toBeNull();
     expect(screen.getByLabelText("Nueva equipación")).toBeInTheDocument();
   });
+
+  it("lists the archived kits under Archivados, each with a Recuperar button (SMU-4)", () => {
+    const { container } = render(
+      <KitList teamId="t1" kits={[HOME]} archivedKits={[{ id: "k-old", name: "Retro" }, { id: "k-3rd", name: "Tercera" }]} />,
+    );
+
+    expect(screen.getByRole("heading", { name: "Archivados" })).toBeInTheDocument();
+    const archived = screen.getByRole("list", { name: "Equipaciones archivadas" });
+    const items = within(archived).getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(within(items[0]!).getByText("Retro")).toBeInTheDocument();
+    expect(within(items[1]!).getByText("Tercera")).toBeInTheDocument();
+    expect(within(items[1]!).getByRole("button", { name: "Recuperar" })).toHaveAttribute("type", "submit");
+    expect(container.querySelector('input[name="kitId"][value="k-3rd"]')).not.toBeNull();
+    expect(container.querySelectorAll('input[name="teamId"][value="t1"]').length).toBeGreaterThan(1);
+  });
+
+  it("shows no Archivados section while nothing is archived, and keeps archived kits out of the active list", () => {
+    const { unmount } = render(<KitList teamId="t1" kits={[HOME]} archivedKits={[]} />);
+    expect(screen.queryByRole("heading", { name: "Archivados" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Recuperar" })).toBeNull();
+    unmount();
+
+    render(<KitList teamId="t1" kits={[HOME]} archivedKits={[{ id: "k-old", name: "Retro" }]} />);
+    expect(within(screen.getByRole("list", { name: "Equipaciones" })).queryByText("Retro")).toBeNull();
+    expect(screen.queryByLabelText("Renombrar equipación «Retro»")).toBeNull();
+  });
+
+  it("still offers to restore when the team has no active kit left", () => {
+    render(<KitList teamId="t1" kits={[]} archivedKits={[{ id: "k-old", name: "Retro" }]} />);
+
+    expect(screen.getByRole("heading", { name: "Este equipo todavía no tiene equipaciones" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Recuperar" })).toBeInTheDocument();
+  });
 });

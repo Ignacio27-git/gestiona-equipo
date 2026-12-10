@@ -1,4 +1,4 @@
-import { addKitAction, archiveKitAction, renameKitAction } from "@/app/equipos/[teamId]/actions";
+import { addKitAction, archiveKitAction, renameKitAction, restoreKitAction } from "@/app/equipos/[teamId]/actions";
 import { NoKitsPrompt } from "@/app/equipos/[teamId]/_components/NoKitsPrompt";
 import { ActionButton } from "@/app/_components/action-button/ActionButton";
 import { LinkButton } from "@/app/_components/link-button/LinkButton";
@@ -35,7 +35,7 @@ function ArchiveConfirmation({ teamId, kit }: { teamId: string; kit: Kit }) {
  * The team's kits: rename, archive (with a confirmation step held in the URL, so it works without
  * JavaScript) and add. The last active kit cannot be archived (D-32).
  */
-export function KitList({ teamId, kits, confirmKitId }: KitListProps) {
+export function KitList({ teamId, kits, archivedKits, confirmKitId }: KitListProps) {
   const canArchive = kits.length > 1;
   return (
     <div id="equipaciones" className="flex flex-col gap-4">
@@ -71,6 +71,24 @@ export function KitList({ teamId, kits, confirmKitId }: KitListProps) {
         <TextField label="Nueva equipación" name="name" autoComplete="off" required />
         <ActionButton tone="primary" label="Añadir equipación" submit />
       </form>
+
+      {archivedKits.length === 0 ? null : (
+        <section className="flex flex-col gap-3">
+          <h2 className="type-title">Archivados</h2>
+          <ul aria-label="Equipaciones archivadas" className="flex flex-col gap-3">
+            {archivedKits.map((kit) => (
+              <li key={kit.id} className="flex items-center justify-between gap-3 rounded-lg border-2 border-line-strong bg-board px-4 py-2">
+                <span className="type-team min-w-0 break-words">{kit.name}</span>
+                <form action={restoreKitAction}>
+                  <input type="hidden" name="teamId" value={teamId} />
+                  <input type="hidden" name="kitId" value={kit.id} />
+                  <ActionButton tone="outline" label="Recuperar" submit />
+                </form>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }
