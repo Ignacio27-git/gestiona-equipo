@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+
+import { errorForCode, failureCode, failureMessage, noticeForCode } from "@/app/equipos/[teamId]/_messages";
+import type { TeamFailure } from "@/application/team/ports";
+
+const invalid = (...issues: Extract<TeamFailure, { kind: "invalid" }>["issues"][number][]): TeamFailure => ({ kind: "invalid", issues });
+
+describe("team management messages", () => {
+  it("turns every non-validation failure into a closed code and its text", () => {
+    expect(failureCode({ kind: "unauthenticated" })).toBe("sin-sesion");
+    expect(failureCode({ kind: "forbidden" })).toBe("sin-permiso");
+    expect(failureCode({ kind: "not-found" })).toBe("no-encontrado");
+    expect(failureCode({ kind: "unavailable" })).toBe("no-disponible");
+    expect(errorForCode("sin-permiso")).toBe("No tienes permiso para hacer esto.");
+    expect(errorForCode("no-encontrado")).toBe("No se ha encontrado lo que buscas.");
+    expect(failureMessage({ kind: "forbidden" })).toBe("No tienes permiso para hacer esto.");
+  });
+
+  it("maps the first validation issue to a code that names the field", () => {
+    expect(failureCode(invalid({ field: "name", code: "required" }))).toBe("nombre-obligatorio");
+    expect(failureCode(invalid({ field: "kits.name", code: "required" }))).toBe("equipacion-obligatoria");
+    expect(failureCode(invalid({ field: "kits.name", code: "duplicate", kitId: "k" }))).toBe("equipacion-repetida");
+    expect(failureCode(invalid({ field: "kits", code: "out-of-range", min: 1 }))).toBe("ultima-equipacion");
+    expect(failureCode(invalid({ field: "kitId", code: "unknown-kit" }))).toBe("sin-equipacion");
+    expect(failureCode(invalid({ field: "periods", code: "out-of-range", min: 1, max: 4 }))).toBe("periodos-invalido");
+    expect(failureCode(invalid({ field: "substitutions.maxSubstitutions", code: "unknown-kind" }))).toBe("limite-invalido");
+    expect(failureCode(invalid({ field: "matchId", code: "required" }))).toBe("datos-invalidos");
+  });
+
+  it("writes the bounds into the text of a field that has them", () => {
+    expect(errorForCode("periodos-invalido")).toBe("Periodos: un número entero entre 1 y 4.");
+    expect(errorForCode("jugadores-invalido")).toBe("Jugadores en el campo: un número entero entre 1 y 11.");
+    expect(errorForCode("minutos-invalido")).toBe("Minutos por periodo: un número entero entre 1 y 60.");
+    expect(errorForCode("ultima-equipacion")).toBe("El equipo necesita al menos una equipación activa.");
+    expect(errorForCode("equipacion-repetida")).toBe("Ya hay una equipación activa con ese nombre.");
+  });
+
+  it("never turns an unknown or malformed code into text", () => {
+    expect(errorForCode("<script>alert(1)</script>")).toBeNull();
+    expect(errorForCode("toString")).toBeNull();
+    expect(errorForCode(["sin-permiso"])).toBeNull();
+    expect(errorForCode(undefined)).toBeNull();
+  });
+
+  it("knows the notices an action can answer with", () => {
+    expect(noticeForCode("guardado")).toBe("Cambios guardados.");
+    expect(noticeForCode("creado")).toBe("Añadido correctamente.");
+    expect(noticeForCode("archivado")).toBe("Archivado. Puedes recuperarlo desde Archivados.");
+    expect(noticeForCode("recuperado")).toBe("Recuperado correctamente.");
+    expect(noticeForCode("nada")).toBeNull();
+    expect(noticeForCode(undefined)).toBeNull();
+  });
+});
