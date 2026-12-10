@@ -84,6 +84,7 @@ describe("KitList", () => {
     expect(within(items[0]!).getByText("Retro")).toBeInTheDocument();
     expect(within(items[1]!).getByText("Tercera")).toBeInTheDocument();
     expect(within(items[1]!).getByRole("button", { name: "Recuperar" })).toHaveAttribute("type", "submit");
+    expect(within(items[1]!).getByRole("button", { name: "Recuperar" })).toHaveClass("px-3");
     expect(container.querySelector('input[name="kitId"][value="k-3rd"]')).not.toBeNull();
     expect(container.querySelectorAll('input[name="teamId"][value="t1"]').length).toBeGreaterThan(1);
   });

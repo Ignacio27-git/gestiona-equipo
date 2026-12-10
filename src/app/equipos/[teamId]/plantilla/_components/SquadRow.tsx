@@ -24,7 +24,7 @@ export function SquadRow({ teamId, player, number, clash, reorder }: SquadRowPro
   return (
     <li className="flex flex-col gap-3 rounded-lg border-2 border-ink bg-board p-3">
       <div className="flex items-center gap-3">
-        <span className="type-magnet-number min-w-12 text-center [--magnet-number-size:28px]">
+        <span className="type-magnet-number w-16 shrink-0 text-center [--magnet-number-size:28px]">
           {number === undefined ? <span className="type-label text-ink-2">Sin dorsal</span> : number}
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1">

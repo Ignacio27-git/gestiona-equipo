@@ -38,7 +38,7 @@ export function SwitchField({ label, name, defaultChecked = false, hint }: Switc
         />
       </label>
       {hint ? (
-        <p id={hintId} className="type-body px-1 text-ink-2">
+        <p id={hintId} className="type-body text-ink-2">
           {hint}
         </p>
       ) : null}

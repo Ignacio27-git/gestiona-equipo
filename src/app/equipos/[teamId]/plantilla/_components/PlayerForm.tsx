@@ -51,7 +51,7 @@ export function PlayerForm({ teamId, kits, player }: PlayerFormProps) {
         <form action={archivePlayerAction}>
           <input type="hidden" name="teamId" value={teamId} />
           <input type="hidden" name="playerId" value={player.id} />
-          <ActionButton tone="outline" label="Archivar jugador" submit />
+          <ActionButton tone="outline" label="Archivar jugador" submit hug />
         </form>
       ) : null}
     </div>

@@ -158,6 +158,7 @@ describe("squad page", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Archivados" })).toBeInTheDocument();
     expect(within(archived).getByText("Paula")).toBeInTheDocument();
     expect(within(archived).getByRole("button", { name: "Recuperar a Paula" })).toHaveAttribute("type", "submit");
+    expect(within(archived).getByRole("button", { name: "Recuperar a Paula" })).toHaveClass("px-3");
     expect(within(screen.getByRole("list", { name: "Jugadores" })).queryByText("Paula")).toBeNull();
   });
 

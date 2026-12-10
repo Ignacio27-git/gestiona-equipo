@@ -82,7 +82,7 @@ export function KitList({ teamId, kits, archivedKits, confirmKitId }: KitListPro
                 <form action={restoreKitAction}>
                   <input type="hidden" name="teamId" value={teamId} />
                   <input type="hidden" name="kitId" value={kit.id} />
-                  <ActionButton tone="outline" label="Recuperar" submit />
+                  <ActionButton tone="outline" label="Recuperar" submit hug />
                 </form>
               </li>
             ))}

@@ -85,7 +85,7 @@ export default async function SquadPage({ params, searchParams }: PageProps<"/eq
                 <form action={restorePlayerAction}>
                   <input type="hidden" name="teamId" value={team.id} />
                   <input type="hidden" name="playerId" value={player.id} />
-                  <ActionButton tone="outline" label="Recuperar" submit ariaLabel={`Recuperar a ${player.name}`} />
+                  <ActionButton tone="outline" label="Recuperar" submit hug ariaLabel={`Recuperar a ${player.name}`} />
                 </form>
               </li>
             ))}

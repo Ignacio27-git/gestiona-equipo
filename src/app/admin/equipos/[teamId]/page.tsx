@@ -47,7 +47,7 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/adm
                 <form action={removeCoachAction}>
                   <input type="hidden" name="teamId" value={team.id} />
                   <input type="hidden" name="userId" value={member.userId} />
-                  <ActionButton tone="outline" label="Quitar" submit />
+                  <ActionButton tone="outline" label="Quitar" submit hug />
                 </form>
               </li>
             ))}
@@ -70,7 +70,7 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/adm
                 <form action={assignCoachAction}>
                   <input type="hidden" name="teamId" value={team.id} />
                   <input type="hidden" name="userId" value={account.userId} />
-                  <ActionButton tone="primary" label="Añadir" submit />
+                  <ActionButton tone="primary" label="Añadir" submit hug />
                 </form>
               </li>
             ))}

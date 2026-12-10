@@ -14,13 +14,23 @@ describe("SortControl", () => {
   it("offers the four orders as buttons and marks the current one", () => {
     render(<SortControl teamId="t1" sort="position" kits={[HOME]} kitId="k-home" />);
 
-    const group = screen.getByRole("group", { name: "Ordenar plantilla" });
+    const group = screen.getByRole("group", { name: "Ordenar por" });
     const buttons = within(group).getAllByRole("button");
     expect(buttons.map((button) => button.textContent)).toEqual(["Manual", "Portero primero", "Delantero primero", "Dorsal"]);
     expect(buttons.map((button) => (button as HTMLButtonElement).value)).toEqual(["manual", "posicion", "posicion-desc", "dorsal"]);
     expect(buttons.every((button) => (button as HTMLButtonElement).name === "orden")).toBe(true);
     expect(screen.getByRole("button", { name: "Portero primero" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "Manual" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("names each group with a visible label", () => {
+    render(<SortControl teamId="t1" sort="manual" kits={[HOME, AWAY]} kitId="k-home" />);
+
+    expect(screen.getByText("Ordenar por")).toBeVisible();
+    expect(screen.getByText("Ordenar por").tagName).toBe("LEGEND");
+    expect(screen.getByText("Dorsales de la equipación")).toBeVisible();
+    expect(screen.getByText("Dorsales de la equipación").tagName).toBe("LEGEND");
+    expect(screen.getByText("Dorsales de la equipación")).not.toHaveClass("sr-only");
   });
 
   it("keeps the team and the kit in the form so the choice is remembered for them", () => {

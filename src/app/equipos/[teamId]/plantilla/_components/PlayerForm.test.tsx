@@ -65,6 +65,7 @@ describe("PlayerForm", () => {
       <PlayerForm teamId="t1" kits={[HOME]} player={{ id: "p1", teamId: "t1", name: "Lucía", shirtNumbers: {} }} />,
     );
     expect(screen.getByRole("button", { name: "Archivar jugador" })).toHaveAttribute("type", "submit");
+    expect(screen.getByRole("button", { name: "Archivar jugador" })).toHaveClass("px-3");
     unmount();
 
     render(<PlayerForm teamId="t1" kits={[HOME]} />);

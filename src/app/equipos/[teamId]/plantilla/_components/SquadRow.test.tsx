@@ -47,6 +47,17 @@ describe("SquadRow", () => {
     expect(within(row).queryByText("PT")).toBeNull();
   });
 
+  it("keeps the number column the same width with or without a number, so the names line up", () => {
+    const { unmount } = renderRow();
+    const numbered = screen.getByText("7");
+    expect(numbered).toHaveClass("w-16", "shrink-0");
+    unmount();
+
+    renderRow({ number: undefined });
+    const cell = screen.getByText("Sin dorsal").parentElement;
+    expect(cell).toHaveClass("w-16", "shrink-0");
+  });
+
   it("warns, never blocks, when another player wears the same number (S-SMU-6)", () => {
     const { unmount } = renderRow({ clash: true });
     expect(screen.getByText("Dorsal repetido")).toBeInTheDocument();
