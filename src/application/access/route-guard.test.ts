@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decideAccess, sanitizeNext } from "@/application/access/route-guard";
+import { decideAccess, sanitizeNext, SESSION_EXPIRED_LOGIN } from "@/application/access/route-guard";
 
 describe("decideAccess (optimistic redirects, AS-6)", () => {
   it("sends an anonymous visitor of a protected route to login, remembering where they were going (S-AS-5)", () => {
@@ -36,6 +36,21 @@ describe("decideAccess (optimistic redirects, AS-6)", () => {
       location: "/equipos",
     });
     expect(decideAccess({ pathname: "/", search: "", authenticated: true })).toEqual({ kind: "next" });
+  });
+
+  it("shows the login screen to a visitor whose session a page found invalid, instead of looping back to my teams", () => {
+    // The Proxy only verifies the access token locally; a revoked session (password reset, deactivation)
+    // still looks authenticated to it until the token expires, while the pages ask the Auth server.
+    expect(decideAccess({ pathname: "/entrar", search: "?sesion=caducada", authenticated: true })).toEqual({ kind: "next" });
+    expect(decideAccess({ pathname: "/entrar", search: "?next=%2Fequipos&sesion=caducada", authenticated: true })).toEqual({
+      kind: "next",
+    });
+    // Only that exact marker counts.
+    expect(decideAccess({ pathname: "/entrar", search: "?sesion=otra", authenticated: true })).toEqual({
+      kind: "redirect",
+      location: "/equipos",
+    });
+    expect(SESSION_EXPIRED_LOGIN).toBe("/entrar?sesion=caducada");
   });
 });
 

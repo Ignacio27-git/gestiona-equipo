@@ -49,6 +49,6 @@ describe("my teams page", () => {
   it("sends an unauthenticated request to login instead of rendering", async () => {
     myTeams.mockResolvedValue({ ok: false, error: "unauthenticated" });
 
-    await expect(MyTeamsPage()).rejects.toThrow("NEXT_REDIRECT:/entrar");
+    await expect(MyTeamsPage()).rejects.toThrow("NEXT_REDIRECT:/entrar?sesion=caducada");
   });
 });

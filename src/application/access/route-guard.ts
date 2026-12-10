@@ -4,6 +4,13 @@ const PROTECTED_PREFIXES = ["/equipos", "/admin"] as const;
 export const LOGIN_PATH = "/entrar";
 export const MY_TEAMS_PATH = "/equipos";
 
+/**
+ * Where a page sends a visitor whose session the Auth server no longer accepts (password reset, deactivation).
+ * The Proxy only verifies the access token locally, so it still sees that visitor as authenticated until the token
+ * expires: the marker stops it from bouncing them back to my teams in a redirect loop.
+ */
+export const SESSION_EXPIRED_LOGIN = `${LOGIN_PATH}?sesion=caducada`;
+
 export type RouteDecision = { kind: "next" } | { kind: "redirect"; location: string };
 
 function isUnder(pathname: string, prefix: string): boolean {
@@ -19,7 +26,9 @@ export function decideAccess(request: {
   if (!authenticated && PROTECTED_PREFIXES.some((prefix) => isUnder(pathname, prefix))) {
     return { kind: "redirect", location: `${LOGIN_PATH}?next=${encodeURIComponent(pathname + search)}` };
   }
-  if (authenticated && pathname === LOGIN_PATH) return { kind: "redirect", location: MY_TEAMS_PATH };
+  if (authenticated && pathname === LOGIN_PATH && new URLSearchParams(search).get("sesion") !== "caducada") {
+    return { kind: "redirect", location: MY_TEAMS_PATH };
+  }
   return { kind: "next" };
 }
 

@@ -27,4 +27,13 @@ describe("login page", () => {
     const unsafe = await renderPage({ next: "//evil.example" });
     expect(unsafe.container.querySelector('input[name="next"]')).toHaveValue("/equipos");
   });
+
+  it("explains an expired session only for the exact marker the pages use", async () => {
+    const expired = await renderPage({ sesion: "caducada" });
+    expect(screen.getByRole("status")).toHaveTextContent("Tu sesión ha caducado. Vuelve a entrar.");
+    expired.unmount();
+
+    await renderPage({ sesion: "<b>x</b>" });
+    expect(screen.queryByRole("status")).toBeNull();
+  });
 });
