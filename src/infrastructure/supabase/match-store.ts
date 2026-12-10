@@ -86,7 +86,7 @@ export function createMatchStore(client: QueryClient): MatchStore {
     async archive(teamId, matchId) {
       const { data, error } = await client
         .from("matches")
-        .update({ archived_at: new Date().toISOString() })
+        .update({ archived_at: "now" })
         .eq("id", matchId)
         .eq("team_id", teamId)
         .is("archived_at", null)

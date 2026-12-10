@@ -173,7 +173,8 @@ describe("createMatchStore.archive and restore", () => {
     await matches.archive(TEAM, MATCH_ID);
 
     const values = calls[0]?.steps.find(([name]) => name === "update")?.[1] as { archived_at: unknown };
-    expect(typeof values.archived_at).toBe("string");
+    // The database clock sets the archive time (squad-store convention): the literal "now", not a client date.
+    expect(values.archived_at).toBe("now");
     expect(calls[0]?.steps).toContainEqual(["is", "archived_at", null]);
     expect(calls[0]?.steps).toContainEqual(["eq", "team_id", TEAM]);
   });
