@@ -9,6 +9,10 @@ describe("team public entry", () => {
     "validateMatchFormat",
     "getFormatPreset",
     "resolveMatchFormat",
+    "validateKits",
+    "addKit",
+    "renameKit",
+    "removeKit",
   ])("exports the function %s", (name) => {
     expect(typeof (team as Record<string, unknown>)[name]).toBe("function");
   });
@@ -20,7 +24,7 @@ describe("team public entry", () => {
   });
 
   it("works end to end through the entry point", () => {
-    const created = team.createTeam({ id: "t1", name: "Benjamín A", format: team.getFormatPreset("F7") });
+    const created = team.createTeam({ id: "t1", name: "Benjamín A", format: team.getFormatPreset("F7"), kits: [{ id: "home", name: "Home" }] });
     if (!created.ok) throw new Error("expected ok");
     const snapshot = team.resolveMatchFormat(created.value.format, { periodMinutes: 25 });
     expect(snapshot).toEqual({ ok: true, value: { ...team.FORMAT_PRESETS.F7, periodMinutes: 25 } });
