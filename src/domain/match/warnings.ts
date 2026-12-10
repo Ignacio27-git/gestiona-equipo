@@ -1,0 +1,25 @@
+import type { EventId } from "@/domain/match/events";
+
+/**
+ * Non-blocking findings of a projection. Every warning names the event that
+ * caused it and the event is applied best-effort where the semantics define it.
+ */
+export type MatchWarning = { readonly eventId: EventId } & (
+  | {
+      readonly code:
+        | "reentry"
+        | "out-not-on-field"
+        | "in-already-on-field"
+        | "in-not-called-up"
+        | "bench-player-on-field"
+        | "lineup-after-start"
+        | "period-state"
+        | "void-ignored";
+    }
+  | { readonly code: "max-substitutions"; readonly max: number; readonly count: number }
+  | { readonly code: "too-many-on-field" | "starters-count"; readonly expected: number; readonly actual: number }
+  | { readonly code: "period-over-duration"; readonly period: number; readonly limitSeconds: number }
+  | { readonly code: "period-count"; readonly period: number; readonly max: number }
+);
+
+export type MatchWarningCode = MatchWarning["code"];
