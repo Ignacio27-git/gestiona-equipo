@@ -46,10 +46,11 @@ describe("in-memory admin adapters", () => {
   it("creates teams with generated ids and finds them", async () => {
     const admin = createInMemoryAdmin();
 
-    const team = await admin.teams.create({ name: "Alevín", format: FORMAT_PRESETS.F8 });
+    const team = await admin.teams.create({ name: "Alevín", format: FORMAT_PRESETS.F8, kitName: "Home" });
 
     expect(team).toMatchObject({ name: "Alevín", format: FORMAT_PRESETS.F8 });
     expect(await admin.teams.find(team.id)).toEqual(team);
+    expect(admin.kitNameOf(team.id)).toBe("Home");
     expect(await admin.teams.find("missing")).toBeNull();
     expect(await admin.teams.listAll()).toEqual([team]);
   });

@@ -2,7 +2,7 @@ import { err, type Result } from "@/domain/shared/result";
 
 import type { Viewer } from "./viewer";
 
-export type AdminIssueField = "email" | "displayName" | "password" | "name" | "format" | "userId" | "teamId";
+export type AdminIssueField = "email" | "displayName" | "password" | "name" | "kitName" | "format" | "userId" | "teamId";
 
 export interface AdminIssue {
   readonly field: AdminIssueField;

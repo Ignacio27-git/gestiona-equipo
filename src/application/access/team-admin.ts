@@ -17,11 +17,14 @@ export function listTeams(deps: AdminDeps, viewer: Viewer | null): Promise<Admin
   return asAdmin(viewer, async () => ok((await deps.teams.listAll()).sort(byName)));
 }
 
-/** The format comes from a preset only (F7, F8, F11) and is validated by the domain before it is stored. */
+/**
+ * The format comes from a preset only (F7, F8, F11) and is validated by the domain before it is stored.
+ * A team is born with its first kit (SMU-6): the kit name is required.
+ */
 export function createTeam(
   deps: AdminDeps,
   viewer: Viewer | null,
-  input: { name: unknown; preset: unknown },
+  input: { name: unknown; preset: unknown; kitName: unknown },
 ): Promise<AdminResult<TeamSummary>> {
   return asAdmin(viewer, async () => {
     const issues: AdminIssue[] = [];
@@ -33,8 +36,12 @@ export function createTeam(
     const format = isPresetId(input.preset) ? validateMatchFormat(getFormatPreset(input.preset)) : null;
     if (format === null || !format.ok) issues.push({ field: "format", code: "invalid" });
 
-    if (issues.length > 0 || name === null || format === null || !format.ok) return invalid(...issues);
-    return ok(await deps.teams.create({ name, format: format.value }));
+    const kitName = trimmedOrNull(input.kitName);
+    if (kitName === null) issues.push({ field: "kitName", code: "required" });
+    else if (kitName.length > NAME_MAX_LENGTH) issues.push({ field: "kitName", code: "too-long", max: NAME_MAX_LENGTH });
+
+    if (issues.length > 0 || name === null || kitName === null || format === null || !format.ok) return invalid(...issues);
+    return ok(await deps.teams.create({ name, format: format.value, kitName }));
   });
 }
 

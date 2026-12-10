@@ -230,11 +230,11 @@ describe("position", () => {
   });
 
   it.each(["GK", "DEF", "MID", "FWD"] as const)("creates a player with position %s", (position) => {
-    expect(valueOf(createPlayer(team, { id: "p1", name: "Lucía", position })).position).toBe(position);
+    expect(valueOf(createPlayer(team, { id: "p1", name: "LucÃ­a", position })).position).toBe(position);
   });
 
   it("rejects an invalid position as an error on the position field", () => {
-    expect(errorsOf(createPlayer(team, { id: "p1", name: "Lucía", position: "ST" as never }))).toEqual([
+    expect(errorsOf(createPlayer(team, { id: "p1", name: "LucÃ­a", position: "ST" as never }))).toEqual([
       { field: "position", code: "out-of-range" },
     ]);
   });

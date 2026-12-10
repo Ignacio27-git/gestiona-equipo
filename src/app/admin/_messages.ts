@@ -8,6 +8,7 @@ const ISSUE_MESSAGES: Record<string, string> = {
   "displayName.required": "Escribe el nombre del entrenador.",
   "password.required": "Escribe una contraseña.",
   "name.required": "Escribe el nombre del equipo.",
+  "kitName.required": "Escribe el nombre de la primera equipación.",
   "format.invalid": "Elige un formato de partido.",
   "userId.invalid": "El entrenador no es válido.",
   "teamId.invalid": "El equipo no es válido.",

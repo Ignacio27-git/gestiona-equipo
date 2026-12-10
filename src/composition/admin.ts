@@ -73,7 +73,7 @@ export async function listAllTeams() {
   return listTeams(deps, viewer);
 }
 
-export async function createTeamFromPreset(input: { name: unknown; preset: unknown }) {
+export async function createTeamFromPreset(input: { name: unknown; preset: unknown; kitName: unknown }) {
   const { viewer, deps } = await adminRequest();
   return createTeam(deps, viewer, input);
 }

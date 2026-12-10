@@ -10,8 +10,8 @@ type Rows = PromiseLike<{ data: unknown; error: unknown }>;
 export interface TeamCatalogClient {
   from(table: "teams"): {
     select(columns: "id,name,format"): Rows & { eq(column: "id", value: string): { maybeSingle(): Rows } };
-    insert(row: { name: string; format: MatchFormat }): { select(columns: "id,name,format"): { single(): Rows } };
   };
+  rpc(fn: "create_team", args: { p_name: string; p_format: MatchFormat; p_kit_name: string }): Rows;
 }
 
 function summarize(row: unknown): TeamSummary {
@@ -35,11 +35,12 @@ export function createTeamCatalog(client: TeamCatalogClient): TeamCatalog {
     },
 
     async create(input) {
-      const { data, error } = await client
-        .from("teams")
-        .insert({ name: input.name, format: input.format })
-        .select("id,name,format")
-        .single();
+      // One RPC creates the team and its first kit in one transaction, or neither (SMU-6).
+      const { data, error } = await client.rpc("create_team", {
+        p_name: input.name,
+        p_format: input.format,
+        p_kit_name: input.kitName,
+      });
       if (error) throw new Error("Could not create the team");
       return summarize(data);
     },

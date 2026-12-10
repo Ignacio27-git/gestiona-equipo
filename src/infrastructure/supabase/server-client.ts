@@ -8,6 +8,7 @@ import type { SupabaseEnv } from "./env";
 import type { AccountsDataClient } from "./coach-accounts";
 import type { MembershipsClient } from "./memberships";
 import type { TeamCatalogClient } from "./team-catalog";
+import type { QueryClient } from "./query-types";
 import type { DirectoryClient } from "./team-directory";
 import type { ViewerClient } from "./viewer";
 
@@ -44,7 +45,8 @@ export type SessionClient = ViewerClient &
   AuthenticatorClient &
   AccountsDataClient &
   TeamCatalogClient &
-  MembershipsClient;
+  MembershipsClient &
+  QueryClient;
 
 /** Per-request client that runs as the signed-in user, so RLS applies. Never reused across requests. */
 export function createSessionClient(env: SupabaseEnv, store: CookieStore): SessionClient {

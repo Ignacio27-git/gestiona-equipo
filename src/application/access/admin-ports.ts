@@ -35,7 +35,8 @@ export interface CoachAccounts {
 export interface TeamCatalog {
   listAll(): Promise<TeamSummary[]>;
   find(teamId: string): Promise<TeamSummary | null>;
-  create(input: { name: string; format: MatchFormat }): Promise<TeamSummary>;
+  /** The team and its first kit are created together, or neither (one RPC). */
+  create(input: { name: string; format: MatchFormat; kitName: string }): Promise<TeamSummary>;
 }
 
 export interface Memberships {

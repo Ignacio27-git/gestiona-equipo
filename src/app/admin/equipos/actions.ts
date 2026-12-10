@@ -9,7 +9,7 @@ import { failureCode, failureMessage } from "@/app/admin/_messages";
 
 export type TeamFormState = {
   error: string | null;
-  values?: { name: string; preset: string };
+  values?: { name: string; preset: string; kitName: string };
 };
 
 const LIST = "/admin/equipos";
@@ -19,7 +19,7 @@ const text = (data: FormData, name: string): string => {
 };
 
 export async function createTeamAction(_previous: TeamFormState, formData: FormData): Promise<TeamFormState> {
-  const values = { name: text(formData, "name"), preset: text(formData, "preset") };
+  const values = { name: text(formData, "name"), preset: text(formData, "preset"), kitName: text(formData, "kitName") };
   const result = await createTeamFromPreset(values);
   if (!result.ok) return { error: failureMessage(result.error), values };
   redirect(`${LIST}/${result.value.id}?aviso=creado`);

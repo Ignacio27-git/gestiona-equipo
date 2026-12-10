@@ -45,7 +45,7 @@ type Deps = ReturnType<typeof setup>["deps"];
 describe("every admin team action refuses before touching a port (S-CA-1, S-CA-2)", () => {
   const actions: [string, (deps: Deps, viewer: Viewer | null) => Promise<unknown>][] = [
     ["listTeams", (deps, viewer) => listTeams(deps, viewer)],
-    ["createTeam", (deps, viewer) => createTeam(deps, viewer, { name: "Nuevo", preset: "F7" })],
+    ["createTeam", (deps, viewer) => createTeam(deps, viewer, { name: "Nuevo", preset: "F7", kitName: "Home" })],
     ["teamAssignments", (deps, viewer) => teamAssignments(deps, viewer, T1_ID)],
     ["assignCoach", (deps, viewer) => assignCoach(deps, viewer, { teamId: T1_ID, userId: LUIS_ID })],
     ["removeCoach", (deps, viewer) => removeCoach(deps, viewer, { teamId: T1_ID, userId: ANA_ID })],
@@ -84,7 +84,7 @@ describe("createTeam", () => {
   ] as const)("creates a team from the %s preset with that exact format (S-CA-7)", async (preset, players) => {
     const { deps } = setup();
 
-    const result = await createTeam(deps, ADMIN, { name: "  Prebenjamín  ", preset });
+    const result = await createTeam(deps, ADMIN, { name: "  Prebenjamín  ", preset, kitName: " Home " });
 
     expect(result.ok && result.value.name).toBe("Prebenjamín");
     expect(result.ok && result.value.format).toEqual(getFormatPreset(preset));
@@ -96,9 +96,9 @@ describe("createTeam", () => {
   it("rejects a format that is not a preset and an empty or oversized name, creating nothing (S-CA-7)", async () => {
     const { admin, deps } = setup();
 
-    const badFormat = await createTeam(deps, ADMIN, { name: "Nuevo", preset: "F9" });
-    const badName = await createTeam(deps, ADMIN, { name: "  ", preset: "F7" });
-    const longName = await createTeam(deps, ADMIN, { name: "x".repeat(61), preset: "F7" });
+    const badFormat = await createTeam(deps, ADMIN, { name: "Nuevo", preset: "F9", kitName: "Home" });
+    const badName = await createTeam(deps, ADMIN, { name: "  ", preset: "F7", kitName: "Home" });
+    const longName = await createTeam(deps, ADMIN, { name: "x".repeat(61), preset: "F7", kitName: "Home" });
 
     expect(badFormat).toEqual({ ok: false, error: { kind: "invalid", issues: [{ field: "format", code: "invalid" }] } });
     expect(badName).toEqual({ ok: false, error: { kind: "invalid", issues: [{ field: "name", code: "required" }] } });
@@ -112,10 +112,46 @@ describe("createTeam", () => {
   it("does not trust a preset id that merely looks like an object key", async () => {
     const { admin, deps } = setup();
 
-    const result = await createTeam(deps, ADMIN, { name: "Nuevo", preset: "constructor" });
+    const result = await createTeam(deps, ADMIN, { name: "Nuevo", preset: "constructor", kitName: "Home" });
 
     expect(result.ok).toBe(false);
     expect(admin.calls()).toBe(0);
+  });
+});
+
+describe("createTeam with a first kit (S-SMU-7)", () => {
+  it("creates the team together with its first kit, trimmed", async () => {
+    const { admin, deps } = setup();
+
+    const result = await createTeam(deps, ADMIN, { name: "Nuevo", preset: "F7", kitName: "  Home " });
+
+    expect(result.ok).toBe(true);
+    expect(result.ok && admin.kitNameOf(result.value.id)).toBe("Home");
+  });
+
+  it.each([
+    ["empty", "   ", { field: "kitName", code: "required" }],
+    ["missing", undefined, { field: "kitName", code: "required" }],
+    ["too long", "k".repeat(61), { field: "kitName", code: "too-long", max: 60 }],
+  ])("rejects a %s kit name and creates no team", async (_label, kitName, issue) => {
+    const { admin, deps } = setup();
+
+    const result = await createTeam(deps, ADMIN, { name: "Nuevo", preset: "F7", kitName });
+
+    expect(result).toEqual({ ok: false, error: { kind: "invalid", issues: [issue] } });
+    expect(admin.calls()).toBe(0);
+  });
+
+  it("reports the name, format and kit issues together", async () => {
+    const { deps } = setup();
+
+    const result = await createTeam(deps, ADMIN, { name: " ", preset: "F9", kitName: "" });
+
+    expect(!result.ok && result.error.kind === "invalid" && result.error.issues.map((i) => i.field)).toEqual([
+      "name",
+      "format",
+      "kitName",
+    ]);
   });
 });
 

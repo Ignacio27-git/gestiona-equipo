@@ -17,6 +17,7 @@ export interface InMemoryAdminSeed {
 export function createInMemoryAdmin(seed: InMemoryAdminSeed = {}) {
   const accountRows = new Map((seed.accounts ?? []).map((account) => [account.userId, { ...account }]));
   const teamRows = new Map((seed.teams ?? []).map((team) => [team.id, structuredClone(team)]));
+  const firstKits = new Map<string, string>();
   const members = new Set((seed.memberships ?? []).map((m) => `${m.teamId}|${m.userId}`));
   const passwords = new Map<string, string>();
   let calls = 0;
@@ -74,6 +75,7 @@ export function createInMemoryAdmin(seed: InMemoryAdminSeed = {}) {
       touch();
       const team: TeamSummary = { id: generatedId(), name: input.name, format: structuredClone(input.format) };
       teamRows.set(team.id, team);
+      firstKits.set(team.id, input.kitName);
       return structuredClone(team);
     },
   };
@@ -103,5 +105,7 @@ export function createInMemoryAdmin(seed: InMemoryAdminSeed = {}) {
     /** Last password set for the account, or `undefined` when none was set. */
     passwordOf: (userId: string) => passwords.get(userId),
     membersOf,
+    /** Name of the first kit a team was created with, or `undefined` for a seeded team. */
+    kitNameOf: (teamId: string) => firstKits.get(teamId),
   };
 }

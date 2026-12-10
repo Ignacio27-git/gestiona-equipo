@@ -34,10 +34,10 @@ describe("team actions", () => {
   it("creates a team from the chosen preset and opens it to assign coaches", async () => {
     composition.createTeamFromPreset.mockResolvedValue({ ok: true, value: { id: TEAM } });
 
-    await expect(createTeamAction({ error: null }, form({ name: "Benjamín A", preset: "F7" }))).rejects.toThrow(
+    await expect(createTeamAction({ error: null }, form({ name: "Benjamín A", preset: "F7", kitName: "Home" }))).rejects.toThrow(
       `NEXT_REDIRECT:/admin/equipos/${TEAM}?aviso=creado`,
     );
-    expect(composition.createTeamFromPreset).toHaveBeenCalledWith({ name: "Benjamín A", preset: "F7" });
+    expect(composition.createTeamFromPreset).toHaveBeenCalledWith({ name: "Benjamín A", preset: "F7", kitName: "Home" });
   });
 
   it("keeps the typed name and the chosen preset when the team is refused", async () => {
@@ -46,9 +46,9 @@ describe("team actions", () => {
       error: { kind: "invalid", issues: [{ field: "name", code: "required" }] },
     });
 
-    const state = await createTeamAction({ error: null }, form({ name: " ", preset: "F8" }));
+    const state = await createTeamAction({ error: null }, form({ name: " ", preset: "F8", kitName: "" }));
 
-    expect(state).toEqual({ error: "Escribe el nombre del equipo.", values: { name: " ", preset: "F8" } });
+    expect(state).toEqual({ error: "Escribe el nombre del equipo.", values: { name: " ", preset: "F8", kitName: "" } });
   });
 
   it("assigns and removes a coach, then shows the team again", async () => {

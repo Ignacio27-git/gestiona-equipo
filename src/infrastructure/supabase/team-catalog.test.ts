@@ -20,11 +20,11 @@ function client(options: { list?: Result; one?: Result; created?: Result }) {
             },
           });
         },
-        insert: (row: unknown) => {
-          log.push(["insert", row]);
-          return { select: (columns: string) => ({ single: async () => (log.push(["select", columns]), options.created ?? { data: null, error: null }) }) };
-        },
       };
+    },
+    rpc: async (fn: string, args: unknown) => {
+      log.push(["rpc", fn, args]);
+      return options.created ?? { data: null, error: null };
     },
   } as unknown as TeamCatalogClient;
   return { fake, log };
@@ -65,20 +65,23 @@ describe("createTeamCatalog", () => {
     );
   });
 
-  it("inserts name and format under the caller's session and returns the stored summary", async () => {
+  it("creates the team and its first kit through one RPC under the caller's session", async () => {
     const { fake, log } = client({ created: { data: row("t9", "Nuevo", FORMAT_PRESETS.F11), error: null } });
 
-    const team = await createTeamCatalog(fake).create({ name: "Nuevo", format: FORMAT_PRESETS.F11 });
+    const team = await createTeamCatalog(fake).create({ name: "Nuevo", format: FORMAT_PRESETS.F11, kitName: "Home" });
 
     expect(team).toEqual({ id: "t9", name: "Nuevo", format: FORMAT_PRESETS.F11 });
-    expect(log).toContainEqual(["insert", { name: "Nuevo", format: FORMAT_PRESETS.F11 }]);
+    expect(log).toContainEqual(["rpc", "create_team", { p_name: "Nuevo", p_format: FORMAT_PRESETS.F11, p_kit_name: "Home" }]);
   });
 
-  it("throws when RLS or the database refuses the insert", async () => {
-    const { fake } = client({ created: { data: null, error: { code: "42501" } } });
-
-    await expect(createTeamCatalog(fake).create({ name: "Nuevo", format: FORMAT_PRESETS.F7 })).rejects.toThrow(
+  it("throws when RLS or the database refuses the creation, and on a malformed answer", async () => {
+    const refused = client({ created: { data: null, error: { code: "42501" } } });
+    await expect(createTeamCatalog(refused.fake).create({ name: "Nuevo", format: FORMAT_PRESETS.F7, kitName: "Home" })).rejects.toThrow(
       "Could not create the team",
+    );
+    const malformed = client({ created: { data: { id: "t9" }, error: null } });
+    await expect(createTeamCatalog(malformed.fake).create({ name: "Nuevo", format: FORMAT_PRESETS.F7, kitName: "Home" })).rejects.toThrow(
+      "Malformed team row",
     );
   });
 });
