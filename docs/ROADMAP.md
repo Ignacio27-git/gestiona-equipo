@@ -532,7 +532,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
-## [ ] 1.4 · Goles y marcador
+## [x] 1.4 · Goles y marcador
 
 **Objetivo.** Goles propios y del rival y marcador derivado (D-13).
 
@@ -565,6 +565,8 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - `checkAppend` rechaza la atribución rota, el `minute` mal formado y el gol anterior al inicio del partido (`match-not-started`); la proyección avisa de lo demás (`clock-not-running`, `scorer-not-on-field`, `manual-minute-period`) y es total con registros guardados rotos (`goal-before-start` y `goal-ignored` ignoran el gol; `manual-minute-ignored` lo cuenta con el minuto calculado).
 - Interpretaciones del diseño que se fijaron al aplicar: el aviso `scorer-not-on-field` solo lleva el `eventId` (el diseño, que prevalece sobre la especificación, lo deja sin carga); un indicador `opponentOwnGoal` guardado que no sea booleano se trata como atribución rota; los goles se ordenan por instante y, en empate, por `sequence`.
 - Tests: 1001 en total con `pnpm test` (66 nuevos); `pnpm lint` y `pnpm typecheck` en verde. Cada comportamiento se probó antes de escribirse (Strict TDD). Los casos de gol guardado inválido se construyen directamente en el registro, porque `checkAppend` los hace inalcanzables.
+- Cambio SDD `goals` archivado. Verificación: PASS WITH WARNINGS, 0 críticos; 1001 tests en verde (935 antes del cambio), y `pnpm lint`, `pnpm typecheck` y `pnpm build` con código de salida 0 en `38a2d7e`. Las especificaciones principales quedan en Engram como `sdd/specs/match-events` y `sdd/specs/match-goals`, con la reconciliación del diseño aplicada.
+- Avisos que quedan abiertos (no son defectos): el escenario G2 (`at` no entero en un gol) solo lo cubre la validación común, sin prueba propia con un gol; y las pruebas de proyección de las tareas 3.5, 3.6 y 4.1 pasaron al llegar, sin fase RED observada.
 - Pendiente: el marcador no valida que el goleador sea del equipo o un invitado del partido; lo hará la aplicación en el paso 1.7.
 
 ---
@@ -1153,4 +1155,4 @@ completa, incluidos Revisar y Prompt de arranque.
 | 2026-12-10 | 1.3 | Interpretaciones fijadas al aplicar: `reentry` avisa solo si el formato tiene `reentry === false`; un jugador quitado del banquillo que ya jugó conserva sus minutos; `period-over-duration` usa el id del `period-started` del periodo; al añadir, una alineación se rechaza si ya hay un `period-started` en su mismo instante o antes. | El texto de la especificación no lo fijaba. Cubierto por tests unitarios; ver D-33. |
 | 2026-12-10 | 1.4 | `sameEventContent` ordena ahora las claves de los objetos anidados en cualquier profundidad (los arreglos conservan el orden). Es un cambio en `events.ts`, de un paso anterior (1.3), y va en su propio commit (`fix(match)`). | Con el `minute` anidado de un gol, un reintento con otro orden de claves se habría tomado por otro contenido y habría dado un `duplicate` falso (D-12). Aprobado por el usuario durante el diseño; ver D-34. |
 | 2026-12-10 | 1.4 | El gol en propia puerta del rival (`opponentOwnGoal: true`, sin goleador) cuenta en nuestro marcador. D-13 solo hablaba de goleador y minuto en el gol propio y de solo minuto en el rival. | Decisión del usuario durante el diseño: es una situación real en fútbol base y no tiene goleador del equipo. Amplía D-13 sin añadir goleadores del rival; ver D-34. |
-| 2026-12-10 | 1.4 | El PR supera el umbral de 400 líneas y el presupuesto de 800 (unas 910 añadidas y 15 borradas entre código, tests y documentación: unas 230 de código, 640 de tests y 45 de documentación) y se entrega como un único PR de 7 commits, uno por unidad de trabajo o parte de ella. La estimación del diseño era de 1000 a 1300. | Excepción de tamaño (`size:exception`) autorizada de antemano por D-01; un PR por fase. El modelo de goles con sus tests es una unidad cohesiva y la mayor parte son tablas de casos. |
+| 2026-12-10 | 1.4 | El PR supera el umbral de 400 líneas y el presupuesto de 800 (unas 905 añadidas y 14 borradas entre código, tests y documentación: unas 229 de código, 638 de tests y 38 de documentación) y se entrega como un único PR de 7 commits, uno por unidad de trabajo o parte de ella. La estimación del diseño era de 1000 a 1300. | Excepción de tamaño (`size:exception`) autorizada de antemano por D-01; un PR por fase. El modelo de goles con sus tests es una unidad cohesiva y la mayor parte son tablas de casos. |
