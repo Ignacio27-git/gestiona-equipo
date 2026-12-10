@@ -1,0 +1,34 @@
+import "server-only";
+
+import { listMyTeams } from "@/application/access/list-my-teams";
+import { login, logout } from "@/application/access/login";
+import type { SignInError } from "@/application/access/ports";
+import type { TeamSummary } from "@/application/access/team-summary";
+import type { Viewer } from "@/application/access/viewer";
+import type { Result } from "@/domain/shared/result";
+
+import { createRequestAccess } from "./session";
+
+export type { SignInError, TeamSummary, Viewer };
+
+/** Who is making this request, verified with the Auth server; `null` means nobody. */
+export async function currentViewer(): Promise<Viewer | null> {
+  return (await createRequestAccess()).viewers.current();
+}
+
+/** The signed-in user's teams (memberships only, admins included); `unauthenticated` without a session. */
+export async function myTeams(): Promise<Result<TeamSummary[], "unauthenticated">> {
+  const access = await createRequestAccess();
+  return listMyTeams({ directory: access.directory }, await access.viewers.current());
+}
+
+export async function signInWithPassword(input: {
+  email: unknown;
+  password: unknown;
+}): Promise<Result<void, SignInError>> {
+  return login({ authenticator: (await createRequestAccess()).authenticator }, input);
+}
+
+export async function signOutCurrentUser(): Promise<void> {
+  await logout({ authenticator: (await createRequestAccess()).authenticator });
+}
