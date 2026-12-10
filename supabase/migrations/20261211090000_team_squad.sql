@@ -122,8 +122,9 @@ begin
 end;
 $$;
 
--- Inserts (p_id null) or updates a player and replaces the numbers of the team's ACTIVE kits with p_numbers
--- ({"<kitId>": number}). Numbers of archived kits are kept. Kits must be active and belong to the team.
+-- Upserts a player (the id comes from the caller; null generates one) and replaces the numbers of the team's
+-- ACTIVE kits with p_numbers ({"<kitId>": number}). Numbers of archived kits are kept. Kits must be active and
+-- belong to the team. A new player is appended after the highest sort_order of the team.
 create function public.save_player(p_team_id uuid, p_id uuid, p_name text, p_position text, p_numbers jsonb)
 returns uuid
 language plpgsql
@@ -131,7 +132,7 @@ security invoker
 set search_path = ''
 as $$
 declare
-  v_player_id uuid := p_id;
+  v_player_id uuid := coalesce(p_id, gen_random_uuid());
   entry record;
 begin
   for entry in select key, value from pg_catalog.jsonb_each_text(coalesce(p_numbers, '{}'::jsonb)) loop
@@ -143,19 +144,14 @@ begin
     end if;
   end loop;
 
-  if v_player_id is null then
-    insert into public.players (team_id, name, position, sort_order)
+  update public.players set name = p_name, position = p_position
+  where id = v_player_id and team_id = p_team_id;
+  if not found then
+    insert into public.players (id, team_id, name, position, sort_order)
     values (
-      p_team_id, p_name, p_position,
+      v_player_id, p_team_id, p_name, p_position,
       (select coalesce(max(p.sort_order) + 1, 0) from public.players p where p.team_id = p_team_id)
-    )
-    returning id into v_player_id;
-  else
-    update public.players set name = p_name, position = p_position
-    where id = v_player_id and team_id = p_team_id;
-    if not found then
-      raise exception 'not-found' using errcode = 'P0002';
-    end if;
+    );
   end if;
 
   delete from public.player_kit_numbers n

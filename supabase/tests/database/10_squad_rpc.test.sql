@@ -1,6 +1,6 @@
 -- Squad RPCs run as the caller (security invoker): create_team, save_player, reorder_players, archive_kit.
 begin;
-select plan(19);
+select plan(20);
 
 -- coachA: member of T1. coachB: member of T2. adminX: admin only.
 insert into auth.users (id, email, raw_user_meta_data, banned_until) values
@@ -83,6 +83,10 @@ select results_eq(
 select throws_ok(
   $$select public.reorder_players('a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1', array['d2000000-0000-4000-8000-000000000002', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa']::uuid[])$$,
   'P0002', null, 'reorder_players rejects an unknown player');
+
+select lives_ok(
+  $$select public.save_player('a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1', 'd9000000-0000-4000-8000-000000000009', 'Client Id', null, '{}'::jsonb)$$,
+  'save_player inserts a new player under the id given by the caller');
 
 select throws_ok(
   $$select public.archive_kit('a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1', 'c1000000-0000-4000-8000-000000000001')$$,
