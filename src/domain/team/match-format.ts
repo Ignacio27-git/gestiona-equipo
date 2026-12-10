@@ -1,5 +1,5 @@
 import { err, ok, type Result } from "@/domain/shared/result";
-import type { FieldError } from "./errors";
+import type { FieldError } from "@/domain/shared/field-error";
 
 export type SubstitutionLimit =
   | { readonly kind: "unlimited" }

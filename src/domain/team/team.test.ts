@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getFormatPreset } from "./presets";
 import { resolveMatchFormat } from "./resolve-match-format";
 import { changeTeamFormat, createTeam, renameTeam, TEAM_NAME_MAX_LENGTH, type Team } from "./team";
-import type { FieldError } from "./errors";
+import type { FieldError } from "@/domain/shared/field-error";
 import type { MatchFormat } from "./match-format";
 
 const f7 = getFormatPreset("F7");

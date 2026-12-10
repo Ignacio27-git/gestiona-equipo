@@ -1,4 +1,4 @@
-export type { ErrorCode, FieldError, FieldPath } from "./errors";
+export type { ErrorCode, FieldError, FieldPath } from "@/domain/shared/field-error";
 export {
   FORMAT_BOUNDS,
   validateMatchFormat,

@@ -1,6 +1,6 @@
 import { deepFreeze } from "@/domain/shared/deep-freeze";
 import type { Result } from "@/domain/shared/result";
-import type { FieldError } from "./errors";
+import type { FieldError } from "@/domain/shared/field-error";
 import { validateMatchFormat, type MatchFormat, type SubstitutionRules } from "./match-format";
 
 export type MatchFormatOverride = Partial<Omit<MatchFormat, "substitutions">> & {
