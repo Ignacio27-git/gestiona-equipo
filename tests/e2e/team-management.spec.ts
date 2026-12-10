@@ -16,6 +16,7 @@ test.skip(resolveE2eTarget(process.env).remote, "team-management e2e runs agains
 // Two sign-ins in total (GoTrue allows 30 per 5 minutes per IP): one admin, one coach.
 const stamp = Date.now().toString(36);
 const TEAM = `E2E Plantilla ${stamp}`;
+const LONG_NAME = "Maximiliano Hernández-Domínguez de la Cruz Fernández";
 const COACH: Account = { email: `plantilla-${stamp}@club.test`, displayName: `E2E Plantilla ${stamp}`, password: "squad-password-1" };
 
 async function signIn(page: Page, account: Pick<Account, "email" | "password">) {
@@ -185,6 +186,39 @@ test.describe.serial("a coach manages the squad of a team the admin created", ()
     await expect(coach.getByRole("status")).toHaveText("Recuperado correctamente.");
     await expect(squadRows(coach)).toHaveCount(3);
     await expect(coach.getByRole("heading", { name: "Archivados" })).toHaveCount(0);
+  });
+
+  test("the squad screens keep thumb-sized targets and never overflow, light and dark, at 390 and 1440 (S-SMU-7)", async () => {
+    await coach.goto(squadUrl);
+    await addPlayer(coach, { name: LONG_NAME, position: "Delantero", home: "7", away: "7" });
+    await expect(squadRows(coach).filter({ hasText: LONG_NAME })).toBeVisible();
+    const editHref = await squadRows(coach).first().getByRole("link", { name: /^Editar a / }).getAttribute("href");
+
+    const screens = [squadUrl, `${squadUrl}/nuevo`, editHref as string, `/equipos/${teamId}`];
+    for (const colorScheme of ["light", "dark"] as const) {
+      await coach.emulateMedia({ colorScheme });
+      for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+        await coach.setViewportSize(size);
+        for (const url of screens) {
+          await coach.goto(url);
+          await expect(coach.getByRole("heading", { level: 1 })).toBeVisible();
+          const widths = await coach.evaluate(() => ({
+            scrollWidth: document.documentElement.scrollWidth,
+            clientWidth: document.documentElement.clientWidth,
+          }));
+          expect(widths.scrollWidth, `${url} ${colorScheme} ${size.width}`).toBeLessThanOrEqual(widths.clientWidth);
+
+          const targets = coach.locator("button, [data-tone], input[type=text]");
+          const total = await targets.count();
+          expect(total, `${url} has targets`).toBeGreaterThan(0);
+          for (let i = 0; i < total; i++) {
+            const box = await targets.nth(i).boundingBox();
+            expect(box, `${url} target ${i} has a box`).not.toBeNull();
+            expect(box!.height, `${url} target ${i} height at ${size.width}`).toBeGreaterThanOrEqual(56);
+          }
+        }
+      }
+    }
   });
 
   test("a coach is refused the format page and a team that is not theirs answers 404 (S-TFS-6)", async () => {
