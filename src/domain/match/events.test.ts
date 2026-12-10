@@ -30,6 +30,10 @@ function describeEvent(event: MatchEvent): string {
       return `${event.outPlayerId}->${event.inPlayerId}`;
     case "void":
       return `void ${event.targetId}`;
+    case "goal-scored":
+      return `goal ${event.scorer ?? "own-goal"}`;
+    case "opponent-goal-scored":
+      return "opponent goal";
     default:
       return assertNever(event);
   }
@@ -38,13 +42,29 @@ function describeEvent(event: MatchEvent): string {
 describe("VOIDABLE_TYPES", () => {
   it("lists exactly the voidable event types", () => {
     expect([...VOIDABLE_TYPES].sort()).toEqual(
-      ["clock-paused", "clock-resumed", "period-ended", "substitution", "void"].sort(),
+      [
+        "clock-paused",
+        "clock-resumed",
+        "goal-scored",
+        "opponent-goal-scored",
+        "period-ended",
+        "substitution",
+        "void",
+      ].sort(),
     );
   });
 
   it("isVoidable is true for voidable types", () => {
-    const voidable: MatchEventType[] = ["substitution", "clock-paused", "clock-resumed", "period-ended", "void"];
-    expect(voidable.map(isVoidable)).toEqual([true, true, true, true, true]);
+    const voidable: MatchEventType[] = [
+      "substitution",
+      "clock-paused",
+      "clock-resumed",
+      "period-ended",
+      "void",
+      "goal-scored",
+      "opponent-goal-scored",
+    ];
+    expect(voidable.map(isVoidable)).toEqual([true, true, true, true, true, true, true]);
   });
 
   it("isVoidable is false for lineup, period start and bench changes", () => {
@@ -65,6 +85,9 @@ describe("MatchEvent union", () => {
       { id: "g", at: 0, type: "period-ended" },
       { id: "h", at: 0, type: "substitution", outPlayerId: "p1", inPlayerId: "p3" },
       { id: "i", at: 0, type: "void", targetId: "h" },
+      { id: "j", at: 0, type: "goal-scored", scorer: "p1" },
+      { id: "k", at: 0, type: "goal-scored", opponentOwnGoal: true, minute: { period: 1, minute: 2 } },
+      { id: "l", at: 0, type: "opponent-goal-scored" },
     ];
     expect(events.map(describeEvent)).toEqual([
       "lineup 2+1",
@@ -76,6 +99,9 @@ describe("MatchEvent union", () => {
       "end",
       "p1->p3",
       "void h",
+      "goal p1",
+      "goal own-goal",
+      "opponent goal",
     ]);
   });
 

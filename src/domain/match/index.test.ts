@@ -25,7 +25,15 @@ describe("match public entry", () => {
   });
 
   it("exposes the voidable types and the minute helpers with their documented values", () => {
-    expect(match.VOIDABLE_TYPES).toEqual(["substitution", "clock-paused", "clock-resumed", "period-ended", "void"]);
+    expect(match.VOIDABLE_TYPES).toEqual([
+      "substitution",
+      "clock-paused",
+      "clock-resumed",
+      "period-ended",
+      "void",
+      "goal-scored",
+      "opponent-goal-scored",
+    ]);
     expect(match.floorMinutes(119)).toBe(1);
     expect(match.fairShareSeconds(1200, 7, 10)).toBe(840);
     expect(match.orderByLeastPlayed([{ seconds: 9 }, { seconds: 2 }])).toEqual([{ seconds: 2 }, { seconds: 9 }]);

@@ -18,6 +18,11 @@ export type FieldPath =
   | "at"
   | "targetId"
   | "playerId"
+  | "scorer"
+  | "opponentOwnGoal"
+  | "minute"
+  | "minute.period"
+  | "minute.minute"
   | "now";
 
 export type ErrorCode =
@@ -31,7 +36,9 @@ export type ErrorCode =
   | "mismatch"
   | "unknown-event"
   | "not-voidable"
-  | "next-period-started";
+  | "next-period-started"
+  | "mutually-exclusive"
+  | "match-not-started";
 
 /**
  * A single validation failure; `min`/`max` are set for `out-of-range`.

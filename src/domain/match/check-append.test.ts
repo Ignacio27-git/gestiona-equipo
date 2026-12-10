@@ -174,3 +174,77 @@ describe("checkAppend voids", () => {
     expect(checkAppend(later, voidOf("v", "sub", 110)).ok).toBe(true);
   });
 });
+
+describe("checkAppend goals", () => {
+  const goal = (id: string, at: number, extra: object = {}): MatchEvent => ({ id, at, type: "goal-scored", ...extra }) as MatchEvent;
+  const conceded = (id: string, at: number, extra: object = {}): MatchEvent =>
+    ({ id, at, type: "opponent-goal-scored", ...extra }) as MatchEvent;
+  const started = recorded([lineup("l", 0, ["a"], ["b"]), start("s1", 100)]);
+
+  it("rejects a goal when the log is empty or only holds a lineup", () => {
+    const expected = { ok: false, error: [{ field: "at", code: "match-not-started", eventId: "g" }] };
+    expect(checkAppend([], goal("g", 50, { scorer: "a" }))).toEqual(expected);
+    expect(checkAppend(recorded([lineup("l", 0, ["a"], [])]), conceded("g", 50))).toEqual(expected);
+  });
+
+  it("rejects a goal whose instant is before the first period start", () => {
+    expect(checkAppend(started, goal("g", 99, { scorer: "a" }))).toEqual({
+      ok: false,
+      error: [{ field: "at", code: "match-not-started", eventId: "g" }],
+    });
+  });
+
+  it("accepts a goal at the same instant as the start and one after it, including a guest scorer", () => {
+    expect(checkAppend(started, goal("g", 100, { scorer: "a" })).ok).toBe(true);
+    expect(checkAppend(started, goal("g2", 500, { scorer: "guest-9" })).ok).toBe(true);
+    expect(checkAppend(started, conceded("g3", 500)).ok).toBe(true);
+  });
+
+  it("accepts an opponent own goal with no scorer", () => {
+    expect(checkAppend(started, goal("g", 200, { opponentOwnGoal: true })).ok).toBe(true);
+  });
+
+  it("rejects each broken attribution", () => {
+    expect(checkAppend(started, goal("g", 200, {}))).toEqual({
+      ok: false,
+      error: [{ field: "scorer", code: "required", eventId: "g" }],
+    });
+    expect(checkAppend(started, goal("g", 200, { scorer: "  " })).ok).toBe(false);
+    expect(checkAppend(started, goal("g", 200, { scorer: "a", opponentOwnGoal: true }))).toEqual({
+      ok: false,
+      error: [{ field: "opponentOwnGoal", code: "mutually-exclusive", eventId: "g" }],
+    });
+    expect(checkAppend(started, goal("g", 200, { scorer: "a", opponentOwnGoal: "yes" }))).toEqual({
+      ok: false,
+      error: [{ field: "opponentOwnGoal", code: "not-boolean", eventId: "g" }],
+    });
+    expect(checkAppend(started, goal("g", 200, { scorer: "a", opponentOwnGoal: false })).ok).toBe(true);
+  });
+
+  it("rejects a malformed manual minute on either goal type", () => {
+    expect(checkAppend(started, goal("g", 200, { scorer: "a", minute: { period: 1, minute: 2.5 } }))).toEqual({
+      ok: false,
+      error: [{ field: "minute.minute", code: "not-integer", eventId: "g" }],
+    });
+    expect(checkAppend(started, conceded("g", 200, { minute: { period: 0, minute: 3 } }))).toEqual({
+      ok: false,
+      error: [{ field: "minute.period", code: "out-of-range", min: 1, eventId: "g" }],
+    });
+    expect(checkAppend(started, goal("g", 200, { scorer: "a", minute: { period: 2, minute: 9 } })).ok).toBe(true);
+  });
+
+  it("collects the start error together with shape errors", () => {
+    expect(checkAppend([], goal("g", 5, {}))).toEqual({
+      ok: false,
+      error: [
+        { field: "scorer", code: "required", eventId: "g" },
+        { field: "at", code: "match-not-started", eventId: "g" },
+      ],
+    });
+  });
+
+  it("keeps lineup and bench events unaffected by the started rule", () => {
+    expect(checkAppend([], lineup("l", 0, ["a"], ["b"])).ok).toBe(true);
+    expect(checkAppend([], { id: "add", at: 0, type: "bench-player-added", playerId: "z" }).ok).toBe(true);
+  });
+});

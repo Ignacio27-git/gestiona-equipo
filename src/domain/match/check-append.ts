@@ -1,5 +1,6 @@
 import type { MatchEvent, RecordedEvent } from "@/domain/match/events";
 import { isVoidable } from "@/domain/match/events";
+import { checkGoal } from "@/domain/match/goals";
 import { lockedPeriodEnd } from "@/domain/match/resolve-voids";
 import { isValidInstant } from "@/domain/match/validate-log";
 import type { FieldError } from "@/domain/shared/field-error";
@@ -37,6 +38,13 @@ function checkLineupTiming(log: readonly RecordedEvent[], event: MatchEvent): Fi
   return started ? [{ field: "eventId", code: "mismatch", eventId: event.id }] : [];
 }
 
+/** A goal needs a stored period start at or before its instant (same canonical test as the lineup rule). */
+function checkGoalTiming(log: readonly RecordedEvent[], event: MatchEvent): FieldError[] {
+  if (event.type !== "goal-scored" && event.type !== "opponent-goal-scored") return [];
+  const started = log.some((stored) => stored.type === "period-started" && stored.at <= event.at);
+  return started ? [] : [{ field: "at", code: "match-not-started", eventId: event.id }];
+}
+
 function checkVoid(log: readonly RecordedEvent[], event: MatchEvent): FieldError[] {
   if (event.type !== "void") return [];
   if (isBlank(event.targetId)) return [{ field: "targetId", code: "required", eventId: event.id }];
@@ -60,6 +68,12 @@ export function checkAppend(log: readonly RecordedEvent[], event: MatchEvent): R
   if (!isValidInstant(event.at)) {
     errors.push(isBlank(event.id) ? { field: "at", code: "not-integer" } : { field: "at", code: "not-integer", eventId: event.id });
   }
-  errors.push(...checkPlayers(event), ...checkLineupTiming(log, event), ...checkVoid(log, event));
+  errors.push(
+    ...checkPlayers(event),
+    ...checkLineupTiming(log, event),
+    ...checkGoal(event, event.id),
+    ...checkGoalTiming(log, event),
+    ...checkVoid(log, event),
+  );
   return errors.length > 0 ? err(errors) : ok(event);
 }

@@ -14,6 +14,12 @@ interface EventBase {
  * `type` and end with `assertNever`, so adding a member (e.g. step 1.9's
  * manual substitution) makes the compiler flag every reducer.
  */
+/** Manually entered goal time: 1-based period and 1-based minute within it. */
+export interface GoalMinute {
+  readonly period: number;
+  readonly minute: number;
+}
+
 export type MatchEvent = EventBase &
   (
     | { readonly type: "lineup-set"; readonly starters: readonly PlayerId[]; readonly bench: readonly PlayerId[] }
@@ -21,6 +27,14 @@ export type MatchEvent = EventBase &
     | { readonly type: "period-started" | "clock-paused" | "clock-resumed" | "period-ended" }
     | { readonly type: "substitution"; readonly outPlayerId: PlayerId; readonly inPlayerId: PlayerId }
     | { readonly type: "void"; readonly targetId: EventId }
+    | {
+        /** Our team's goal: exactly one of `scorer` or `opponentOwnGoal: true` (D-34). */
+        readonly type: "goal-scored";
+        readonly scorer?: PlayerId;
+        readonly opponentOwnGoal?: boolean;
+        readonly minute?: GoalMinute;
+      }
+    | { readonly type: "opponent-goal-scored"; readonly minute?: GoalMinute }
   );
 
 export type MatchEventType = MatchEvent["type"];
@@ -38,6 +52,8 @@ export const VOIDABLE_TYPES: readonly MatchEventType[] = [
   "clock-resumed",
   "period-ended",
   "void",
+  "goal-scored",
+  "opponent-goal-scored",
 ];
 
 export function isVoidable(type: MatchEventType): boolean {

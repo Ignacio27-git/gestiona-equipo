@@ -276,6 +276,9 @@ function applyEvent(state: FoldState, event: ActiveEvent, format: MatchFormat): 
     case "substitution":
       substitute(state, event, format);
       break;
+    case "goal-scored":
+    case "opponent-goal-scored":
+      break; // Projected in unit 3 (recordGoal).
     default:
       return assertNever(event);
   }
