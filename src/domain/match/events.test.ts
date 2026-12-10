@@ -109,4 +109,19 @@ describe("sameEventContent", () => {
       ),
     ).toBe(false);
   });
+
+  it("treats reordered keys of a nested object as the same content", () => {
+    const a = { id: "g", at: 1, type: "goal-scored", scorer: "p1", minute: { period: 1, minute: 3 } };
+    const b = { minute: { minute: 3, period: 1 }, scorer: "p1", type: "goal-scored", at: 1, id: "g" };
+    expect(sameEventContent(a as unknown as MatchEvent, b as unknown as MatchEvent)).toBe(true);
+  });
+
+  it("still detects a differing nested value and keeps array order significant", () => {
+    const a = { id: "g", at: 1, type: "goal-scored", scorer: "p1", minute: { period: 1, minute: 3 } };
+    const b = { id: "g", at: 1, type: "goal-scored", scorer: "p1", minute: { minute: 4, period: 1 } };
+    expect(sameEventContent(a as unknown as MatchEvent, b as unknown as MatchEvent)).toBe(false);
+    const lineupA = { id: "l", at: 1, type: "lineup-set", starters: [{ x: 1, y: 2 }, "b"], bench: [] };
+    const lineupB = { id: "l", at: 1, type: "lineup-set", starters: ["b", { y: 2, x: 1 }], bench: [] };
+    expect(sameEventContent(lineupA as unknown as MatchEvent, lineupB as unknown as MatchEvent)).toBe(false);
+  });
 });

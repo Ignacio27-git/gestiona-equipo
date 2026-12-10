@@ -49,10 +49,23 @@ export function assertNever(value: never): never {
   throw new Error(`Unexpected value: ${JSON.stringify(value)}`);
 }
 
-/** Canonical JSON of the event without its store-assigned sequence: key order is irrelevant. */
+/** Rebuilds a JSON value with object keys sorted at every depth; array order is kept. */
+function sortKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sortKeys);
+  if (typeof value === "object" && value !== null) {
+    return Object.fromEntries(
+      Object.entries(value)
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(([key, nested]) => [key, sortKeys(nested)]),
+    );
+  }
+  return value;
+}
+
+/** Canonical JSON of the event without its store-assigned sequence: key order is irrelevant at any depth. */
 function contentKey(event: MatchEvent | RecordedEvent): string {
-  const entries = Object.entries(event).filter(([key]) => key !== "sequence");
-  return JSON.stringify(entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+  const content = Object.fromEntries(Object.entries(event).filter(([key]) => key !== "sequence"));
+  return JSON.stringify(sortKeys(content));
 }
 
 /** True when two events say exactly the same thing; used to tell a retry from a clash on the same id. */
