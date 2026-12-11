@@ -20,6 +20,7 @@
     "db:reset": "supabase db reset",
     "db:status": "supabase status",
     "test:db": "supabase test db",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
     "rfaf:spike": "tsx scripts/rfaf-spike.ts"
   },
   "dependencies": {

@@ -3,9 +3,6 @@ import type { MatchEvent, RecordedEvent } from "@/domain/match";
 import type { MatchId } from "@/domain/match";
 import type { MatchEventStore } from "@/application/match/event-store";
 
-const MATCH = "match-1" as MatchId;
-const OTHER = "match-2" as MatchId;
-
 const start: MatchEvent = { id: "e1", at: 1_000, type: "period-started" };
 const pause: MatchEvent = { id: "e2", at: 2_000, type: "clock-paused" };
 const lineup: MatchEvent = { id: "e0", at: 0, type: "lineup-set", starters: ["a", "b"], bench: ["c"] };
@@ -16,16 +13,32 @@ function stored(result: Awaited<ReturnType<MatchEventStore["append"]>>): Recorde
 }
 
 /**
- * Reusable behavior suite every `MatchEventStore` adapter must pass (the
- * in-memory one now, Supabase and IndexedDB in later phases). `createStore`
- * returns a fresh, empty store each time.
+ * What an adapter hands the suite: an empty store, two matches the store can append to (an adapter backed by a
+ * database needs real, visible matches) and the id of a match that does not exist.
  */
-export function describeEventStoreContract(name: string, createStore: () => MatchEventStore): void {
+export interface EventStoreFixture {
+  readonly store: MatchEventStore;
+  readonly matchIds: readonly [MatchId, MatchId];
+  readonly unknownMatchId: MatchId;
+}
+
+/**
+ * Reusable behavior suite every `MatchEventStore` adapter must pass (the in-memory one, Supabase now, IndexedDB in
+ * a later phase). `createFixture` returns a fresh, empty fixture each time and may be asynchronous (it can create
+ * the matches the store needs).
+ */
+export function describeEventStoreContract(name: string, createFixture: () => Promise<EventStoreFixture>): void {
   describe(`${name} implements the MatchEventStore contract`, () => {
     let store: MatchEventStore;
+    let MATCH: MatchId;
+    let OTHER: MatchId;
+    let UNKNOWN: MatchId;
 
-    beforeEach(() => {
-      store = createStore();
+    beforeEach(async () => {
+      const fixture = await createFixture();
+      store = fixture.store;
+      [MATCH, OTHER] = fixture.matchIds;
+      UNKNOWN = fixture.unknownMatchId;
     });
 
     it("assigns sequence 1, 2, ... in append order and lists them", async () => {
@@ -75,7 +88,7 @@ export function describeEventStoreContract(name: string, createStore: () => Matc
 
     it("lists nothing for an unknown match", async () => {
       await store.append(MATCH, start);
-      expect(await store.list("unknown" as MatchId)).toEqual([]);
+      expect(await store.list(UNKNOWN)).toEqual([]);
     });
 
     it("hands out copies: changing a result never changes the store", async () => {

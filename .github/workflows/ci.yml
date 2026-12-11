@@ -64,7 +64,7 @@ jobs:
           path: test-results/
           retention-days: 7
 
-  # pgTAP tests of the schema and RLS policies against the local Supabase stack (D-26 amendment).
+  # pgTAP tests of the schema and RLS policies, then the adapter integration tests, against the local Supabase stack (D-26 amendment).
   db:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -80,3 +80,5 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:start
       - run: pnpm test:db
+      # Adapter contract suites against the same local stack (reads its status itself).
+      - run: pnpm test:integration

@@ -32,7 +32,8 @@ const E2E_COMMANDS = [
   "pnpm test:e2e",
 ];
 
-const DB_COMMANDS = ["pnpm install --frozen-lockfile", "pnpm db:start", "pnpm test:db"];
+// The integration suite runs adapters against the same local stack: it reads the stack's status itself.
+const DB_COMMANDS = ["pnpm install --frozen-lockfile", "pnpm db:start", "pnpm test:db", "pnpm test:integration"];
 
 /** Index of `needle` in `text`, or -1; used to compare the order of steps. */
 function before(text: string, first: string, second: string): boolean {
@@ -194,6 +195,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:start
       - run: pnpm test:db
+      - run: pnpm test:integration
 `;
 
 describe("ci workflow contract", () => {
