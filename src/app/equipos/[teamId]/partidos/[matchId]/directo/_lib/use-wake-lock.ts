@@ -1,11 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 /** `unsupported`: no Wake Lock API. `active`: the screen is being kept on. `released`: not held (not wanted, lost or refused). */
 export type WakeLockStatus = "unsupported" | "active" | "released";
 
 const supported = (): boolean => typeof navigator !== "undefined" && "wakeLock" in navigator;
+const noSubscription = () => () => undefined;
+// The server cannot know what the browser supports: it renders as if supported, so the first client render (which
+// reuses this snapshot while hydrating) matches it; the real support is read right after.
+const serverSupport = () => true;
 
 /**
  * Best-effort screen wake lock while the live console is in use. The browser drops the lock whenever the page is
@@ -15,7 +19,7 @@ const supported = (): boolean => typeof navigator !== "undefined" && "wakeLock" 
  */
 export function useWakeLock(wanted: boolean): WakeLockStatus {
   const [status, setStatus] = useState<WakeLockStatus>("released");
-  const isSupported = supported();
+  const isSupported = useSyncExternalStore(noSubscription, supported, serverSupport);
 
   useEffect(() => {
     if (!isSupported || !wanted) return;

@@ -1,4 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { useWakeLock } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/use-wake-lock";
@@ -133,5 +135,28 @@ describe("useWakeLock", () => {
     const late = new FakeSentinel();
     await act(async () => resolve(late));
     expect(late.release).toHaveBeenCalled();
+  });
+});
+
+describe("hydration", () => {
+  function Probe() {
+    return <p>{useWakeLock(false)}</p>;
+  }
+
+  test("the server render and the first client render agree, whatever the browser supports", async () => {
+    // The server has no Wake Lock API; the browser that hydrates the page does.
+    delete (navigator as { wakeLock?: unknown }).wakeLock;
+    const html = renderToString(<Probe />);
+    Object.defineProperty(navigator, "wakeLock", { configurable: true, value: { request } });
+
+    const container = document.createElement("div");
+    container.innerHTML = html;
+    const onRecoverableError = vi.fn();
+    await act(async () => {
+      hydrateRoot(container, <Probe />, { onRecoverableError });
+    });
+
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(container.textContent).toBe("released");
   });
 });
