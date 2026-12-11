@@ -54,4 +54,17 @@ describe("warningMessage", () => {
   it("explains a re-entry without blocking wording", () => {
     expect(warningMessage({ code: "reentry", eventId: "e" })).toBe("Este jugador ya había salido y vuelve a entrar; el formato no lo prevé.");
   });
+
+  it("explains a goal in a period that was not played as inert, not as a later-than-the-clock minute (MG7)", () => {
+    expect(warningMessage({ code: "manual-minute-period", eventId: "e", period: 2, currentPeriod: 1, max: 2 })).toBe(
+      "El periodo 2 del gol no se ha jugado o no existe (el formato tiene 2); el gol cuenta en el marcador y no se comprueba su autor.",
+    );
+  });
+
+  it("explains the two late-substitution warnings (MC3, MC4)", () => {
+    expect(warningMessage({ code: "late-substitution-clamped", eventId: "e", period: 1, minute: 30, playedSeconds: 1200 })).toContain(
+      "minuto 30 del periodo 1",
+    );
+    expect(warningMessage({ code: "late-substitution-period", eventId: "e", period: 3, max: 2 })).toContain("periodo 3");
+  });
 });

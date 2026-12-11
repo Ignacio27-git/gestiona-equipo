@@ -65,3 +65,20 @@ describe("SubstitutionBar", () => {
     expect(onConfirm).not.toHaveBeenCalled();
   });
 });
+
+describe("SubstitutionBar «when» line", () => {
+  test("a late substitution names its period and minute", () => {
+    render(<SubstitutionBar {...base} when="Periodo 1, minuto 11" onConfirm={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.getByText("Periodo 1, minuto 11")).toBeInTheDocument();
+  });
+
+  test("a live substitution has no «when» line", () => {
+    render(<SubstitutionBar {...base} onConfirm={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.queryByText(/minuto/)).not.toBeInTheDocument();
+  });
+
+  test("the focus can stay where the coach is typing", () => {
+    render(<SubstitutionBar {...base} focusOnReady={false} onConfirm={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Cambio" })).not.toHaveFocus();
+  });
+});

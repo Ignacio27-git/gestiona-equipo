@@ -30,7 +30,8 @@ const MESSAGES: Messages = {
     `El minuto ${minute} del periodo ${period} es posterior al final de lo jugado; el cambio se ha colocado al final del periodo.`,
   "late-substitution-period": ({ period, max }) =>
     `El periodo ${period} del cambio no se ha jugado o no existe (el formato tiene ${max}); el cambio no altera los minutos.`,
-  "manual-minute-period": ({ period, max }) => `El periodo ${period} del minuto indicado no existe (el formato tiene ${max}).`,
+  "manual-minute-period": ({ period, max }) =>
+    `El periodo ${period} del gol no se ha jugado o no existe (el formato tiene ${max}); el gol cuenta en el marcador y no se comprueba su autor.`,
 };
 
 export function warningMessage(warning: MatchWarning): string {

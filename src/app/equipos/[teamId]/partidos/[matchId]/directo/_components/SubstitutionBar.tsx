@@ -11,6 +11,10 @@ type SubstitutionBarProps = {
   inName: string | null;
   /** What recording this change would warn about (D-10): shown, never blocking. */
   warnings: readonly MatchWarning[];
+  /** Where a late substitution lands («Periodo 1, minuto 11»); absent for a live change. */
+  when?: string;
+  /** The complete pair takes the focus (default). A form that is still being typed in keeps it. */
+  focusOnReady?: boolean;
   disabled: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -21,13 +25,13 @@ type SubstitutionBarProps = {
  * chosen; with both chosen it names them, previews the warnings and offers «Cambio». The confirm button takes the
  * focus so a keyboard or screen-reader user finishes without any pointer (R4.9).
  */
-export function SubstitutionBar({ outName, inName, warnings, disabled, onConfirm, onCancel }: SubstitutionBarProps) {
+export function SubstitutionBar({ outName, inName, warnings, when, focusOnReady = true, disabled, onConfirm, onCancel }: SubstitutionBarProps) {
   const confirm = useRef<HTMLButtonElement>(null);
   const ready = outName !== null && inName !== null;
 
   useEffect(() => {
-    if (ready) confirm.current?.focus();
-  }, [ready]);
+    if (ready && focusOnReady) confirm.current?.focus();
+  }, [ready, focusOnReady]);
 
   if (outName === null && inName === null) return null;
 
@@ -42,6 +46,8 @@ export function SubstitutionBar({ outName, inName, warnings, disabled, onConfirm
       ) : (
         <p className="type-body font-bold">{outName === null ? "Elige ahora a un jugador del campo." : "Elige ahora a un jugador del banquillo."}</p>
       )}
+
+      {ready && when ? <p className="type-body text-ink-2">{when}</p> : null}
 
       {ready && warnings.length > 0 ? (
         <ul role="status" className="flex flex-col gap-1 border-l-4 border-marker pl-3">

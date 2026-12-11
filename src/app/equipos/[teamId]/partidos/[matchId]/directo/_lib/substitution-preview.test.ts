@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { previewSubstitution } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/substitution-preview";
+import { previewEvent, previewSubstitution } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/substitution-preview";
 import type { RecordedEvent } from "@/domain/match";
 import type { MatchFormat } from "@/domain/team";
 
@@ -51,5 +51,38 @@ describe("previewSubstitution", () => {
     });
     expect(warnings.map((warning) => warning.code)).toEqual(["max-substitutions"]);
     expect(warnings[0]).toMatchObject({ count: 2, max: 1 });
+  });
+});
+
+describe("previewEvent", () => {
+  const f = format({ reentry: true, maxSubstitutions: { kind: "unlimited" } });
+  const input = { log, roster, now: 10 * MIN, format: f };
+
+  test("a late substitution inside the played time previews no warning (MC7.1)", () => {
+    expect(previewEvent({ ...input, draft: { type: "late-substitution", outPlayerId: "a", inPlayerId: "b", minute: { period: 1, minute: 5 } } })).toEqual([]);
+  });
+
+  test("a late substitution past what was played previews the clamp warning", () => {
+    const warnings = previewEvent({ ...input, draft: { type: "late-substitution", outPlayerId: "a", inPlayerId: "b", minute: { period: 1, minute: 40 } } });
+    expect(warnings.map((warning) => warning.code)).toEqual(["late-substitution-clamped"]);
+  });
+
+  test("a late substitution in a period that was never played previews the period warning", () => {
+    const warnings = previewEvent({ ...input, draft: { type: "late-substitution", outPlayerId: "a", inPlayerId: "b", minute: { period: 2, minute: 3 } } });
+    expect(warnings.map((warning) => warning.code)).toEqual(["late-substitution-period"]);
+  });
+
+  test("a late goal by a player who was on the bench at that minute previews scorer-not-on-field, never clock-not-running", () => {
+    const warnings = previewEvent({ ...input, draft: { type: "goal-scored", scorer: "b", minute: { period: 1, minute: 5 } } });
+    expect(warnings.map((warning) => warning.code)).toEqual(["scorer-not-on-field"]);
+  });
+
+  test("a late goal by a player on the field previews nothing", () => {
+    expect(previewEvent({ ...input, draft: { type: "goal-scored", scorer: "a", minute: { period: 1, minute: 5 } } })).toEqual([]);
+  });
+
+  test("a goal entered before the kickoff previews goal-before-start", () => {
+    const warnings = previewEvent({ ...input, log: [log[0]!], draft: { type: "opponent-goal-scored" } });
+    expect(warnings.map((warning) => warning.code)).toEqual(["goal-before-start"]);
   });
 });
