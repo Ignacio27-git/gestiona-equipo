@@ -242,7 +242,9 @@ describe("LiveConsole", () => {
     renderConsole([LINEUP, START], T0 + 12 * MIN, { format });
     expect(magnet("Lola")).toHaveAttribute("data-owed");
     expect(magnet("Lola")).toHaveAccessibleName(/necesita minutos/);
-    expect(screen.getByText(/Contorno discontinuo/)).toBeInTheDocument();
+    const legend = screen.getByText(/Contorno discontinuo/);
+    expect(legend).toHaveTextContent("Contorno discontinuo y diferencia negativa");
+    expect(legend).not.toHaveTextContent(/necesita minutos/);
   });
 
   test("the minutes table lists every called-up player (R4.11)", () => {

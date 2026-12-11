@@ -341,7 +341,7 @@ test.describe.serial("a coach runs a live match", () => {
           await expect(disc).toHaveCSS("outline-style", "dashed");
           await expect(owed.nth(i).locator(".magnet-delta")).toContainText("−");
         }
-        await expect(page.getByText("Contorno discontinuo y «necesita minutos»")).toBeVisible();
+        await expect(page.getByText("Contorno discontinuo y diferencia negativa")).toBeVisible();
         await expect(page.getByText("Pantalla encendida").or(page.getByText(/pantalla/i)).first()).toBeVisible();
 
         await expectLayout(page, `console ${size.width} ${scheme}`);

@@ -202,7 +202,7 @@ export function LiveConsole({ teamId, matchId, ownName, opponent, isHome, format
             ))}
           </tbody>
         </table>
-        <p className="type-label text-ink-2">Contorno discontinuo y «necesita minutos»: al jugador le faltan minutos respecto a su reparto.</p>
+        <p className="type-label text-ink-2">Contorno discontinuo y diferencia negativa: al jugador le faltan minutos respecto a su reparto.</p>
       </section>
 
       {view.warnings.length > 0 ? (
