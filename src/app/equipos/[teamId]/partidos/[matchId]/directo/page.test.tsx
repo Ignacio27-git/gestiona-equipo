@@ -49,17 +49,26 @@ describe("live page", () => {
     notFound.mockClear();
   });
 
+  it("shows the score with the rival first when the match is played away", async () => {
+    liveMatchFor.mockResolvedValue({ ok: true, value: { ...LOADED, match: { ...MATCH, isHome: false } } });
+
+    await renderPage();
+
+    expect(screen.getByRole("group", { name: "Marcador" })).toHaveTextContent("Betis0–0Benjamín A");
+  });
+
   it("shows the clock derived from the stored instants at the render instant, the score and the players", async () => {
     liveMatchFor.mockResolvedValue({ ok: true, value: LOADED });
 
     await renderPage();
 
     expect(liveMatchFor).toHaveBeenCalledWith({ teamId: "t1", matchId: "m1" });
-    expect(screen.getByRole("heading", { level: 1, name: "Betis" })).toBeInTheDocument();
-    expect(screen.getByText("Periodo 1 de 2 · 12:30")).toBeInTheDocument();
-    expect(screen.getByText("0 - 0")).toBeInTheDocument();
-    expect(screen.getByText("Marta").closest("li")).toHaveTextContent("12'");
-    expect(screen.getByText("Lola").closest("li")).toHaveTextContent("0'");
+    expect(screen.getByRole("heading", { level: 1, name: "Benjamín A contra Betis, en directo" })).toBeInTheDocument();
+    expect(screen.getByText("12:30")).toBeInTheDocument();
+    expect(screen.getByText("Periodo 1 de 2")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Marcador" })).toHaveTextContent("Benjamín A0–0Betis");
+    expect(screen.getByRole("button", { name: /^Marta,.*12 minutos/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Lola,.*0 minutos/ })).toBeInTheDocument();
   });
 
   it("shows the score of the stored goals, with no goal buttons (S3.6)", async () => {
@@ -72,7 +81,7 @@ describe("live page", () => {
 
     await renderPage();
 
-    expect(screen.getByText("2 - 1")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Marcador" })).toHaveTextContent("Benjamín A2–1Betis");
     expect(screen.queryByRole("button", { name: /gol/i })).toBeNull();
   });
 

@@ -66,4 +66,18 @@ describe("PlayerRow", () => {
     expect(text).toHaveClass("truncate");
     expect(text.closest("td")).toHaveClass("max-w-0");
   });
+
+  test("a missing shirt number shows a dash; zero stays a number", () => {
+    const { unmount } = render(
+      <table>
+        <tbody>
+          <PlayerRow {...base} number={null} />
+        </tbody>
+      </table>,
+    );
+    expect(within(screen.getByRole("row")).getByText("–")).toBeInTheDocument();
+    unmount();
+    const row = renderRow({ number: 0 });
+    expect(within(row).getByText("0")).toBeInTheDocument();
+  });
 });

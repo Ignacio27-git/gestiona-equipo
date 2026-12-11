@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { liveMatchFor, notFound, redirect } = vi.hoisted(() => ({
@@ -11,7 +11,8 @@ const { liveMatchFor, notFound, redirect } = vi.hoisted(() => ({
   }),
 }));
 vi.mock("@/composition", () => ({ liveMatchFor }));
-vi.mock("next/navigation", () => ({ redirect, notFound }));
+vi.mock("next/navigation", () => ({ redirect, notFound, useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/app/equipos/[teamId]/partidos/[matchId]/directo/actions", () => ({ recordLiveEventAction: vi.fn() }));
 vi.mock("@/app/equipos/[teamId]/partidos/[matchId]/alineacion/actions", () => ({ addGuestAction: vi.fn() }));
 
 import LineupPage from "@/app/equipos/[teamId]/partidos/[matchId]/alineacion/page";
@@ -50,9 +51,38 @@ describe("lineup page", () => {
 
     expect(liveMatchFor).toHaveBeenCalledWith({ teamId: "t1", matchId: "m1" });
     expect(screen.getByRole("heading", { level: 1, name: "Alineación · Betis" })).toBeInTheDocument();
-    expect(screen.getByText("Marta")).toBeInTheDocument();
-    expect(screen.getByText("Pablo")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Marta, dorsal 7" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Pablo, dorsal 12, invitado" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Ir al partido en directo" })).toBeNull();
+  });
+
+  it("offers the guest form and the lineup editor with the format's starters", async () => {
+    liveMatchFor.mockResolvedValue({ ok: true, value: LOADED });
+
+    await renderPage();
+
+    expect(screen.getByRole("button", { name: "Añadir invitado" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Guardar alineación" })).toBeInTheDocument();
+    expect(screen.getByText("Titulares: 0 de 7 · Convocados: 0")).toBeInTheDocument();
+  });
+
+  it("starts the editor from the stored lineup and keeps an archived player who is in it", async () => {
+    const archived = { id: "p9", teamId: "t1", name: "Iván", shirtNumbers: {} };
+    const other = { id: "p8", teamId: "t1", name: "Rafa", shirtNumbers: {} };
+    liveMatchFor.mockResolvedValue({
+      ok: true,
+      value: {
+        ...LOADED,
+        archivedPlayers: [archived, other],
+        log: [{ id: "l", at: 1, type: "lineup-set", starters: ["p1"], bench: ["p9"], sequence: 1 }],
+      },
+    });
+
+    await renderPage();
+
+    expect(within(screen.getByRole("group", { name: "Marta, dorsal 7" })).getByRole("radio", { name: "Titular" })).toBeChecked();
+    expect(within(screen.getByRole("group", { name: "Iván, sin dorsal" })).getByRole("radio", { name: "Banquillo" })).toBeChecked();
+    expect(screen.queryByRole("group", { name: /Rafa/ })).toBeNull();
   });
 
   it("offers the live match once a lineup is set", async () => {

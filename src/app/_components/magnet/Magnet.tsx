@@ -2,7 +2,10 @@ import { DeltaBadge } from "@/app/_components/delta-badge/DeltaBadge";
 
 type MagnetProps = {
   place: "pitch" | "bench";
-  number: number;
+  /** Shirt number of the match's kit; null when the player has none (shown as a dash). */
+  number: number | null;
+  /** Lets a pointer drag find the magnet under the pointer (`data-player-id`). */
+  playerId?: string;
   name: string;
   /** Whole minutes played. */
   minutes: number;
@@ -21,10 +24,10 @@ function describeDelta(delta: number): string {
 }
 
 /** Player magnet. The ring colour is a supporting cue: the dorsal, the label and the «PT» mark carry the role. */
-export function Magnet({ place, number, name, minutes, delta, owed, goalkeeper, selected, onPress }: MagnetProps) {
+export function Magnet({ place, playerId, number, name, minutes, delta, owed, goalkeeper, selected, onPress }: MagnetProps) {
   const label = [
     name,
-    `dorsal ${number}`,
+    number === null ? "sin dorsal" : `dorsal ${number}`,
     `${minutes} minutos`,
     describeDelta(delta),
     ...(owed ? ["necesita minutos"] : []),
@@ -37,6 +40,7 @@ export function Magnet({ place, number, name, minutes, delta, owed, goalkeeper, 
       type="button"
       className="magnet"
       data-place={place}
+      data-player-id={playerId}
       data-owed={owed ? "" : undefined}
       data-gk={goalkeeper ? "" : undefined}
       aria-pressed={Boolean(selected)}
@@ -44,7 +48,7 @@ export function Magnet({ place, number, name, minutes, delta, owed, goalkeeper, 
       onClick={onPress}
     >
       <span className="magnet-disc">
-        <span className="type-magnet-number">{number}</span>
+        <span className="type-magnet-number">{number ?? "–"}</span>
         <span className="type-magnet-minutes">{`${minutes}'`}</span>
       </span>
       <span className="magnet-name type-name">{name}</span>

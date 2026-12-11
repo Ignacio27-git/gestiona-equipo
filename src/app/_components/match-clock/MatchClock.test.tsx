@@ -71,4 +71,14 @@ describe("MatchClock", () => {
     render(<MatchClock {...base} />);
     expect(screen.getByRole("button")).toHaveClass("size-16");
   });
+
+  test("a disabled clock keeps its time but its button cannot be pressed", () => {
+    const onToggle = vi.fn();
+    render(<MatchClock {...base} running={false} disabled onToggle={onToggle} />);
+    const button = screen.getByRole("button", { name: "Reanudar el reloj" });
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    expect(onToggle).not.toHaveBeenCalled();
+    expect(screen.getByText("62:05")).toBeInTheDocument();
+  });
 });

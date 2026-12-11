@@ -302,6 +302,8 @@
   /* Magnet: a button holding the disc, the name and the delta badge. */
   .magnet {
     --magnet-size: 64px;
+    /* The console drags magnets with the pointer: the browser must not take the gesture over for scrolling. */
+    touch-action: none;
     position: relative;
     display: flex;
     flex-direction: column;
