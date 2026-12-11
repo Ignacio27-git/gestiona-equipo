@@ -26,8 +26,8 @@ export type LiveMatchDeps = MatchDeps & {
 
 /**
  * Every way a live-match action can fail. `match-started`: the lineup or a guest after kickoff. `event-not-allowed`:
- * an event type the console never records (bench changes, goals). `undo-not-allowed`: a void that is not the undo
- * of the last period end. These are typed refusals, never D-10 warnings.
+ * an event type the console never records (bench changes). `undo-not-allowed`: a void that is not the undo
+ * of the last period end, a void of an effective goal or substitution, or the restore of one (AD9). These are typed refusals, never D-10 warnings.
  */
 export type LiveFailure =
   | TeamFailure

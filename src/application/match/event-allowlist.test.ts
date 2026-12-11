@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { MatchEvent, RecordedEvent } from "@/domain/match";
 
-import { checkAllowed, undoablePeriodEnd } from "./event-allowlist";
+import { checkAllowed, correctionEntries, undoablePeriodEnd } from "./event-allowlist";
 
 let sequence = 0;
 const rec = (event: MatchEvent): RecordedEvent => ({ ...event, sequence: ++sequence });
@@ -16,6 +16,13 @@ const end1: MatchEvent = { id: "pe1", at: 20, type: "period-ended" };
 const start2: MatchEvent = { id: "s2", at: 30, type: "period-started" };
 const end2: MatchEvent = { id: "pe2", at: 40, type: "period-ended" };
 const lineup: MatchEvent = { id: "l", at: 1, type: "lineup-set", starters: ["a"], bench: ["b"] };
+const goal: MatchEvent = { id: "g", at: 12, type: "goal-scored", scorer: "a" };
+const correctable: [string, MatchEvent][] = [
+  ["goal", goal],
+  ["opponent goal", { id: "og", at: 12, type: "opponent-goal-scored" }],
+  ["substitution", { id: "sb", at: 12, type: "substitution", outPlayerId: "a", inPlayerId: "b" }],
+  ["late substitution", { id: "ls", at: 50, type: "late-substitution", outPlayerId: "a", inPlayerId: "b", minute: { period: 1, minute: 3 } }],
+];
 const voidOf = (id: string, targetId: string): MatchEvent => ({ id, at: 25, type: "void", targetId });
 
 describe("checkAllowed", () => {
@@ -33,8 +40,6 @@ describe("checkAllowed", () => {
   it.each<MatchEvent>([
     { id: "x", at: 5, type: "bench-player-added", playerId: "z" },
     { id: "x", at: 5, type: "bench-player-removed", playerId: "b" },
-    { id: "x", at: 5, type: "goal-scored", scorer: "a" },
-    { id: "x", at: 5, type: "opponent-goal-scored" },
   ])("rejects $type as event-not-allowed, before and after kickoff", (event) => {
     expect(checkAllowed(log(), event)).toEqual({ ok: false, error: { kind: "event-not-allowed" } });
     expect(checkAllowed(log(lineup, start1), event)).toEqual({ ok: false, error: { kind: "event-not-allowed" } });
@@ -70,19 +75,83 @@ describe("checkAllowed", () => {
     });
 
     it.each([
-      ["a substitution", { id: "sub", at: 15, type: "substitution", outPlayerId: "a", inPlayerId: "b" } as MatchEvent],
       ["a pause", { id: "sub", at: 15, type: "clock-paused" } as MatchEvent],
-    ])("rejects the void of %s", (_name, target) => {
+      ["a resume", { id: "sub", at: 15, type: "clock-resumed" } as MatchEvent],
+      ["a period start", { id: "sub", at: 15, type: "period-started" } as MatchEvent],
+      ["a lineup", lineup],
+    ])("rejects the void of %s (MC6.6)", (_name, target) => {
       expect(checkAllowed(log(lineup, start1, target), voidOf("v", "sub"))).toEqual({
         ok: false,
         error: { kind: "undo-not-allowed" },
       });
     });
 
+    it.each(correctable)("accepts the void of an effective %s (MC6)", (_name, target) => {
+      const stored = log(lineup, start1, end1, target);
+      expect(checkAllowed(stored, voidOf("v", target.id))).toEqual({ ok: true, value: voidOf("v", target.id) });
+    });
+
+    it.each(correctable)("rejects a second void of an already voided %s, offers the restore instead", (_name, target) => {
+      const stored = log(lineup, start1, end1, target, voidOf("v1", target.id));
+      expect(checkAllowed(stored, voidOf("v2", target.id))).toEqual({ ok: false, error: { kind: "undo-not-allowed" } });
+      expect(checkAllowed(stored, voidOf("v2", "v1"))).toEqual({ ok: true, value: voidOf("v2", "v1") });
+    });
+
+    it("rejects the void of a void that is itself voided, and of a void over a non-correctable target", () => {
+      const stored = log(lineup, start1, end1, goal, voidOf("v1", "g"), voidOf("v2", "v1"));
+      expect(checkAllowed(stored, voidOf("v3", "v1")).ok).toBe(false);
+      const pause: MatchEvent = { id: "p", at: 15, type: "clock-paused" };
+      expect(checkAllowed(log(lineup, start1, pause, voidOf("v1", "p")), voidOf("v2", "v1"))).toEqual({
+        ok: false,
+        error: { kind: "undo-not-allowed" },
+      });
+    });
+
+    it("keeps refusing the restore of a voided period end that a later period locks", () => {
+      const stored = log(lineup, start1, end1, voidOf("v1", "pe1"), start2);
+      expect(checkAllowed(stored, voidOf("v2", "v1"))).toEqual({ ok: false, error: { kind: "undo-not-allowed" } });
+    });
+
+    it("admits goal voids after the match ended (LM3, LM4.1)", () => {
+      const stored = log(lineup, start1, end1, start2, end2, goal);
+      expect(checkAllowed(stored, voidOf("v", "g")).ok).toBe(true);
+      expect(checkAllowed(stored, voidOf("v", "pe1")).ok).toBe(false);
+    });
+
     it("rejects an unknown target and an already voided period end", () => {
       expect(checkAllowed(log(lineup, start1, end1), voidOf("v", "nope")).ok).toBe(false);
       expect(checkAllowed(log(lineup, start1, end1, voidOf("v1", "pe1")), voidOf("v2", "pe1")).ok).toBe(false);
     });
+  });
+});
+
+describe("admitted correction events (LM2.1)", () => {
+  it.each<MatchEvent>([
+    { id: "x", at: 5, type: "goal-scored", scorer: "a" },
+    { id: "x", at: 5, type: "goal-scored", opponentOwnGoal: true },
+    { id: "x", at: 5, type: "opponent-goal-scored" },
+    { id: "x", at: 5, type: "late-substitution", outPlayerId: "a", inPlayerId: "b", minute: { period: 1, minute: 2 } },
+  ])("accepts $type during and after the match (LM3.1)", (event) => {
+    expect(checkAllowed(log(lineup, start1), event)).toEqual({ ok: true, value: event });
+    expect(checkAllowed(log(lineup, start1, end1, start2, end2), event)).toEqual({ ok: true, value: event });
+  });
+});
+
+describe("correctionEntries", () => {
+  it("lists correctable events in canonical order with their void state", () => {
+    const [, , sub, late] = correctable.map(([, event]) => event);
+    const stored = log(lineup, start1, goal, sub!, late!, voidOf("v1", "g"), voidOf("v2", "pe-none"), end1);
+    expect(correctionEntries(stored)).toEqual([
+      { eventId: "g", type: "goal-scored", voided: true, voidTargetId: "v1" },
+      { eventId: "sb", type: "substitution", voided: false, voidTargetId: null },
+      { eventId: "ls", type: "late-substitution", voided: false, voidTargetId: null },
+    ]);
+  });
+
+  it("goes back to effective after the void is voided, and ignores non-correctable events", () => {
+    const stored = log(lineup, start1, goal, voidOf("v1", "g"), voidOf("v2", "v1"), end1);
+    expect(correctionEntries(stored)).toEqual([{ eventId: "g", type: "goal-scored", voided: false, voidTargetId: null }]);
+    expect(correctionEntries(log(lineup, start1, end1))).toEqual([]);
   });
 });
 

@@ -6,7 +6,7 @@ import type { MatchFormat } from "@/domain/team";
 
 const MIN = 60_000;
 const format = (substitutions: MatchFormat["substitutions"]): MatchFormat => ({ playersOnField: 1, periods: 2, periodMinutes: 25, substitutions });
-const roster = ["a", "b", "c"].map((id) => ({ id, name: id.toUpperCase(), number: null, goalkeeper: false }));
+const roster = ["a", "b", "c"].map((id) => ({ id, name: id.toUpperCase(), number: null, goalkeeper: false, guest: false }));
 const log: RecordedEvent[] = [
   { id: "l", at: 0, type: "lineup-set", starters: ["a"], bench: ["b", "c"], sequence: 1 },
   { id: "s", at: 0, type: "period-started", sequence: 2 },

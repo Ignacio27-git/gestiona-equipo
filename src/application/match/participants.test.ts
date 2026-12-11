@@ -57,6 +57,32 @@ describe("checkParticipants", () => {
     expect(await checkParticipants(deps, teamId, MATCH_A, sub("ghost", "p1"))).toEqual(unknown("playerId"));
   });
 
+  it("checks both players of a late substitution like a substitution (MC5)", async () => {
+    const { deps, teamId } = await setup();
+    const late = (outPlayerId: string, inPlayerId: string): MatchEvent => ({
+      id: "ls",
+      at: 1,
+      type: "late-substitution",
+      outPlayerId,
+      inPlayerId,
+      minute: { period: 1, minute: 3 },
+    });
+    expect((await checkParticipants(deps, teamId, MATCH_A, late("p1", "g-a"))).ok).toBe(true);
+    expect(await checkParticipants(deps, teamId, MATCH_A, late("p1", "g-b"))).toEqual(unknown("playerId"));
+    expect(await checkParticipants(deps, teamId, MATCH_A, late("foreign", "p1"))).toEqual(unknown("playerId"));
+  });
+
+  it("checks the scorer of a goal and skips opponent own goals and rival goals (MG3)", async () => {
+    const { deps, teamId } = await setup();
+    const goal = (extra: object): MatchEvent => ({ id: "g", at: 1, type: "goal-scored", ...extra });
+    expect((await checkParticipants(deps, teamId, MATCH_A, goal({ scorer: "g-a" }))).ok).toBe(true);
+    expect(await checkParticipants(deps, teamId, MATCH_A, goal({ scorer: "g-b" }))).toEqual(unknown("scorer"));
+    expect(await checkParticipants(deps, teamId, MATCH_A, goal({ scorer: "foreign" }))).toEqual(unknown("scorer"));
+    expect((await checkParticipants(deps, teamId, MATCH_A, goal({ opponentOwnGoal: true }))).ok).toBe(true);
+    const rival: MatchEvent = { id: "o", at: 1, type: "opponent-goal-scored" };
+    expect((await checkParticipants(deps, teamId, MATCH_A, rival)).ok).toBe(true);
+  });
+
   it("does not look at events without players", async () => {
     const { deps, teamId } = await setup();
     const event: MatchEvent = { id: "e", at: 1, type: "period-started" };

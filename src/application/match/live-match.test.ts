@@ -88,8 +88,8 @@ describe("recordLiveEvent", () => {
     const { s, match } = await withPlayers("a");
 
     for (const event of [
-      { id: "g", at: 1, type: "goal-scored", scorer: "a" },
       { id: "b", at: 1, type: "bench-player-added", playerId: "a" },
+      { id: "b2", at: 1, type: "bench-player-removed", playerId: "a" },
     ]) {
       expect(await record(s, match, event)).toEqual({ ok: false, error: { kind: "event-not-allowed" } });
     }
@@ -133,6 +133,112 @@ describe("recordLiveEvent", () => {
     expect((await record(s, match, { ...lineup, bench: ["g1"] })).ok).toBe(true);
     expect((await record(s, match, start)).ok).toBe(true);
     expect((await record(s, match, { id: "sub", at: 3_000, type: "substitution", outPlayerId: "a", inPlayerId: "g1" })).ok).toBe(true);
+  });
+
+  describe("goals, late substitutions and corrections (step 1.9)", () => {
+    /** Plays every period of the frozen format, so the match has ended implicitly (not archived). */
+    async function endedMatch(s: Setup, match: Match) {
+      await record(s, match, lineup);
+      for (let period = 1; period <= match.format.periods; period += 1) {
+        const base = period * 100_000;
+        await record(s, match, { id: `s${period}`, at: base, type: "period-started" });
+        await record(s, match, { id: `e${period}`, at: base + 50_000, type: "period-ended" });
+      }
+    }
+    const refused = (kind: string) => ({ ok: false, error: { kind } });
+
+    it("stores goals, rival goals and late substitutions, live and after the end (LM2.1, LM3.1)", async () => {
+      const { s, match } = await withPlayers("a", "b");
+      await record(s, match, lineup);
+      await record(s, match, start);
+      expect((await record(s, match, { id: "g1", at: 3_000, type: "goal-scored", scorer: "a" })).ok).toBe(true);
+      await record(s, match, { id: "e1", at: 50_000, type: "period-ended" });
+      for (let period = 2; period <= match.format.periods; period += 1) {
+        await record(s, match, { id: `s${period}`, at: period * 100_000, type: "period-started" });
+        await record(s, match, { id: `e${period}`, at: period * 100_000 + 50_000, type: "period-ended" });
+      }
+
+      const late = [
+        { id: "g2", at: 900_000_000, type: "goal-scored", scorer: "b", minute: { period: 1, minute: 3 } },
+        { id: "g3", at: 900_000_001, type: "goal-scored", opponentOwnGoal: true },
+        { id: "o1", at: 900_000_002, type: "opponent-goal-scored" },
+        { id: "ls", at: 900_000_003, type: "late-substitution", outPlayerId: "a", inPlayerId: "b", minute: { period: 1, minute: 5 } },
+      ];
+      for (const event of late) expect((await record(s, match, event)).ok).toBe(true);
+      expect((await s.events.list(match.id)).map((e) => e.id)).toEqual(expect.arrayContaining(["g1", "g2", "g3", "o1", "ls"]));
+    });
+
+    it("refuses a goal whose scorer is a foreign guest, a player of another team or unknown (MG3.1)", async () => {
+      const { s, match } = await withPlayers("a");
+      const other = await newMatch(s, "Sevilla");
+      await s.guests.add(s.teamId, { id: "g-other", name: "Lola", matchId: other.id });
+      for (const scorer of ["g-other", "ghost"]) {
+        expect(await record(s, match, { id: `g-${scorer}`, at: 1, type: "goal-scored", scorer })).toMatchObject({
+          ok: false,
+          error: { kind: "invalid", issues: [{ field: "scorer", code: "unknown-player" }] },
+        });
+      }
+      expect(await s.events.list(match.id)).toEqual([]);
+    });
+
+    it("refuses a goal with neither scorer nor opponentOwnGoal, and accepts a guest scorer (MG3.2, MG3.3)", async () => {
+      const { s, match } = await withPlayers("a", "b");
+      await s.guests.add(s.teamId, { id: "g1", name: "Pablo", matchId: match.id });
+      await record(s, match, lineup);
+      await record(s, match, start);
+      expect(await record(s, match, { id: "g0", at: 3_000, type: "goal-scored" })).toMatchObject({
+        ok: false,
+        error: { kind: "invalid", issues: [{ field: "scorer", code: "required" }] },
+      });
+      expect((await record(s, match, { id: "g1", at: 3_000, type: "goal-scored", scorer: "g1" })).ok).toBe(true);
+      expect(await s.events.list(match.id)).toHaveLength(3);
+    });
+
+    it("refuses a late substitution naming a foreign player, and an invalid minute", async () => {
+      const { s, match } = await withPlayers("a");
+      const minute = { period: 1, minute: 2 };
+      expect(await record(s, match, { id: "x", at: 1, type: "late-substitution", outPlayerId: "a", inPlayerId: "ghost", minute })).toMatchObject({
+        ok: false,
+        error: { kind: "invalid", issues: [{ field: "playerId", code: "unknown-player" }] },
+      });
+      expect(await record(s, match, { id: "y", at: 1, type: "late-substitution", outPlayerId: "a", inPlayerId: "a", minute: { period: 1, minute: 0 } })).toMatchObject({
+        ok: false,
+        error: { kind: "invalid" },
+      });
+      expect(await s.events.list(match.id)).toEqual([]);
+    });
+
+    it("voids and restores goals and substitutions after the end, refusing other targets (LM3, LM4.1, MC6)", async () => {
+      const { s, match } = await withPlayers("a", "b");
+      await endedMatch(s, match);
+      await record(s, match, { id: "g", at: 800_000, type: "goal-scored", scorer: "a", minute: { period: 1, minute: 2 } });
+      const lastEnd = `e${match.format.periods}`;
+
+      expect((await record(s, match, { id: "v1", at: 900_000, type: "void", targetId: "g" })).ok).toBe(true);
+      expect(await record(s, match, { id: "v2", at: 900_001, type: "void", targetId: "g" })).toEqual(refused("undo-not-allowed"));
+      expect((await record(s, match, { id: "v3", at: 900_002, type: "void", targetId: "v1" })).ok).toBe(true);
+      expect(await record(s, match, { id: "v4", at: 900_003, type: "void", targetId: "l1" })).toEqual(refused("undo-not-allowed"));
+      expect(await record(s, match, { id: "v5", at: 900_004, type: "void", targetId: "unknown" })).toEqual(refused("undo-not-allowed"));
+      if (match.format.periods > 1) {
+        expect(await record(s, match, { id: "v6", at: 900_005, type: "void", targetId: "e1" })).toEqual(refused("undo-not-allowed"));
+      }
+      expect((await record(s, match, { id: "v7", at: 900_006, type: "void", targetId: lastEnd })).ok).toBe(true);
+    });
+
+    it("answers a retry of a stored late substitution and goal as success without a second row (R1.3, MC7.2)", async () => {
+      const { s, match } = await withPlayers("a", "b");
+      await endedMatch(s, match);
+      const events = [
+        { id: "ls", at: 900_000, type: "late-substitution", outPlayerId: "a", inPlayerId: "b", minute: { period: 1, minute: 4 } },
+        { id: "g", at: 900_001, type: "goal-scored", scorer: "a", minute: { period: 1, minute: 2 } },
+      ];
+      for (const event of events) {
+        expect((await record(s, match, event)).ok).toBe(true);
+        const before = (await s.events.list(match.id)).length;
+        expect((await record(s, match, event)).ok).toBe(true);
+        expect(await s.events.list(match.id)).toHaveLength(before);
+      }
+    });
   });
 
   it("never rejects a D-10 warning: it is stored and projected, not refused (S1.5, R1.6)", async () => {

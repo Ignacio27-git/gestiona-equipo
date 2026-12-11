@@ -18,10 +18,10 @@ const FORMAT = {
   substitutions: { reentry: false, maxSubstitutions: { kind: "unlimited" as const } },
 };
 const ROSTER = [
-  { id: "a", name: "Marta", number: 10, goalkeeper: false },
-  { id: "b", name: "Nora", number: 1, goalkeeper: true },
-  { id: "c", name: "Lola", number: 7, goalkeeper: false },
-  { id: "d", name: "Pablo", number: null, goalkeeper: false },
+  { id: "a", name: "Marta", number: 10, goalkeeper: false, guest: false },
+  { id: "b", name: "Nora", number: 1, goalkeeper: true, guest: false },
+  { id: "c", name: "Lola", number: 7, goalkeeper: false, guest: false },
+  { id: "d", name: "Pablo", number: null, goalkeeper: false, guest: false },
 ];
 const LINEUP: RecordedEvent = { id: "l", at: T0, type: "lineup-set", starters: ["a", "b"], bench: ["c", "d"], sequence: 1 };
 const START: RecordedEvent = { id: "s", at: T0, type: "period-started", sequence: 2 };

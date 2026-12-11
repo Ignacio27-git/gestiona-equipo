@@ -1,4 +1,4 @@
-import type { MatchEvent, MatchId } from "@/domain/match";
+import { assertNever, type MatchEvent, type MatchId } from "@/domain/match";
 import type { PlayerId } from "@/domain/player";
 import type { FieldError } from "@/domain/shared/field-error";
 import { err, ok, type Result } from "@/domain/shared/result";
@@ -15,14 +15,23 @@ function playersOf(event: MatchEvent): { field: Field; id: PlayerId }[] {
     case "lineup-set":
       return [...event.starters, ...event.bench].map((id) => ({ field: "playerId", id }));
     case "substitution":
+    case "late-substitution":
       return [event.outPlayerId, event.inPlayerId].map((id) => ({ field: "playerId", id }));
     case "bench-player-added":
     case "bench-player-removed":
       return [{ field: "playerId", id: event.playerId }];
     case "goal-scored":
+      // an opponent own goal has no scorer, so there is nothing to look up (MG3.4)
       return event.scorer === undefined ? [] : [{ field: "scorer", id: event.scorer }];
-    default:
+    case "opponent-goal-scored":
+    case "period-started":
+    case "clock-paused":
+    case "clock-resumed":
+    case "period-ended":
+    case "void":
       return [];
+    default:
+      return assertNever(event);
   }
 }
 
@@ -55,8 +64,8 @@ export async function checkParticipants(
 }
 
 /**
- * Accepts a scorer only when it is a player of the team or a guest of this same match (R3.1-R3.2). Ships now so the
- * goal action of step 1.9 can use it; the console has no goal buttons yet.
+ * Accepts a scorer only when it is a player of the team or a guest of this same match (R3.1-R3.2). A thin wrapper over
+ * {@link checkParticipants}, the single path the goal action uses (AD10).
  */
 export async function validateScorer(
   deps: ParticipantDeps,

@@ -17,6 +17,7 @@ const roster: LiveRosterEntry[] = ["a", "b", "c", "d"].map((id, index) => ({
   name: id.toUpperCase(),
   number: index === 3 ? null : index + 1,
   goalkeeper: id === "a",
+  guest: id === "d",
 }));
 
 const SEC = 1_000;
@@ -163,6 +164,79 @@ describe("buildLiveView", () => {
   });
 });
 
+describe("corrections (step 1.9)", () => {
+  const end1: MatchEvent = { id: "pe1", at: 20 * MIN, type: "period-ended" };
+  const goal: MatchEvent = { id: "g", at: 5 * MIN, type: "goal-scored", scorer: "a" };
+  const ownGoal: MatchEvent = { id: "og", at: 6 * MIN, type: "goal-scored", opponentOwnGoal: true };
+  const rival: MatchEvent = { id: "rg", at: 7 * MIN, type: "opponent-goal-scored" };
+  const sub: MatchEvent = { id: "sb", at: 8 * MIN, type: "substitution", outPlayerId: "b", inPlayerId: "c" };
+  const late: MatchEvent = {
+    id: "ls",
+    at: 30 * MIN,
+    type: "late-substitution",
+    outPlayerId: "a",
+    inPlayerId: "d",
+    minute: { period: 1, minute: 3 },
+  };
+  const voidOf = (id: string, targetId: string): MatchEvent => ({ id, at: 31 * MIN, type: "void", targetId });
+
+  it("lists correctable events in canonical order with players (names) and minute", () => {
+    const v = view(log(lineup, start1, goal, ownGoal, rival, sub, end1, late), 40 * MIN);
+    expect(v.corrections.map((entry) => [entry.eventId, entry.type])).toEqual([
+      ["g", "goal-scored"],
+      ["og", "goal-scored"],
+      ["rg", "opponent-goal-scored"],
+      ["sb", "substitution"],
+      ["ls", "late-substitution"],
+    ]);
+    expect(v.corrections[0]).toEqual({
+      eventId: "g",
+      type: "goal-scored",
+      players: [{ role: "scorer", id: "a", name: "A" }],
+      opponentOwnGoal: false,
+      minute: { period: 1, minute: 6 },
+      voided: false,
+      voidTargetId: null,
+    });
+    expect(v.corrections[1]).toMatchObject({ players: [], opponentOwnGoal: true });
+    expect(v.corrections[2]).toMatchObject({ players: [], minute: { period: 1, minute: 8 } });
+    expect(v.corrections[3]).toMatchObject({
+      players: [
+        { role: "out", id: "b", name: "B" },
+        { role: "in", id: "c", name: "C" },
+      ],
+      minute: null,
+    });
+    expect(v.corrections[4]).toMatchObject({ minute: { period: 1, minute: 3 } });
+  });
+
+  it("keeps voided events visible with the void that restores them", () => {
+    const v = view(log(lineup, start1, goal, end1, voidOf("v1", "g")), 40 * MIN);
+    expect(v.corrections).toEqual([
+      expect.objectContaining({ eventId: "g", voided: true, voidTargetId: "v1", minute: { period: 1, minute: 6 } }),
+    ]);
+    expect(v.score).toEqual({ own: 0, opponent: 0 });
+  });
+
+  it("names a player the roster cannot resolve as Jugador", () => {
+    const v = view(log(lineup, start1, { ...goal, scorer: "zz" }), 10 * MIN);
+    expect(v.corrections[0]?.players).toEqual([{ role: "scorer", id: "zz", name: "Jugador" }]);
+  });
+
+  it("has no corrections on an empty log", () => {
+    expect(view(log()).corrections).toEqual([]);
+  });
+
+  it("allows correcting once a period has started, also after the end, never before kickoff", () => {
+    expect(view(log()).canCorrect).toBe(false);
+    expect(view(log(lineup)).canCorrect).toBe(false);
+    expect(view(log(lineup, start1), 5 * MIN).canCorrect).toBe(true);
+    const ended = log(lineup, start1, end1, { id: "s2", at: 21 * MIN, type: "period-started" }, { id: "pe2", at: 41 * MIN, type: "period-ended" });
+    expect(view(ended, 50 * MIN).next).toBe("ended");
+    expect(view(ended, 50 * MIN).canCorrect).toBe(true);
+  });
+});
+
 describe("liveRoster", () => {
   const player = (id: string, shirtNumbers: Record<string, number>, position?: "GK") => ({
     id,
@@ -180,11 +254,11 @@ describe("liveRoster", () => {
       guests: [{ id: "g1", name: "Pablo", matchId: "m", shirtNumber: 30 }, { id: "g2", name: "Lola", matchId: "m" }],
     });
     expect(entries).toEqual([
-      { id: "p1", name: "P-p1", number: 7, goalkeeper: true },
-      { id: "p2", name: "P-p2", number: null, goalkeeper: false },
-      { id: "p3", name: "P-p3", number: 12, goalkeeper: false },
-      { id: "g1", name: "Pablo", number: 30, goalkeeper: false },
-      { id: "g2", name: "Lola", number: null, goalkeeper: false },
+      { id: "p1", name: "P-p1", number: 7, goalkeeper: true, guest: false },
+      { id: "p2", name: "P-p2", number: null, goalkeeper: false, guest: false },
+      { id: "p3", name: "P-p3", number: 12, goalkeeper: false, guest: false },
+      { id: "g1", name: "Pablo", number: 30, goalkeeper: false, guest: true },
+      { id: "g2", name: "Lola", number: null, goalkeeper: false, guest: true },
     ]);
   });
 

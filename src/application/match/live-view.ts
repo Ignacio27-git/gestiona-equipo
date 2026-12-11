@@ -6,6 +6,7 @@ import {
   projectMatch,
   type ClockState,
   type EventId,
+  type MatchEventType,
   type MatchWarning,
   type PlayerMinutes,
   type RecordedEvent,
@@ -16,7 +17,7 @@ import type { FieldError } from "@/domain/shared/field-error";
 import { ok, type Result } from "@/domain/shared/result";
 import type { MatchFormat } from "@/domain/team";
 
-import { undoablePeriodEnd } from "./event-allowlist";
+import { correctionEntries, undoablePeriodEnd } from "./event-allowlist";
 
 /** Name shown for an id in the log that the roster cannot resolve. */
 const UNKNOWN_PLAYER_NAME = "Jugador";
@@ -27,6 +28,8 @@ export interface LiveRosterEntry {
   readonly name: string;
   readonly number: number | null;
   readonly goalkeeper: boolean;
+  /** A guest of this match (not part of the squad): the scorer picker lists guests apart. */
+  readonly guest: boolean;
 }
 
 /**
@@ -44,12 +47,14 @@ export function liveRoster(input: {
     name: player.name,
     number: input.kitId === null ? null : (player.shirtNumbers[input.kitId] ?? null),
     goalkeeper: player.position === "GK",
+    guest: false,
   });
   const fromGuest = (guest: GuestPlayer): LiveRosterEntry => ({
     id: guest.id,
     name: guest.name,
     number: guest.shirtNumber ?? null,
     goalkeeper: false,
+    guest: true,
   });
   return [...input.players.map(fromPlayer), ...input.archivedPlayers.map(fromPlayer), ...input.guests.map(fromGuest)];
 }
@@ -75,6 +80,28 @@ export interface LiveClock {
   readonly periodSeconds: number;
 }
 
+/** A person named by a correctable event, with the role they play in it. */
+export interface CorrectionPlayer {
+  readonly role: "scorer" | "out" | "in";
+  readonly id: PlayerId;
+  readonly name: string;
+}
+
+/**
+ * One line of the corrections list: a goal, rival goal, substitution or late substitution, voided ones included.
+ * `voidTargetId` is the void to void again to restore it (null while the event is effective). `minute` is the label
+ * shown for it: the entered one, or the clock-derived one of a goal; null for a live substitution.
+ */
+export interface CorrectionEntry {
+  readonly eventId: EventId;
+  readonly type: MatchEventType;
+  readonly players: readonly CorrectionPlayer[];
+  readonly opponentOwnGoal: boolean;
+  readonly minute: { readonly period: number; readonly minute: number } | null;
+  readonly voided: boolean;
+  readonly voidTargetId: EventId | null;
+}
+
 /** What the console should offer next: the lineup, a kickoff (or the next period), play, or nothing (implicit end). */
 export type LiveStep = "lineup" | "start" | "play" | "ended";
 
@@ -91,12 +118,34 @@ export interface LiveView {
   readonly next: LiveStep;
   /** The period end an Undo may void right now, or null. */
   readonly undoablePeriodEnd: EventId | null;
+  /** Correctable events in canonical order, with their void state (step 1.9). */
+  readonly corrections: readonly CorrectionEntry[];
+  /** Goals, late substitutions and voids may be entered: a period has started (also after the end). */
+  readonly canCorrect: boolean;
 }
 
 function nextStep(state: ClockState, period: number, format: MatchFormat, hasLineup: boolean): LiveStep {
   if (state === "running" || state === "paused") return "play";
   if (state === "ended") return period >= format.periods ? "ended" : "start";
   return hasLineup ? "start" : "lineup";
+}
+
+/** Clock-derived goal labels of events that a void currently hides (the projection skips them). */
+function hiddenGoalMinutes(
+  log: readonly RecordedEvent[],
+  format: MatchFormat,
+  now: number,
+  hidden: readonly string[],
+): ReadonlyMap<EventId, { period: number; minute: number }> {
+  if (hidden.length === 0) return new Map();
+  const voidIds = new Set(log.flatMap((event) => (event.type === "void" && hidden.includes(event.targetId) ? [event.id] : [])));
+  const restored = projectMatch(
+    log.filter((event) => !voidIds.has(event.id)),
+    format,
+    now,
+  );
+  if (!restored.ok) return new Map();
+  return new Map(restored.value.goals.map((goal) => [goal.eventId, { period: goal.period, minute: goal.minute }]));
 }
 
 /**
@@ -126,6 +175,7 @@ export function buildLiveView(input: {
       name: entry?.name ?? UNKNOWN_PLAYER_NAME,
       number: entry?.number ?? null,
       goalkeeper: entry?.goalkeeper ?? false,
+      guest: entry?.guest ?? false,
       seconds,
       minutes,
       delta: minutes - fairMinutes,
@@ -138,6 +188,36 @@ export function buildLiveView(input: {
   const notStarted = projection.clock.state === "not-started";
   const onFieldIds = new Set<PlayerId>(notStarted && lineup?.type === "lineup-set" ? lineup.starters : projection.onField);
   const called = new Set(projection.calledUp);
+  const entryName = (id: PlayerId) => byId.get(id)?.name ?? UNKNOWN_PLAYER_NAME;
+  const stored = new Map(log.map((event) => [event.id, event]));
+  const counted = new Map(projection.goals.map((goal) => [goal.eventId, { period: goal.period, minute: goal.minute }]));
+  const bases = correctionEntries(log);
+  const hiddenLabels = hiddenGoalMinutes(
+    log,
+    format,
+    now,
+    bases.filter((base) => base.voided && !counted.has(base.eventId)).map((base) => base.eventId),
+  );
+  const corrections = bases.map((base): CorrectionEntry => {
+    const event = stored.get(base.eventId);
+    const named = (role: CorrectionPlayer["role"], id: PlayerId): CorrectionPlayer => ({ role, id, name: entryName(id) });
+    const players: CorrectionPlayer[] = [];
+    let minute: CorrectionEntry["minute"] = null;
+    if (event?.type === "goal-scored" && event.scorer !== undefined) players.push(named("scorer", event.scorer));
+    if (event?.type === "substitution" || event?.type === "late-substitution") {
+      players.push(named("out", event.outPlayerId), named("in", event.inPlayerId));
+    }
+    if (event?.type === "late-substitution") minute = event.minute;
+    if (event?.type === "goal-scored" || event?.type === "opponent-goal-scored") {
+      minute = event.minute ?? counted.get(base.eventId) ?? hiddenLabels.get(base.eventId) ?? null;
+    }
+    return {
+      ...base,
+      players,
+      opponentOwnGoal: event?.type === "goal-scored" && event.opponentOwnGoal === true,
+      minute,
+    };
+  });
   const pitch = table.filter((entry) => onFieldIds.has(entry.id));
   const bench = orderByLeastPlayed(table.filter((entry) => called.has(entry.id) && !onFieldIds.has(entry.id)));
 
@@ -156,5 +236,7 @@ export function buildLiveView(input: {
     warnings: projection.warnings,
     next: nextStep(projection.clock.state, projection.clock.period, format, lineup !== undefined),
     undoablePeriodEnd: undoablePeriodEnd(log),
+    corrections,
+    canCorrect: projection.clock.state !== "not-started",
   });
 }
