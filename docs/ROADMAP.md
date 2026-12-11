@@ -787,6 +787,8 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 **Entregables.**
 - Goles en vivo y marcador; correcciones como eventos nuevos.
 - Los goles y los cambios manuales entran en la lista de eventos admitidos de `recordLiveEvent` (hoy los rechaza con `event-not-allowed`) y el goleador se valida con `participants.ts` del paso 1.8 (equipo o invitado de este partido, que ya existen fijos desde la alineación).
+- Los cambios olvidados y los goles con minuto manual se colocan en el tiempo jugado de su periodo (D-39): los minutos y los avisos se recalculan como si el evento hubiera ocurrido entonces.
+- Anular y recuperar goles y cambios, también después del final implícito del partido mientras no esté archivado.
 
 **Depende de.** 1.4, 1.8.
 
@@ -794,6 +796,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - Abrir la app en el móvil y apuntar un gol propio (de un invitado) y uno del rival.
 - Añadir después del partido un cambio olvidado con su minuto y comprobar los minutos recalculados.
 - Comprobar que una corrección fuera de las reglas avisa pero se guarda.
+- Anular un gol y un cambio de la lista de correcciones y recuperarlos.
 
 **Prompt de arranque.**
 
@@ -803,13 +806,22 @@ Paso 1.9 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de
 Objetivo: apuntar goles en vivo y corregir cambios olvidados con un minuto manual (D-11, D-13).
 Entregables: botones de gol propio (goleador, también invitados, validado con el validador de
 `src/application/match/participants.ts` del paso 1.8) y gol rival; admitir los goles y los
-cambios manuales en la lista de eventos de `recordLiveEvent` (D-38); marcador en vivo; cambios añadidos después con su minuto; toda corrección es un evento nuevo, nunca una
+cambios manuales en la lista de eventos de `recordLiveEvent` (D-38); marcador en vivo; cambios y goles añadidos después con su minuto, colocados en el tiempo jugado de su periodo (D-39); anular y recuperar; toda corrección es un evento nuevo, nunca una
 edición ni un borrado. Las reglas de cambios avisan, nunca bloquean las correcciones (D-10).
 Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
 ```
 
 **Notas:**
+
+- Hecho (2026-12-11, cambio SDD `match-corrections`, 7 commits de código en `feature-1-core`): evento `late-substitution` con sus avisos (`f0f4166`), colocación en el tiempo jugado y pliegue en dos pasadas (`f21de99`), goles con minuto manual evaluados en su minuto (`692b3fd`), aplicación: goles, cambios olvidados y anulación ampliada en la lista de eventos, validación del goleador y `corrections` en la vista (`9a7a07f`), componentes de goles, correcciones y anulación (`da512e8`), cableado en la consola (`ffd69ce`) y pruebas de integración y e2e (`c03a9b7`). Decisión: D-39, con enmiendas a D-33, D-34 y D-38.
+- Respuestas del usuario (12 decisiones previas al diseño): cambio olvidado como evento propio con minuto manual en tiempo jugado y en cualquier periodo con aviso; minuto que supera lo jugado se ajusta con aviso; correcciones también tras el final implícito mientras el partido no esté archivado; anulación ampliada a goles y cambios, con recuperar; los goles con minuto manual se evalúan en su minuto (decisión 12, enmienda de D-34); las correcciones solo en línea.
+- Desviaciones y detalles: (a) el dominio devuelve un error tipado para un destino de anulación desconocido o no anulable y la lista de eventos admitidos responde `undo-not-allowed`; se probaron las dos capas; (b) se añadió al cambio olvidado la regla de tiempo `at/match-not-started` (como en los goles), que la especificación no mencionaba; (c) `live-match.ts` no necesitó cambios: una prueba confirma que el reintento idempotente funciona con un cambio olvidado; (d) `manual-minute-period` pasa a significar periodo inerte, así que cambiaron las pruebas de D-34 que lo cubrían; (e) tras el final implícito, el reloj y los cambios en vivo se desactivan solo en la consola y el servidor los sigue admitiendo; (f) `placeManualMinute` vive en su propio archivo y se añadieron `WhenFields`, `correction-label` y `scorer-groups` fuera de la lista del diseño; (g) el MCP de Playwright no conectó (ver el registro de desviaciones).
+- Comprobación visual: Playwright directo con las capturas del e2e a 360 y 390 px (claro y oscuro la lista). Encontró un defecto real: la etiqueta de «Anular» y «Recuperar» se recortaba a 360 px cuando la descripción ocupaba dos líneas; corregido con un contenedor `shrink-0` en `CorrectionList`, con una comprobación en el e2e que estaba en rojo antes y en verde después. Resultados en `docs/DESIGN-ROADMAP.md`.
+- Pruebas (2026-12-11): `pnpm lint` y `pnpm typecheck` limpios; `pnpm test` 215 archivos y 2375 tests en verde; `pnpm test:integration` 25 tests en verde (2 nuevos); `pnpm test:e2e` 84 de 84 en verde (15 nuevas); no hay migración, así que no cambia `pnpm test:db`.
+- Tamaño: unas 3800 líneas cambiadas (3773 añadidas y 124 eliminadas en el código, las pruebas y las capturas, sin contar esta documentación) frente al presupuesto de 800; un único PR con commits por unidad de trabajo (`size:exception` autorizada de antemano). Ver el registro de desviaciones.
+- Documentos actualizados: `docs/ROADMAP.md` (esta nota, el alcance y el prompt del 1.9, el alcance y el prompt del 1.10 y el registro de desviaciones), `docs/DECISIONS.md` (D-39 nueva, índice y enmiendas a D-33, D-34 y D-38), `docs/ARCHITECTURE.md` y `docs/DESIGN-ROADMAP.md`.
+- El paso se marca `[x]` y se anota la verificación y el archivo en el commit de cierre, después de archivar el cambio (como en el 1.8).
 
 ---
 
@@ -821,6 +833,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 **Entregables.**
 - PDF con resultado, goleadores y minutos por jugador.
+- Los goleadores salen de `goals` de la proyección, que desde el paso 1.9 va en orden de partido (D-39), y los minutos ya incluyen las correcciones.
 - Compartir con la Web Share API; descarga como alternativa.
 - Elección de la librería de PDF registrada en `docs/DECISIONS.md`.
 
@@ -839,7 +852,7 @@ Paso 1.10 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» d
 Objetivo: informe de minutos del partido en PDF, generado en el cliente y compartible (D-14).
 Antes de nada, propónme dos o tres librerías de PDF para el cliente con sus pros y contras y
 registra la elegida en docs/DECISIONS.md solo cuando yo la confirme.
-Entregables: PDF con resultado, goleadores y minutos por jugador, generado sin conexión;
+Entregables: PDF con resultado, goleadores (de `goals` de la proyección, en orden de partido desde D-39) y minutos por jugador, generado sin conexión;
 compartir con la Web Share API con archivo (WhatsApp) y descarga como alternativa.
 Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
@@ -1239,3 +1252,10 @@ completa, incluidos Revisar y Prompt de arranque.
 | 2026-12-11 | 1.8 | El análisis de un evento reutiliza `TeamFailure.invalid` con `FieldError`, en lugar del código nuevo `invalid-event` del diseño. | Ya existía un error cerrado con sus mensajes; añadir otro duplicaba el mapa de mensajes. |
 | 2026-12-11 | 1.8 | `recordLiveEvent` comprueba el reintento idempotente antes de la lista de eventos admitidos. | Reenviar una alineación o una anulación ya guardadas habría fallado con `match-started` o `undo-not-allowed`, y el reintento debe ser siempre seguro (D-12). |
 | 2026-12-11 | 1.8 | El e2e prueba el reloj tras recargar con un partido sembrado a los 12:30 y no con `page.clock`. | Prueba mejor que el reloj sale de los instantes guardados, sin depender de un reloj falso del navegador. |
+| 2026-12-11 | 1.9 | El PR supera el umbral de 400 líneas y el presupuesto de 800: unas 3800 líneas cambiadas (3773 añadidas y 124 eliminadas en 67 archivos: dominio, aplicación, componentes, pruebas, e2e y capturas), entregado como un único PR de commits por unidad de trabajo. | Excepción de tamaño (`size:exception`) autorizada de antemano por el usuario; un PR por fase. |
+| 2026-12-11 | 1.9 | En el lote 3 (goles con minuto manual) el código se escribió antes que sus pruebas y el rojo se comprobó después, guardando el código en el cajón y viendo fallar las pruebas. | Fallo de orden del Strict TDD, detectado y anotado en el cambio; el rojo se verificó antes de dar por buena cada prueba. |
+| 2026-12-11 | 1.9 | En el lote 5 (componentes) no se leyeron las skills de diseño antes de escribirlos (regla 14), y se corrigió en el lote 6 al cablear la consola. | Omisión del agente; las pantallas se revisaron contra esas skills antes del cierre. |
+| 2026-12-11 | 1.9 | `tests/e2e/live-match.spec.ts` cambió: el botón «Cambio» se busca con `exact: true`. | El botón nuevo «Añadir cambio olvidado» coincidía con la búsqueda por subcadena. |
+| 2026-12-11 | 1.9 | En el e2e hay que esperar a que los eventos estén guardados (sondeando la base de datos) antes de recargar. | La consola es optimista: muestra el evento antes de que el servidor lo guarde y una recarga inmediata lo perdería. |
+| 2026-12-11 | 1.9 | El MCP de Playwright no conectó; la comprobación visual se hizo con Playwright directo, y encontró y corrigió el recorte de «Anular» y «Recuperar» a 360 px. | Herramienta externa fuera del control del cambio (como en el paso 1.8). Ver `docs/DESIGN-ROADMAP.md`. |
+| 2026-12-11 | 1.9 | `manual-minute-period` (D-34) pasa a significar «periodo inerte» y los goles con minuto manual se colocan en el tiempo jugado; `goals` sale en orden de partido. | Decisión 12 del usuario (enmienda de D-34 recogida en D-39); cambiaron las pruebas de D-34 afectadas. |
