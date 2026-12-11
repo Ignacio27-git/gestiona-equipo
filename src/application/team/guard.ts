@@ -1,15 +1,15 @@
 import { parseUuid } from "@/application/access/admin-guard";
 import type { Viewer } from "@/application/access/viewer";
 import type { FieldError } from "@/domain/shared/field-error";
-import { err } from "@/domain/shared/result";
+import { err, type Result } from "@/domain/shared/result";
 
-import type { TeamDetails, TeamResult, TeamStore } from "./ports";
+import type { TeamDetails, TeamFailure, TeamResult, TeamStore } from "./ports";
 
 export interface TeamGuardDeps {
   readonly team: TeamStore;
 }
 
-async function guarded<T>(body: () => Promise<TeamResult<T>>): Promise<TeamResult<T>> {
+async function guarded<T, F>(body: () => Promise<Result<T, TeamFailure | F>>): Promise<Result<T, TeamFailure | F>> {
   try {
     return await body();
   } catch {
@@ -22,12 +22,12 @@ async function guarded<T>(body: () => Promise<TeamResult<T>>): Promise<TeamResul
  * membership: a team the viewer cannot see answers `not-found`, the same as a missing one, so ids cannot
  * be enumerated. Refused calls reach no port; a thrown error becomes `unavailable` and its text is dropped.
  */
-export async function asTeamMember<T>(
+export async function asTeamMember<T, F = never>(
   deps: TeamGuardDeps,
   viewer: Viewer | null,
   teamId: unknown,
-  body: (team: TeamDetails) => Promise<TeamResult<T>>,
-): Promise<TeamResult<T>> {
+  body: (team: TeamDetails) => Promise<Result<T, TeamFailure | F>>,
+): Promise<Result<T, TeamFailure | F>> {
   if (viewer === null) return err({ kind: "unauthenticated" });
   const id = parseUuid(teamId);
   if (id === null) return err({ kind: "not-found" });

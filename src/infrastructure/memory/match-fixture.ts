@@ -1,7 +1,10 @@
 /** Shared fixture for the match use-case tests: in-memory team and matches with a movable fixed clock. */
+import type { LiveMatchDeps } from "@/application/match/live-ports";
 import type { MatchDeps } from "@/application/match/ports";
 import type { MatchFormat } from "@/domain/team";
 
+import { createInMemoryEventStore } from "./in-memory-event-store";
+import { createInMemoryGuests } from "./in-memory-guests";
 import { createInMemoryMatches } from "./in-memory-matches";
 import { createInMemoryTeam, type InMemoryTeamOptions } from "./in-memory-team";
 
@@ -28,4 +31,13 @@ export async function matchSetup(
   const clock = { current: now ?? MATCH_DAY_MORNING, now() { return this.current; } };
   const deps: MatchDeps = { team: memory.team, matches, newId: memory.deps.newId, clock };
   return { ...memory, ...seeded, matches, clock, deps };
+}
+
+/** `matchSetup` plus the live-match ports: the event log, the guests and the squad over in-memory adapters. */
+export async function liveSetup(options: Parameters<typeof matchSetup>[0] = {}) {
+  const base = await matchSetup(options);
+  const events = createInMemoryEventStore();
+  const guests = createInMemoryGuests();
+  const deps: LiveMatchDeps = { ...base.deps, events, guests, squad: base.squad };
+  return { ...base, events, guests, deps };
 }
