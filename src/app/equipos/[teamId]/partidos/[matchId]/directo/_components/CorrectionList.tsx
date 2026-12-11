@@ -31,10 +31,11 @@ export function CorrectionList({ entries, disabled, onVoid }: CorrectionListProp
               </span>
               {entry.voided ? <span className="type-label ml-2 border-l-4 border-marker pl-2 font-bold">Anulado</span> : null}
             </p>
+            {/* shrink-0: a long description must wrap, never squeeze the button (its label was clipped at 360px) */}
             {restore ? (
-              <ActionButton tone="outline" label="Recuperar" ariaLabel={`Recuperar: ${label}`} hug disabled={disabled} onPress={() => onVoid(entry.voidTargetId as string)} />
+              <div className="shrink-0"><ActionButton tone="outline" label="Recuperar" ariaLabel={`Recuperar: ${label}`} hug disabled={disabled} onPress={() => onVoid(entry.voidTargetId as string)} /></div>
             ) : entry.voided ? null : (
-              <ActionButton tone="magnet" label="Anular" ariaLabel={`Anular: ${label}`} hug disabled={disabled} onPress={() => onVoid(entry.eventId)} />
+              <div className="shrink-0"><ActionButton tone="magnet" label="Anular" ariaLabel={`Anular: ${label}`} hug disabled={disabled} onPress={() => onVoid(entry.eventId)} /></div>
             )}
           </li>
         );

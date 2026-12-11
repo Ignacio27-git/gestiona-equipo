@@ -232,7 +232,7 @@ test.describe.serial("a coach runs a live match", () => {
     await expect(page.getByText("Sale Lucía")).toBeVisible();
     await expect(page.getByText("Entra Hugo")).toBeVisible();
 
-    await page.getByRole("button", { name: "Cambio" }).click();
+    await page.getByRole("button", { name: "Cambio", exact: true }).click();
     await expect(pitchMagnet(page, "Hugo")).toHaveCount(1);
     await expect(benchMagnet(page, "Lucía")).toHaveCount(1);
     await expect(pitchMagnet(page, "Lucía")).toHaveCount(0);
@@ -248,7 +248,7 @@ test.describe.serial("a coach runs a live match", () => {
     await expect(bar.getByRole("status")).toContainText("ya había salido y vuelve a entrar");
     await shot(page, "live-substitution-warning-390-light");
 
-    await page.getByRole("button", { name: "Cambio" }).click();
+    await page.getByRole("button", { name: "Cambio", exact: true }).click();
     await expect(pitchMagnet(page, "Lucía")).toHaveCount(1);
     await expect(benchMagnet(page, "Mario")).toHaveCount(1);
     await expect(page.getByRole("heading", { level: 2, name: "Avisos" })).toBeVisible();
