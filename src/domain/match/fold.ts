@@ -6,6 +6,7 @@ import {
   type GoalEntry,
   type Score,
 } from "@/domain/match/goals";
+import { placeManualMinute, type Placement, type PeriodStart, type Timeline, type TimelineSegment } from "@/domain/match/place-manual-minute";
 import type { PlayerId } from "@/domain/player";
 import type { ActiveEvent } from "@/domain/match/resolve-voids";
 import type { MatchWarning } from "@/domain/match/warnings";
@@ -82,6 +83,10 @@ interface FoldState {
   readonly closed: ClosedPeriod[];
   readonly warnings: MatchWarning[];
   readonly goals: GoalEntry[];
+  /** Pass 1 only: collects the running segments and period starts of the clock. */
+  readonly recorder: { readonly segments: TimelineSegment[]; readonly starts: Map<number, PeriodStart> } | undefined;
+  /** Pass 2 only: the placement of every event carrying a manual minute, by event id. */
+  readonly placements: ReadonlyMap<string, Placement>;
 }
 
 function floorSeconds(ms: number): number {
@@ -91,9 +96,11 @@ function floorSeconds(ms: number): number {
 /** Adds the running time up to `t`. A `t` earlier than the last tick adds nothing. */
 function advance(state: FoldState, t: number): void {
   if (state.clock !== "running") return;
-  const delta = Math.max(0, t - state.lastTick);
+  const from = state.lastTick;
+  const delta = Math.max(0, t - from);
   state.periodMs += delta;
-  state.lastTick = Math.max(state.lastTick, t);
+  state.lastTick = Math.max(from, t);
+  if (delta > 0) state.recorder?.segments.push({ period: state.period, from, to: state.lastTick });
   for (const playerId of state.onField) {
     const entry = state.roster.get(playerId);
     if (entry) entry.ms += delta;
@@ -194,17 +201,55 @@ function bringIn(state: FoldState, eventId: string, playerId: PlayerId, at: numb
   }
 }
 
-function substitute(
-  state: FoldState,
-  event: { id: string; at: number; outPlayerId: PlayerId; inPlayerId: PlayerId },
-  format: MatchFormat,
-): void {
-  advance(state, event.at);
+interface Swap {
+  readonly id: string;
+  readonly outPlayerId: PlayerId;
+  readonly inPlayerId: PlayerId;
+}
+
+/** The stint transition shared by live and late substitutions, applied at the instant `at`. */
+function swapPlayers(state: FoldState, event: Swap, at: number, format: MatchFormat): void {
   state.substitutions += 1;
   warnIfOverLimit(state, event.id, format);
-  if (state.onField.has(event.outPlayerId)) leaveField(state, event.outPlayerId, event.at);
+  if (state.onField.has(event.outPlayerId)) leaveField(state, event.outPlayerId, at);
   else state.warnings.push({ code: "out-not-on-field", eventId: event.id });
-  bringIn(state, event.id, event.inPlayerId, event.at, format);
+  bringIn(state, event.id, event.inPlayerId, at, format);
+}
+
+function substitute(state: FoldState, event: Swap & { at: number }, format: MatchFormat): void {
+  advance(state, event.at);
+  swapPlayers(state, event, event.at, format);
+}
+
+type LateSubstitution = Extract<ActiveEvent, { readonly type: "late-substitution" }>;
+
+/**
+ * A forgotten substitution lands at its placed instant (pass 2 folds in time order, so
+ * `advance` has already credited every minute up to it). An inert placement (period beyond
+ * the format or not played) changes nothing and does not count as a substitution; an
+ * invalid stored minute is ignored the same way.
+ */
+function applyLateSubstitution(state: FoldState, event: LateSubstitution, format: MatchFormat): void {
+  const placement = state.placements.get(event.id);
+  if (placement === undefined) {
+    state.warnings.push({ code: "manual-minute-ignored", eventId: event.id });
+    return;
+  }
+  if (placement.kind === "inert") {
+    state.warnings.push({ code: "late-substitution-period", eventId: event.id, period: event.minute.period, max: format.periods });
+    return;
+  }
+  if (placement.kind === "clamped") {
+    state.warnings.push({
+      code: "late-substitution-clamped",
+      eventId: event.id,
+      period: event.minute.period,
+      minute: event.minute.minute,
+      playedSeconds: placement.playedSeconds,
+    });
+  }
+  advance(state, placement.at);
+  swapPlayers(state, event, placement.at, format);
 }
 
 function addCalledUp(state: FoldState, playerId: PlayerId): void {
@@ -227,7 +272,7 @@ function changeBench(state: FoldState, event: { id: string; playerId: PlayerId; 
   if (entry) entry.calledUp = false;
 }
 
-function startPeriod(state: FoldState, event: { id: string; at: number }, format: MatchFormat): void {
+function startPeriod(state: FoldState, event: { id: string; at: number; sequence: number }, format: MatchFormat): void {
   if (isOpen(state)) {
     advance(state, event.at);
     closePeriod(state, format);
@@ -239,6 +284,7 @@ function startPeriod(state: FoldState, event: { id: string; at: number }, format
     for (const playerId of state.starters) takeField(state, playerId, event.at);
   }
   state.period += 1;
+  state.recorder?.starts.set(state.period, { at: event.at, sequence: event.sequence });
   state.periodMs = 0;
   state.periodStartId = event.id;
   state.clock = "running";
@@ -346,7 +392,7 @@ function applyEvent(state: FoldState, event: ActiveEvent, format: MatchFormat): 
       recordGoal(state, event, format);
       break;
     case "late-substitution":
-      // Placement on played time arrives with the two-pass fold (batch 2); until then the event is inert.
+      applyLateSubstitution(state, event, format);
       break;
     default:
       return assertNever(event);
@@ -389,12 +435,19 @@ function summarize(state: FoldState): Pick<FoldResult, "clock" | "periods" | "to
   };
 }
 
-/**
- * Single pass over the effective, canonically ordered events. `now` only
- * closes the running segment of an open period: a closed log never reads it.
- */
-export function foldMatch(events: readonly ActiveEvent[], format: MatchFormat, now: number): FoldResult {
-  const state: FoldState = {
+const CLOCK_TYPES: ReadonlySet<ActiveEvent["type"]> = new Set([
+  "period-started",
+  "clock-paused",
+  "clock-resumed",
+  "period-ended",
+  "period-reopened",
+]);
+
+function newState(
+  recorder: FoldState["recorder"],
+  placements: ReadonlyMap<string, Placement>,
+): FoldState {
+  return {
     clock: "not-started",
     started: false,
     starters: [],
@@ -409,8 +462,74 @@ export function foldMatch(events: readonly ActiveEvent[], format: MatchFormat, n
     closed: [],
     warnings: [],
     goals: [],
+    recorder,
+    placements,
   };
-  for (const event of events) applyEvent(state, event, format);
+}
+
+/**
+ * Pass 1: folds only the clock events (so the clock keeps its one set of rules) and records
+ * the running segments and period starts. Its warnings and players are discarded (AD3).
+ */
+function clockTimeline(events: readonly ActiveEvent[], format: MatchFormat, now: number): Timeline {
+  const recorder = { segments: [] as TimelineSegment[], starts: new Map<number, PeriodStart>() };
+  const state = newState(recorder, new Map());
+  for (const event of events) if (CLOCK_TYPES.has(event.type)) applyEvent(state, event, format);
+  advance(state, now);
+  return recorder;
+}
+
+/** The manual minute that places an event on played time, when it carries one. */
+function manualMinuteOf(event: ActiveEvent): unknown {
+  return event.type === "late-substitution" ? event.minute : undefined;
+}
+
+interface Slot {
+  readonly event: ActiveEvent;
+  readonly index: number;
+  readonly placed: boolean;
+  readonly time: number;
+  readonly key: number;
+}
+
+/**
+ * Pass 2 order (AD6): (placed instant, max(sequence, sequence of its period start), non-placed
+ * before placed, sequence). A placed event stored before its period started lands after it.
+ */
+function mergeByPlacement(
+  events: readonly ActiveEvent[],
+  timeline: Timeline,
+  format: MatchFormat,
+): { readonly merged: readonly ActiveEvent[]; readonly placements: ReadonlyMap<string, Placement> } {
+  const placements = new Map<string, Placement>();
+  const slots: Slot[] = events.map((event, index) => {
+    const minute = manualMinuteOf(event);
+    if (minute === undefined || !isValidGoalMinute(minute)) {
+      return { event, index, placed: false, time: event.at, key: event.sequence };
+    }
+    const placement = placeManualMinute(timeline, minute, format);
+    placements.set(event.id, placement);
+    if (placement.kind === "inert") return { event, index, placed: false, time: event.at, key: event.sequence };
+    const periodStart = timeline.starts.get(minute.period)?.sequence ?? 0;
+    return { event, index, placed: true, time: placement.at, key: Math.max(event.sequence, periodStart) };
+  });
+  if (!slots.some((slot) => slot.placed)) return { merged: events, placements };
+  slots.sort(
+    (a, b) => a.time - b.time || a.key - b.key || Number(a.placed) - Number(b.placed) || a.event.sequence - b.event.sequence || a.index - b.index,
+  );
+  return { merged: slots.map((slot) => slot.event), placements };
+}
+
+/**
+ * Two passes over the effective, canonically ordered events: the clock first, then every
+ * event in time order with the manual-minute events placed on played time. `now` only
+ * closes the running segment of an open period: a closed log never reads it.
+ */
+export function foldMatch(events: readonly ActiveEvent[], format: MatchFormat, now: number): FoldResult {
+  const timeline = clockTimeline(events, format, now);
+  const { merged, placements } = mergeByPlacement(events, timeline, format);
+  const state = newState(undefined, placements);
+  for (const event of merged) applyEvent(state, event, format);
   advance(state, now);
   if (!state.started) checkStartersCount(state, format);
   if (isOpen(state)) warnOverDuration(state, format);
