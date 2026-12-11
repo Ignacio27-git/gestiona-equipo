@@ -2,7 +2,7 @@
 import { describe, expect, test } from "vitest";
 
 import { MIGRATIONS_DIR, listMigrations, readRepoFile } from "./helpers/repo";
-import { findAppPrivateGrants, findRecursivePolicies } from "./helpers/sql";
+import { findAppPrivateGrants, findRecursivePolicies, stripSqlNoise } from "./helpers/sql";
 
 describe("findRecursivePolicies", () => {
   test("flags a policy that queries the table it protects", () => {
@@ -82,6 +82,23 @@ describe("real migrations (S-TA-18, D-25)", () => {
     for (const file of files) {
       expect(findRecursivePolicies(readRepoFile(`${MIGRATIONS_DIR}/${file}`)), file).toEqual([]);
     }
+  });
+
+  test("the live-match migration is append-only: RLS on, select and insert only, no update or delete", () => {
+    const file = files.find((name) => /^\d{14}_live_match\.sql$/.test(name));
+    expect(file, "an <ts>_live_match.sql migration must exist").toBeDefined();
+    const sql = stripSqlNoise(readRepoFile(`${MIGRATIONS_DIR}/${file}`));
+    for (const table of ["match_events", "match_guests"]) {
+      expect(sql, table).toContain(`create table public.${table}`);
+      expect(sql, table).toContain(`alter table public.${table} enable row level security`);
+      expect(sql, table).toContain(`grant select, insert on table public.${table} to authenticated`);
+      expect(sql, `${table} update policy`).not.toMatch(new RegExp(`create policy \\w+ on public\\.${table}\\s+for update`));
+      expect(sql, `${table} delete policy`).not.toMatch(new RegExp(`create policy \\w+ on public\\.${table}\\s+for delete`));
+      expect(sql, `${table} update or delete grant`).not.toMatch(
+        new RegExp(`grant[^;]*\\b(update|delete|all)\\b[^;]*on (table )?public\\.${table}[^;]*to`),
+      );
+    }
+    expect(findRecursivePolicies(sql)).toEqual([]);
   });
 
   test("the auth-teams migration exists and creates the three public tables with policies", () => {
