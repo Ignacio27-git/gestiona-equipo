@@ -1,0 +1,240 @@
+import { describe, expect, it } from "vitest";
+
+import type { Match } from "@/domain/match";
+import { COACH, liveSetup } from "@/infrastructure/memory/match-fixture";
+
+import { loadLiveMatch, recordLiveEvent } from "./live-match";
+import { saveMatch } from "./save-match";
+
+type Setup = Awaited<ReturnType<typeof liveSetup>>;
+
+async function newMatch(s: Setup, opponent = "Betis"): Promise<Match> {
+  const result = await saveMatch(s.deps, COACH, { teamId: s.teamId, opponent, isHome: true, date: "2026-12-20" });
+  if (!result.ok) throw new Error(`fixture failed: ${JSON.stringify(result.error)}`);
+  return result.value;
+}
+
+async function withPlayers(...ids: string[]) {
+  const s = await liveSetup();
+  for (const id of ids) await s.squad.savePlayer(s.teamId, { id, teamId: s.teamId, name: id, shirtNumbers: {} });
+  return { s, match: await newMatch(s) };
+}
+
+const record = (s: Setup, match: Match, event: unknown) =>
+  recordLiveEvent(s.deps, COACH, { teamId: s.teamId, matchId: match.id, event });
+
+const lineup = { id: "l1", at: 1_000, type: "lineup-set", starters: ["a"], bench: ["b"] };
+const start = { id: "s1", at: 2_000, type: "period-started" };
+
+describe("recordLiveEvent", () => {
+  it("stores the event and returns the fresh log (S1.1)", async () => {
+    const { s, match } = await withPlayers("a", "b");
+
+    const first = await record(s, match, lineup);
+    const second = await record(s, match, start);
+
+    expect(first).toEqual({ ok: true, value: { log: [{ ...lineup, sequence: 1 }] } });
+    expect(second).toEqual({ ok: true, value: { log: [{ ...lineup, sequence: 1 }, { ...start, sequence: 2 }] } });
+    expect(await s.events.list(match.id)).toHaveLength(2);
+  });
+
+  it("treats a retry of the same event as success without a second row (S4.18)", async () => {
+    const { s, match } = await withPlayers("a", "b");
+    await record(s, match, lineup);
+    await record(s, match, start);
+
+    const retry = await record(s, match, start);
+
+    expect(retry).toMatchObject({ ok: true, value: { log: [{ id: "l1" }, { id: "s1" }] } });
+    expect(await s.events.list(match.id)).toHaveLength(2);
+  });
+
+  it("answers a retry of a lineup after kickoff as success, not match-started", async () => {
+    const { s, match } = await withPlayers("a", "b");
+    await record(s, match, lineup);
+    await record(s, match, start);
+
+    expect((await record(s, match, lineup)).ok).toBe(true);
+  });
+
+  it("answers a retry of an Undo as success, not undo-not-allowed", async () => {
+    const { s, match } = await withPlayers("a", "b");
+    for (const event of [lineup, start, { id: "pe", at: 3_000, type: "period-ended" }]) await record(s, match, event);
+    const undo = { id: "v1", at: 4_000, type: "void", targetId: "pe" };
+
+    expect((await record(s, match, undo)).ok).toBe(true);
+    expect((await record(s, match, undo)).ok).toBe(true);
+    expect(await s.events.list(match.id)).toHaveLength(4);
+  });
+
+  it("reports a malformed event as invalid and stores nothing", async () => {
+    const { s, match } = await withPlayers("a");
+
+    expect(await record(s, match, { id: "", at: "now", type: "period-started" })).toEqual({
+      ok: false,
+      error: {
+        kind: "invalid",
+        issues: [
+          { field: "eventId", code: "required" },
+          { field: "at", code: "not-integer" },
+        ],
+      },
+    });
+    expect(await record(s, match, "nonsense")).toMatchObject({ ok: false, error: { kind: "invalid" } });
+    expect(await s.events.list(match.id)).toEqual([]);
+  });
+
+  it("refuses an event type the console never records", async () => {
+    const { s, match } = await withPlayers("a");
+
+    for (const event of [
+      { id: "g", at: 1, type: "goal-scored", scorer: "a" },
+      { id: "b", at: 1, type: "bench-player-added", playerId: "a" },
+    ]) {
+      expect(await record(s, match, event)).toEqual({ ok: false, error: { kind: "event-not-allowed" } });
+    }
+    expect(await s.events.list(match.id)).toEqual([]);
+  });
+
+  it("refuses a lineup after kickoff with match-started (S4.20)", async () => {
+    const { s, match } = await withPlayers("a", "b");
+    await record(s, match, lineup);
+    await record(s, match, start);
+
+    expect(await record(s, match, { ...lineup, id: "l2", at: 5_000 })).toEqual({ ok: false, error: { kind: "match-started" } });
+  });
+
+  it("refuses an Undo once the next period has started (S4.6)", async () => {
+    const { s, match } = await withPlayers("a", "b");
+    for (const event of [lineup, start, { id: "pe", at: 3_000, type: "period-ended" }, { id: "s2", at: 4_000, type: "period-started" }]) {
+      await record(s, match, event);
+    }
+
+    expect(await record(s, match, { id: "v", at: 5_000, type: "void", targetId: "pe" })).toEqual({
+      ok: false,
+      error: { kind: "undo-not-allowed" },
+    });
+    expect(await s.events.list(match.id)).toHaveLength(4);
+  });
+
+  it("refuses players that are not the team's or this match's guests", async () => {
+    const { s, match } = await withPlayers("a");
+
+    expect(await record(s, match, { ...lineup, bench: ["ghost"] })).toMatchObject({
+      ok: false,
+      error: { kind: "invalid", issues: [{ field: "playerId", code: "unknown-player" }] },
+    });
+  });
+
+  it("accepts guests of this match in a lineup and a substitution", async () => {
+    const { s, match } = await withPlayers("a");
+    await s.guests.add(s.teamId, { id: "g1", name: "Pablo", matchId: match.id });
+
+    expect((await record(s, match, { ...lineup, bench: ["g1"] })).ok).toBe(true);
+    expect((await record(s, match, start)).ok).toBe(true);
+    expect((await record(s, match, { id: "sub", at: 3_000, type: "substitution", outPlayerId: "a", inPlayerId: "g1" })).ok).toBe(true);
+  });
+
+  it("never rejects a D-10 warning: it is stored and projected, not refused (S1.5, R1.6)", async () => {
+    const { s, match } = await withPlayers("a", "b", "c");
+    await record(s, match, lineup);
+    await record(s, match, start);
+
+    // out player not on the field, in player not called up, then a re-entry
+    const outNotOnField = { id: "w1", at: 3_000, type: "substitution", outPlayerId: "b", inPlayerId: "c" };
+    const reentry = { id: "w2", at: 4_000, type: "substitution", outPlayerId: "c", inPlayerId: "b" };
+
+    expect((await record(s, match, outNotOnField)).ok).toBe(true);
+    expect((await record(s, match, reentry)).ok).toBe(true);
+    expect(await s.events.list(match.id)).toHaveLength(4);
+  });
+
+  it("answers not-found for an unknown, malformed or archived match", async () => {
+    const { s, match } = await withPlayers("a");
+    const archived = await newMatch(s, "Sevilla");
+    await s.matches.archive(s.teamId, archived.id);
+
+    for (const matchId of ["10000000-0000-4000-8000-0000000000ff", "nope", archived.id]) {
+      expect(await recordLiveEvent(s.deps, COACH, { teamId: s.teamId, matchId, event: lineup })).toEqual({
+        ok: false,
+        error: { kind: "not-found" },
+      });
+    }
+    expect(await s.events.list(match.id)).toEqual([]);
+  });
+
+  it("answers unauthenticated, and not-found for a team the viewer cannot see", async () => {
+    const { s, match } = await withPlayers("a");
+    expect(await recordLiveEvent(s.deps, null, { teamId: s.teamId, matchId: match.id, event: lineup })).toEqual({
+      ok: false,
+      error: { kind: "unauthenticated" },
+    });
+    const blind = await liveSetup({ visibleTeams: [] });
+    expect(await recordLiveEvent(blind.deps, COACH, { teamId: s.teamId, matchId: match.id, event: lineup })).toEqual({
+      ok: false,
+      error: { kind: "not-found" },
+    });
+  });
+
+  it("answers unavailable, without backend text, when the store fails", async () => {
+    const { s, match } = await withPlayers("a");
+    const deps = {
+      ...s.deps,
+      events: {
+        ...s.events,
+        list: async () => {
+          throw new Error("secret detail");
+        },
+      },
+    };
+
+    const result = await recordLiveEvent(deps, COACH, { teamId: s.teamId, matchId: match.id, event: lineup });
+
+    expect(result).toEqual({ ok: false, error: { kind: "unavailable" } });
+  });
+
+  it("reports a clash of the same id with different content as invalid", async () => {
+    const { s, match } = await withPlayers("a", "b");
+    await record(s, match, lineup);
+
+    expect(await record(s, match, { ...lineup, bench: [] })).toMatchObject({
+      ok: false,
+      error: { kind: "invalid", issues: [{ field: "eventId", code: "duplicate" }] },
+    });
+  });
+});
+
+describe("loadLiveMatch", () => {
+  it("returns the frozen format, the log, the squad and this match's guests only", async () => {
+    const { s, match } = await withPlayers("a", "b");
+    const other = await newMatch(s, "Sevilla");
+    await s.guests.add(s.teamId, { id: "g1", name: "Pablo", matchId: match.id });
+    await s.guests.add(s.teamId, { id: "g2", name: "Lola", matchId: other.id });
+    await s.squad.archivePlayer(s.teamId, "b");
+    await record(s, match, lineup);
+
+    const loaded = await loadLiveMatch(s.deps, COACH, { teamId: s.teamId, matchId: match.id });
+
+    expect(loaded).toMatchObject({
+      ok: true,
+      value: {
+        team: { id: s.teamId },
+        match: { id: match.id, format: match.format },
+        log: [{ id: "l1", sequence: 1 }],
+        players: [{ id: "a" }],
+        archivedPlayers: [{ id: "b" }],
+        guests: [{ id: "g1" }],
+      },
+    });
+  });
+
+  it("answers not-found for an archived or unknown match", async () => {
+    const { s } = await withPlayers("a");
+    const archived = await newMatch(s, "Sevilla");
+    await s.matches.archive(s.teamId, archived.id);
+
+    for (const matchId of [archived.id, "nope"]) {
+      expect(await loadLiveMatch(s.deps, COACH, { teamId: s.teamId, matchId })).toEqual({ ok: false, error: { kind: "not-found" } });
+    }
+  });
+});

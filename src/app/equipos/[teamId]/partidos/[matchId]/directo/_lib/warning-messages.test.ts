@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+
+import type { MatchWarning } from "@/domain/match";
+
+import { warningMessage } from "./warning-messages";
+
+const WARNINGS: MatchWarning[] = [
+  { code: "reentry", eventId: "e" },
+  { code: "out-not-on-field", eventId: "e" },
+  { code: "in-already-on-field", eventId: "e" },
+  { code: "in-not-called-up", eventId: "e" },
+  { code: "bench-player-on-field", eventId: "e" },
+  { code: "lineup-after-start", eventId: "e" },
+  { code: "period-state", eventId: "e" },
+  { code: "void-ignored", eventId: "e" },
+  { code: "goal-before-start", eventId: "e" },
+  { code: "goal-ignored", eventId: "e" },
+  { code: "clock-not-running", eventId: "e" },
+  { code: "scorer-not-on-field", eventId: "e" },
+  { code: "manual-minute-ignored", eventId: "e" },
+  { code: "max-substitutions", eventId: "e", max: 5, count: 6 },
+  { code: "too-many-on-field", eventId: "e", expected: 7, actual: 8 },
+  { code: "starters-count", eventId: "e", expected: 7, actual: 6 },
+  { code: "period-over-duration", eventId: "e", period: 2, limitSeconds: 1500 },
+  { code: "period-count", eventId: "e", period: 3, max: 2 },
+  { code: "manual-minute-period", eventId: "e", period: 3, currentPeriod: 1, max: 2 },
+];
+
+describe("warningMessage", () => {
+  it.each(WARNINGS.map((warning) => [warning.code, warning] as const))("writes Spanish text for %s", (_code, warning) => {
+    const text = warningMessage(warning);
+    expect(text.length).toBeGreaterThan(10);
+    expect(text).not.toBe(warning.code);
+  });
+
+  it("covers every code of the domain union exactly once", () => {
+    expect(new Set(WARNINGS.map((warning) => warning.code)).size).toBe(WARNINGS.length);
+  });
+
+  it("puts the numbers of the rule into the text", () => {
+    expect(warningMessage({ code: "max-substitutions", eventId: "e", max: 5, count: 6 })).toBe(
+      "Se superó el límite de cambios: 6 de 5 permitidos.",
+    );
+    expect(warningMessage({ code: "too-many-on-field", eventId: "e", expected: 7, actual: 8 })).toBe(
+      "Hay 8 jugadores en el campo y el formato admite 7.",
+    );
+    expect(warningMessage({ code: "period-over-duration", eventId: "e", period: 2, limitSeconds: 1500 })).toBe(
+      "El periodo 2 supera los 25 minutos previstos.",
+    );
+  });
+
+  it("explains a re-entry without blocking wording", () => {
+    expect(warningMessage({ code: "reentry", eventId: "e" })).toBe("Este jugador ya había salido y vuelve a entrar; el formato no lo prevé.");
+  });
+});

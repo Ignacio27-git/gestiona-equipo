@@ -1,0 +1,34 @@
+import type { MatchWarning, MatchWarningCode } from "@/domain/match";
+
+type Messages = { [C in MatchWarningCode]: (warning: Extract<MatchWarning, { code: C }>) => string };
+
+/**
+ * Spanish text of every D-10 warning. The `Messages` type makes the map exhaustive: a new warning code in the domain
+ * fails the build here until it has a text. A warning informs the coach and never blocks an action (R4.10).
+ */
+const MESSAGES: Messages = {
+  reentry: () => "Este jugador ya había salido y vuelve a entrar; el formato no lo prevé.",
+  "out-not-on-field": () => "El jugador que sale no estaba en el campo.",
+  "in-already-on-field": () => "El jugador que entra ya estaba en el campo.",
+  "in-not-called-up": () => "El jugador que entra no estaba convocado.",
+  "bench-player-on-field": () => "Ese jugador está en el campo; solo cambia con una sustitución.",
+  "lineup-after-start": () => "La alineación se envió con el partido ya empezado y se ha ignorado.",
+  "period-state": () => "Esa acción no encaja con el estado del reloj y se ha ignorado.",
+  "void-ignored": () => "No se ha podido deshacer esa acción.",
+  "goal-before-start": () => "Hay un gol anotado antes de empezar el partido.",
+  "goal-ignored": () => "Un gol sin autor válido se ha ignorado.",
+  "clock-not-running": () => "El gol se anotó con el reloj parado.",
+  "scorer-not-on-field": () => "El autor del gol no estaba en el campo.",
+  "manual-minute-ignored": () => "El minuto indicado a mano no es válido y se ha ignorado.",
+  "max-substitutions": ({ count, max }) => `Se superó el límite de cambios: ${count} de ${max} permitidos.`,
+  "too-many-on-field": ({ actual, expected }) => `Hay ${actual} jugadores en el campo y el formato admite ${expected}.`,
+  "starters-count": ({ actual, expected }) => `La alineación tiene ${actual} titulares y el formato pide ${expected}.`,
+  "period-over-duration": ({ period, limitSeconds }) =>
+    `El periodo ${period} supera los ${Math.round(limitSeconds / 60)} minutos previstos.`,
+  "period-count": ({ period, max }) => `Se ha empezado el periodo ${period} y el formato tiene ${max}.`,
+  "manual-minute-period": ({ period, max }) => `El periodo ${period} del minuto indicado no existe (el formato tiene ${max}).`,
+};
+
+export function warningMessage(warning: MatchWarning): string {
+  return (MESSAGES[warning.code] as (warning: MatchWarning) => string)(warning);
+}

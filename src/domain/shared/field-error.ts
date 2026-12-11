@@ -30,7 +30,11 @@ export type FieldPath =
   | "time"
   | "round"
   | "competition"
-  | "isHome";
+  | "isHome"
+  | "event"
+  | "type"
+  | "starters"
+  | "bench";
 
 export type ErrorCode =
   | "required"
@@ -48,7 +52,8 @@ export type ErrorCode =
   | "match-not-started"
   | "invalid-date"
   | "invalid-time"
-  | "nonexistent-time";
+  | "nonexistent-time"
+  | "unknown-player";
 
 /**
  * A single validation failure; `min`/`max` are set for `out-of-range`.

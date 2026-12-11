@@ -24,7 +24,15 @@ export type LiveMatchDeps = MatchDeps & {
   readonly squad: SquadStore;
 };
 
-/** Every way a live-match action can fail; later kinds (event not allowed, undo not allowed) extend it. */
-export type LiveFailure = TeamFailure | { readonly kind: "match-started" };
+/**
+ * Every way a live-match action can fail. `match-started`: the lineup or a guest after kickoff. `event-not-allowed`:
+ * an event type the console never records (bench changes, goals). `undo-not-allowed`: a void that is not the undo
+ * of the last period end. These are typed refusals, never D-10 warnings.
+ */
+export type LiveFailure =
+  | TeamFailure
+  | { readonly kind: "match-started" }
+  | { readonly kind: "event-not-allowed" }
+  | { readonly kind: "undo-not-allowed" };
 
 export type LiveResult<T> = Result<T, LiveFailure>;

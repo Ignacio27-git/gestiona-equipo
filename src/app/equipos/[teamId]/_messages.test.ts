@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { errorForCode, failureCode, failureMessage, noticeForCode } from "@/app/equipos/[teamId]/_messages";
+import type { LiveFailure } from "@/application/match/live-ports";
 import type { TeamFailure } from "@/application/team/ports";
 
 const invalid = (...issues: Extract<TeamFailure, { kind: "invalid" }>["issues"][number][]): TeamFailure => ({ kind: "invalid", issues });
@@ -95,3 +96,34 @@ describe("team management messages", () => {
     expect(noticeForCode(undefined)).toBeNull();
   });
 });
+
+describe("live match messages (5.5)", () => {
+  it("turns every live-only failure into a closed code and Spanish text", () => {
+    const cases: [LiveFailure, string, string][] = [
+      [{ kind: "match-started" }, "partido-iniciado", "El partido ya ha empezado: la convocatoria y los invitados no se pueden cambiar."],
+      [{ kind: "event-not-allowed" }, "evento-no-permitido", "Esa acción no se puede registrar en el partido en directo."],
+      [{ kind: "undo-not-allowed" }, "deshacer-no-permitido", "Ya no se puede deshacer el final de ese periodo."],
+    ];
+    for (const [failure, code, text] of cases) {
+      expect(failureCode(failure)).toBe(code);
+      expect(errorForCode(code)).toBe(text);
+      expect(failureMessage(failure)).toBe(text);
+    }
+  });
+
+  it("keeps the team failures working for live callers", () => {
+    const failure: LiveFailure = { kind: "not-found" };
+    expect(failureCode(failure)).toBe("no-encontrado");
+  });
+
+  it("names an unknown player, and any other malformed event issue as an invalid event", () => {
+    expect(failureCode(invalid({ field: "playerId", code: "unknown-player" }))).toBe("jugador-desconocido");
+    expect(failureCode(invalid({ field: "scorer", code: "unknown-player" }))).toBe("jugador-desconocido");
+    expect(errorForCode("jugador-desconocido")).toBe("Ese jugador no está en la plantilla ni entre los invitados de este partido.");
+    for (const field of ["event", "eventId", "at", "type", "starters", "bench", "targetId", "playerId"] as const) {
+      expect(failureCode(invalid({ field, code: "required" }))).toBe("evento-invalido");
+    }
+    expect(errorForCode("evento-invalido")).toBe("El evento no es válido. Recarga la pantalla e inténtalo de nuevo.");
+  });
+});
+

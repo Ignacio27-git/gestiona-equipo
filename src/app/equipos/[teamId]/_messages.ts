@@ -1,5 +1,5 @@
 import type { FieldError } from "@/domain/shared/field-error";
-import type { TeamFailure } from "@/application/team/ports";
+import type { LiveFailure } from "@/application/match/live-ports";
 import {
   COMPETITION_MAX_LENGTH,
   FORMAT_BOUNDS,
@@ -46,6 +46,11 @@ const ERRORS = {
   "jornada-invalida": `Jornada: un número entero entre ${ROUND_BOUNDS.min} y ${ROUND_BOUNDS.max}, o déjala vacía.`,
   "competicion-larga": `La competición admite como máximo ${COMPETITION_MAX_LENGTH} caracteres.`,
   "datos-invalidos": "Revisa los datos.",
+  "partido-iniciado": "El partido ya ha empezado: la convocatoria y los invitados no se pueden cambiar.",
+  "evento-no-permitido": "Esa acción no se puede registrar en el partido en directo.",
+  "deshacer-no-permitido": "Ya no se puede deshacer el final de ese periodo.",
+  "jugador-desconocido": "Ese jugador no está en la plantilla ni entre los invitados de este partido.",
+  "evento-invalido": "El evento no es válido. Recarga la pantalla e inténtalo de nuevo.",
 } as const satisfies Record<string, string>;
 
 export type ErrorCode = keyof typeof ERRORS;
@@ -87,6 +92,17 @@ function issueCode({ field, code }: FieldError, subject: Subject): ErrorCode {
       return "jornada-invalida";
     case "competition":
       return "competicion-larga";
+    case "playerId":
+    case "scorer":
+      return code === "unknown-player" ? "jugador-desconocido" : "evento-invalido";
+    case "event":
+    case "eventId":
+    case "at":
+    case "type":
+    case "starters":
+    case "bench":
+    case "targetId":
+      return "evento-invalido";
     case "playersOnField":
       return "jugadores-invalido";
     case "periods":
@@ -101,7 +117,7 @@ function issueCode({ field, code }: FieldError, subject: Subject): ErrorCode {
   }
 }
 
-export function failureCode(failure: TeamFailure, subject: Subject = "team"): ErrorCode {
+export function failureCode(failure: LiveFailure, subject: Subject = "team"): ErrorCode {
   switch (failure.kind) {
     case "unauthenticated":
       return "sin-sesion";
@@ -113,6 +129,12 @@ export function failureCode(failure: TeamFailure, subject: Subject = "team"): Er
       return failure.issues[0] === undefined ? "datos-invalidos" : issueCode(failure.issues[0], subject);
     case "unavailable":
       return "no-disponible";
+    case "match-started":
+      return "partido-iniciado";
+    case "event-not-allowed":
+      return "evento-no-permitido";
+    case "undo-not-allowed":
+      return "deshacer-no-permitido";
   }
 }
 
@@ -120,7 +142,7 @@ export function errorForCode(code: unknown): string | null {
   return typeof code === "string" && Object.hasOwn(ERRORS, code) ? ERRORS[code as ErrorCode] : null;
 }
 
-export function failureMessage(failure: TeamFailure): string {
+export function failureMessage(failure: LiveFailure): string {
   return ERRORS[failureCode(failure)];
 }
 
