@@ -20,6 +20,8 @@ describe("parseMatchEvent", () => {
     [{ id: "e9", at: 5, type: "goal-scored", scorer: "a" }],
     [{ id: "e10", at: 5, type: "goal-scored", opponentOwnGoal: true, minute: { period: 1, minute: 3 } }],
     [{ id: "e11", at: 5, type: "opponent-goal-scored" }],
+    [{ id: "e12", at: 5, type: "late-substitution", outPlayerId: "a", inPlayerId: "c", minute: { period: 1, minute: 8 } }],
+    [{ id: "e13", at: 5, type: "void", targetId: "e12" }],
   ])("accepts the well formed event %j unchanged", (event) => {
     expect(parseMatchEvent(event)).toEqual({ ok: true, value: event });
   });
@@ -79,5 +81,31 @@ describe("parseMatchEvent", () => {
     expect(issues({ id: "e", at: 1, type: "goal-scored", scorer: 3 })).toEqual([["scorer", "required"]]);
     expect(issues({ id: "e", at: 1, type: "goal-scored", opponentOwnGoal: "yes" })).toEqual([["opponentOwnGoal", "not-boolean"]]);
     expect(issues({ id: "e", at: 1, type: "goal-scored", minute: { period: 1 } })).toEqual([["minute", "required"]]);
+  });
+
+  it("requires the minute and both players of a late substitution (MC1, MC9)", () => {
+    const base = { id: "e", at: 1, type: "late-substitution", outPlayerId: "a", inPlayerId: "c" };
+    expect(issues({ ...base, minute: { period: 1, minute: 4 } })).toBeNull();
+    expect(issues(base)).toEqual([["minute", "required"]]);
+    expect(issues({ ...base, minute: { period: 0, minute: 4 } })).toEqual([["minute", "required"]]);
+    expect(issues({ ...base, minute: { period: 1, minute: 2.5 } })).toEqual([["minute", "required"]]);
+    expect(issues({ ...base, outPlayerId: "", minute: { period: 1, minute: 4 } })).toEqual([["playerId", "required"]]);
+  });
+
+  it("drops unknown keys of a late substitution", () => {
+    expect(
+      parseMatchEvent({
+        id: "e",
+        at: 1,
+        type: "late-substitution",
+        outPlayerId: "a",
+        inPlayerId: "c",
+        minute: { period: 2, minute: 4, extra: 1 },
+        sequence: 7,
+      }),
+    ).toEqual({
+      ok: true,
+      value: { id: "e", at: 1, type: "late-substitution", outPlayerId: "a", inPlayerId: "c", minute: { period: 2, minute: 4 } },
+    });
   });
 });

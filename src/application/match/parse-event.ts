@@ -17,6 +17,7 @@ const TYPES = [
   "void",
   "goal-scored",
   "opponent-goal-scored",
+  "late-substitution",
 ] as const satisfies readonly MatchEvent["type"][];
 
 type EventType = (typeof TYPES)[number];
@@ -57,6 +58,13 @@ function parseBody(type: EventType, raw: Record<string, unknown>, errors: FieldE
       return { playerId: playerField(raw, "playerId", errors) };
     case "substitution":
       return { outPlayerId: playerField(raw, "outPlayerId", errors), inPlayerId: playerField(raw, "inPlayerId", errors) };
+    case "late-substitution": {
+      const out = playerField(raw, "outPlayerId", errors);
+      const inn = playerField(raw, "inPlayerId", errors);
+      const minute = parseMinute(raw.minute, errors);
+      if (raw.minute === undefined) errors.push({ field: "minute", code: "required" });
+      return minute === undefined ? { outPlayerId: out, inPlayerId: inn } : { outPlayerId: out, inPlayerId: inn, minute };
+    }
     case "void":
       if (isText(raw.targetId)) return { targetId: raw.targetId };
       errors.push({ field: "targetId", code: "required" });

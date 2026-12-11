@@ -2,11 +2,13 @@ export { splitCalendar, type Calendar } from "./calendar";
 export { checkAppend } from "./check-append";
 export {
   assertNever,
+  CORRECTABLE_TYPES,
   isVoidable,
   sameEventContent,
   VOIDABLE_TYPES,
   type EventId,
   type GoalMinute,
+  type ManualMinute,
   type MatchEvent,
   type MatchEventType,
   type RecordedEvent,

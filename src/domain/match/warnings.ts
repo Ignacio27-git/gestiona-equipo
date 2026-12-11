@@ -26,6 +26,13 @@ export type MatchWarning = { readonly eventId: EventId } & (
   | { readonly code: "period-over-duration"; readonly period: number; readonly limitSeconds: number }
   | { readonly code: "period-count"; readonly period: number; readonly max: number }
   | {
+      readonly code: "late-substitution-clamped";
+      readonly period: number;
+      readonly minute: number;
+      readonly playedSeconds: number;
+    }
+  | { readonly code: "late-substitution-period"; readonly period: number; readonly max: number }
+  | {
       readonly code: "manual-minute-period";
       readonly period: number;
       readonly currentPeriod: number;

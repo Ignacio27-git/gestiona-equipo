@@ -36,6 +36,7 @@ export function checkAllowed(log: readonly RecordedEvent[], event: MatchEvent): 
     case "bench-player-removed":
     case "goal-scored":
     case "opponent-goal-scored":
+    case "late-substitution": // admitted in batch 4 (AD9)
       return err({ kind: "event-not-allowed" });
   }
 }

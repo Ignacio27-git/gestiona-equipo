@@ -23,6 +23,8 @@ const WARNINGS: MatchWarning[] = [
   { code: "starters-count", eventId: "e", expected: 7, actual: 6 },
   { code: "period-over-duration", eventId: "e", period: 2, limitSeconds: 1500 },
   { code: "period-count", eventId: "e", period: 3, max: 2 },
+  { code: "late-substitution-clamped", eventId: "e", period: 1, minute: 30, playedSeconds: 1200 },
+  { code: "late-substitution-period", eventId: "e", period: 3, max: 2 },
   { code: "manual-minute-period", eventId: "e", period: 3, currentPeriod: 1, max: 2 },
 ];
 

@@ -26,6 +26,10 @@ const MESSAGES: Messages = {
   "period-over-duration": ({ period, limitSeconds }) =>
     `El periodo ${period} supera los ${Math.round(limitSeconds / 60)} minutos previstos.`,
   "period-count": ({ period, max }) => `Se ha empezado el periodo ${period} y el formato tiene ${max}.`,
+  "late-substitution-clamped": ({ period, minute }) =>
+    `El minuto ${minute} del periodo ${period} es posterior al final de lo jugado; el cambio se ha colocado al final del periodo.`,
+  "late-substitution-period": ({ period, max }) =>
+    `El periodo ${period} del cambio no se ha jugado o no existe (el formato tiene ${max}); el cambio no altera los minutos.`,
   "manual-minute-period": ({ period, max }) => `El periodo ${period} del minuto indicado no existe (el formato tiene ${max}).`,
 };
 

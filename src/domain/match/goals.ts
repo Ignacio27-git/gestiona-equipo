@@ -57,9 +57,12 @@ export function checkGoalAttribution(
   return trimmedOrNull(event.scorer) === null ? [{ field: "scorer", code: "required", eventId }] : [];
 }
 
-/** An absent minute is fine; a present one must be an object of two integers >= 1. */
-export function checkGoalMinute(minute: unknown, eventId: EventId): FieldError[] {
-  if (minute === undefined) return [];
+/**
+ * An absent minute is fine unless `required`; a present one must be an object
+ * of two integers >= 1 (shared by goals and late substitutions).
+ */
+export function checkGoalMinute(minute: unknown, eventId: EventId, options: { readonly required?: boolean } = {}): FieldError[] {
+  if (minute === undefined) return options.required === true ? [{ field: "minute", code: "required", eventId }] : [];
   if (!isRecord(minute)) return [{ field: "minute", code: "required", eventId }];
   const errors: FieldError[] = [];
   for (const field of ["period", "minute"] as const) {

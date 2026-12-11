@@ -144,3 +144,11 @@ describe("checkGoal", () => {
     expect(checkGoal({ id: ID, at: 0, type: "period-started" }, ID)).toEqual([]);
   });
 });
+
+describe("checkGoalMinute required flag", () => {
+  it("treats an absent minute as required only when asked to", () => {
+    expect(checkGoalMinute(undefined, "e")).toEqual([]);
+    expect(checkGoalMinute(undefined, "e", { required: true })).toEqual([{ field: "minute", code: "required", eventId: "e" }]);
+    expect(checkGoalMinute({ period: 1, minute: 3 }, "e", { required: true })).toEqual([]);
+  });
+});

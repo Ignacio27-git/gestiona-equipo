@@ -345,6 +345,9 @@ function applyEvent(state: FoldState, event: ActiveEvent, format: MatchFormat): 
     case "opponent-goal-scored":
       recordGoal(state, event, format);
       break;
+    case "late-substitution":
+      // Placement on played time arrives with the two-pass fold (batch 2); until then the event is inert.
+      break;
     default:
       return assertNever(event);
   }

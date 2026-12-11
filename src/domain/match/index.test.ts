@@ -7,6 +7,7 @@ describe("match public entry", () => {
   it("exports exactly the public runtime surface", () => {
     expect(Object.keys(match).sort()).toEqual([
       "COMPETITION_MAX_LENGTH",
+      "CORRECTABLE_TYPES",
       "OWED_RULE",
       "ROUND_BOUNDS",
       "VOIDABLE_TYPES",
@@ -41,6 +42,7 @@ describe("match public entry", () => {
       "void",
       "goal-scored",
       "opponent-goal-scored",
+      "late-substitution",
     ]);
     expect(match.floorMinutes(119)).toBe(1);
     expect(match.fairShareSeconds(1200, 7, 10)).toBe(840);

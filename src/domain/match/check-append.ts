@@ -1,6 +1,6 @@
 import type { MatchEvent, RecordedEvent } from "@/domain/match/events";
 import { isVoidable } from "@/domain/match/events";
-import { checkGoal } from "@/domain/match/goals";
+import { checkGoal, checkGoalMinute } from "@/domain/match/goals";
 import { lockedPeriodEnd } from "@/domain/match/resolve-voids";
 import { isValidInstant } from "@/domain/match/validate-log";
 import type { FieldError } from "@/domain/shared/field-error";
@@ -20,6 +20,7 @@ function checkPlayers(event: MatchEvent): FieldError[] {
       return [];
     }
     case "substitution":
+    case "late-substitution":
       return isBlank(event.outPlayerId) || isBlank(event.inPlayerId)
         ? [{ field: "playerId", code: "required", eventId: event.id }]
         : [];
@@ -38,9 +39,14 @@ function checkLineupTiming(log: readonly RecordedEvent[], event: MatchEvent): Fi
   return started ? [{ field: "eventId", code: "mismatch", eventId: event.id }] : [];
 }
 
-/** A goal needs a stored period start at or before its instant (same canonical test as the lineup rule). */
+/** The placement minute of a late substitution is required and shaped like a goal's manual minute. */
+function checkLateSubstitution(event: MatchEvent): FieldError[] {
+  return event.type === "late-substitution" ? checkGoalMinute(event.minute, event.id, { required: true }) : [];
+}
+
+/** A goal or late substitution needs a stored period start at or before its instant (same canonical test as the lineup rule). */
 function checkGoalTiming(log: readonly RecordedEvent[], event: MatchEvent): FieldError[] {
-  if (event.type !== "goal-scored" && event.type !== "opponent-goal-scored") return [];
+  if (event.type !== "goal-scored" && event.type !== "opponent-goal-scored" && event.type !== "late-substitution") return [];
   const started = log.some((stored) => stored.type === "period-started" && stored.at <= event.at);
   return started ? [] : [{ field: "at", code: "match-not-started", eventId: event.id }];
 }
@@ -72,6 +78,7 @@ export function checkAppend(log: readonly RecordedEvent[], event: MatchEvent): R
     ...checkPlayers(event),
     ...checkLineupTiming(log, event),
     ...checkGoal(event, event.id),
+    ...checkLateSubstitution(event),
     ...checkGoalTiming(log, event),
     ...checkVoid(log, event),
   );

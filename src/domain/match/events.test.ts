@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   assertNever,
+  CORRECTABLE_TYPES,
   VOIDABLE_TYPES,
   isVoidable,
   sameEventContent,
@@ -34,6 +35,8 @@ function describeEvent(event: MatchEvent): string {
       return `goal ${event.scorer ?? "own-goal"}`;
     case "opponent-goal-scored":
       return "opponent goal";
+    case "late-substitution":
+      return `late ${event.outPlayerId}->${event.inPlayerId} p${event.minute.period} m${event.minute.minute}`;
     default:
       return assertNever(event);
   }
@@ -46,12 +49,18 @@ describe("VOIDABLE_TYPES", () => {
         "clock-paused",
         "clock-resumed",
         "goal-scored",
+        "late-substitution",
         "opponent-goal-scored",
         "period-ended",
         "substitution",
         "void",
       ].sort(),
     );
+  });
+
+  it("CORRECTABLE_TYPES lists the goal and substitution types a coach can correct", () => {
+    expect([...CORRECTABLE_TYPES]).toEqual(["goal-scored", "opponent-goal-scored", "substitution", "late-substitution"]);
+    expect(CORRECTABLE_TYPES.every(isVoidable)).toBe(true);
   });
 
   it("isVoidable is true for voidable types", () => {
@@ -63,8 +72,9 @@ describe("VOIDABLE_TYPES", () => {
       "void",
       "goal-scored",
       "opponent-goal-scored",
+      "late-substitution",
     ];
-    expect(voidable.map(isVoidable)).toEqual([true, true, true, true, true, true, true]);
+    expect(voidable.map(isVoidable)).toEqual([true, true, true, true, true, true, true, true]);
   });
 
   it("isVoidable is false for lineup, period start and bench changes", () => {
@@ -88,6 +98,7 @@ describe("MatchEvent union", () => {
       { id: "j", at: 0, type: "goal-scored", scorer: "p1" },
       { id: "k", at: 0, type: "goal-scored", opponentOwnGoal: true, minute: { period: 1, minute: 2 } },
       { id: "l", at: 0, type: "opponent-goal-scored" },
+      { id: "m", at: 0, type: "late-substitution", outPlayerId: "p1", inPlayerId: "p3", minute: { period: 1, minute: 8 } },
     ];
     expect(events.map(describeEvent)).toEqual([
       "lineup 2+1",
@@ -102,6 +113,7 @@ describe("MatchEvent union", () => {
       "goal p1",
       "goal own-goal",
       "opponent goal",
+      "late p1->p3 p1 m8",
     ]);
   });
 

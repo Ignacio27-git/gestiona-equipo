@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MatchEvent, RecordedEvent } from "@/domain/match/events";
-import { canonicalOrder, resolveVoids } from "@/domain/match/resolve-voids";
+import { activeVoidsByTarget, canonicalOrder, resolveVoids } from "@/domain/match/resolve-voids";
 import { recorded } from "@/domain/match/test-helpers";
 
 const sub = (id: string, at: number, out = "p1", inn = "p8"): MatchEvent => ({
@@ -142,5 +142,43 @@ describe("resolveVoids", () => {
     const result = resolveVoids(log);
     expect(ids(result.events)).toEqual(["x", "y"]);
     expect(result.warnings.map((warning) => warning.eventId)).toEqual(["va", "vb"]);
+  });
+});
+
+describe("activeVoidsByTarget", () => {
+  const late = (id: string, at: number): MatchEvent => ({
+    id,
+    at,
+    type: "late-substitution",
+    outPlayerId: "p1",
+    inPlayerId: "p8",
+    minute: { period: 1, minute: 3 },
+  });
+
+  it("maps a voided target to its active void", () => {
+    const log = recorded([{ id: "s", at: 0, type: "period-started" }, late("l", 10), voidOf("v", "l", 20)]);
+    expect([...activeVoidsByTarget(log)]).toEqual([["l", "v"]]);
+  });
+
+  it("drops the mapping when the void is itself voided (void of void, MC6.4)", () => {
+    const log = recorded([
+      { id: "s", at: 0, type: "period-started" },
+      late("l", 10),
+      voidOf("v1", "l", 20),
+      voidOf("v2", "v1", 30),
+    ]);
+    expect([...activeVoidsByTarget(log)]).toEqual([["v1", "v2"]]);
+  });
+
+  it("ignores unusable voids (unknown or non-voidable target)", () => {
+    const log = recorded([{ id: "s", at: 0, type: "period-started" }, voidOf("v1", "ghost", 20), voidOf("v2", "s", 30)]);
+    expect(activeVoidsByTarget(log).size).toBe(0);
+  });
+
+  it("a voided late substitution leaves the effective events and raises no warning (MC6.7)", () => {
+    const log = recorded([{ id: "s", at: 0, type: "period-started" }, late("l", 10), voidOf("v", "l", 20)]);
+    const result = resolveVoids(log);
+    expect(result.events.map((event) => event.id)).toEqual(["s"]);
+    expect(result.warnings).toEqual([]);
   });
 });

@@ -248,3 +248,84 @@ describe("checkAppend goals", () => {
     expect(checkAppend([], { id: "add", at: 0, type: "bench-player-added", playerId: "z" }).ok).toBe(true);
   });
 });
+
+describe("checkAppend late substitutions", () => {
+  const late = (id: string, at: number, extra: object = {}): MatchEvent =>
+    ({
+      id,
+      at,
+      type: "late-substitution",
+      outPlayerId: "a",
+      inPlayerId: "b",
+      minute: { period: 1, minute: 8 },
+      ...extra,
+    }) as MatchEvent;
+  const started = recorded([start("s", 100)]);
+
+  it("accepts a valid late substitution, also after the match ended (MC1.1)", () => {
+    const event = late("l1", 500);
+    expect(checkAppend(started, event)).toEqual({ ok: true, value: event });
+    const ended = recorded([start("s", 100), end("e", 400)]);
+    expect(checkAppend(ended, late("l2", 900)).ok).toBe(true);
+  });
+
+  it("rejects a non-integer or out-of-range minute or period (MC1.2)", () => {
+    expect(checkAppend(started, late("l", 500, { minute: { period: 1, minute: 0 } }))).toEqual({
+      ok: false,
+      error: [{ field: "minute.minute", code: "out-of-range", min: 1, eventId: "l" }],
+    });
+    expect(checkAppend(started, late("l", 500, { minute: { period: 1.5, minute: 3 } }))).toEqual({
+      ok: false,
+      error: [{ field: "minute.period", code: "not-integer", eventId: "l" }],
+    });
+  });
+
+  it("requires the manual minute: absent or malformed is minute/required", () => {
+    expect(checkAppend(started, late("l", 500, { minute: undefined }))).toEqual({
+      ok: false,
+      error: [{ field: "minute", code: "required", eventId: "l" }],
+    });
+    expect(checkAppend(started, late("l", 500, { minute: "7" }))).toEqual({
+      ok: false,
+      error: [{ field: "minute", code: "required", eventId: "l" }],
+    });
+  });
+
+  it("rejects missing or blank player ids like a live substitution", () => {
+    const expected = { ok: false, error: [{ field: "playerId", code: "required", eventId: "l" }] };
+    expect(checkAppend(started, late("l", 500, { outPlayerId: "" }))).toEqual(expected);
+    expect(checkAppend(started, late("l", 500, { inPlayerId: "  " }))).toEqual(expected);
+    expect(checkAppend(started, late("l", 500, { outPlayerId: undefined }))).toEqual(expected);
+  });
+
+  it("rejects a late substitution before the first period start (N2, AD8)", () => {
+    expect(checkAppend([], late("l", 50))).toEqual({
+      ok: false,
+      error: [{ field: "at", code: "match-not-started", eventId: "l" }],
+    });
+    expect(checkAppend(started, late("l", 99))).toEqual({
+      ok: false,
+      error: [{ field: "at", code: "match-not-started", eventId: "l" }],
+    });
+    expect(checkAppend(started, late("l", 100)).ok).toBe(true);
+  });
+});
+
+describe("checkAppend void of a late substitution", () => {
+  it("accepts a void aimed at a stored late substitution and keeps refusing non-voidable targets (N1, structural layer)", () => {
+    const log = recorded([
+      start("s", 100),
+      { id: "l", at: 200, type: "late-substitution", outPlayerId: "a", inPlayerId: "b", minute: { period: 1, minute: 2 } },
+      lineup("lu", 0, ["a"], ["b"]),
+    ]);
+    expect(checkAppend(log, voidOf("v", "l", 300)).ok).toBe(true);
+    expect(checkAppend(log, voidOf("v", "lu", 300))).toEqual({
+      ok: false,
+      error: [{ field: "targetId", code: "not-voidable", eventId: "lu" }],
+    });
+    expect(checkAppend(log, voidOf("v", "ghost", 300))).toEqual({
+      ok: false,
+      error: [{ field: "targetId", code: "unknown-event", eventId: "ghost" }],
+    });
+  });
+});
