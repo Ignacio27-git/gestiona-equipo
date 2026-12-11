@@ -296,36 +296,28 @@ function startPeriod(state: FoldState, event: { id: string; at: number; sequence
 
 type GoalEvent = Extract<ActiveEvent, { readonly type: "goal-scored" | "opponent-goal-scored" }>;
 
-/** Period and minute of a goal: a valid manual minute wins, otherwise derived from the frozen or running clock. */
+/** Period and minute of a goal: a valid manual minute is the label as entered, otherwise derived from the clock. */
 function goalMinute(
   state: FoldState,
   event: GoalEvent,
-  format: MatchFormat,
 ): Pick<GoalEntry, "period" | "minute" | "minuteSource"> {
   const manual = event.minute;
-  if (isValidGoalMinute(manual)) {
-    if (manual.period > state.period || manual.period > format.periods) {
-      state.warnings.push({
-        code: "manual-minute-period",
-        eventId: event.id,
-        period: manual.period,
-        currentPeriod: state.period,
-        max: format.periods,
-      });
-    }
-    return { period: manual.period, minute: manual.minute, minuteSource: "manual" };
-  }
+  if (isValidGoalMinute(manual)) return { period: manual.period, minute: manual.minute, minuteSource: "manual" };
   if (manual !== undefined) state.warnings.push({ code: "manual-minute-ignored", eventId: event.id });
   return { period: state.period, minute: derivedMinute(state.periodMs), minuteSource: "derived" };
 }
 
 /**
- * Counts a goal at its place in canonical order. The clock always advances
- * first; then, in order: before the first start, broken attribution (ignored,
- * one warning each), minute, clock and scorer warnings.
+ * Counts a goal at its place in canonical order. A goal with a valid manual minute was
+ * placed on played time by pass 2 (decision 12): it is evaluated at that instant, never
+ * warns `clock-not-running`, and an inert placement (period unplayed or beyond the format)
+ * keeps its recorded position, warns `manual-minute-period` and skips the scorer check.
+ * Otherwise the clock advances first, then, in order: before the first start, broken
+ * attribution (ignored, one warning each), minute, clock and scorer warnings.
  */
 function recordGoal(state: FoldState, event: GoalEvent, format: MatchFormat): void {
-  advance(state, event.at);
+  const placement = isValidGoalMinute(event.minute) ? state.placements.get(event.id) : undefined;
+  advance(state, placement !== undefined && placement.kind !== "inert" ? placement.at : event.at);
   if (!state.started) {
     state.warnings.push({ code: "goal-before-start", eventId: event.id });
     return;
@@ -334,15 +326,26 @@ function recordGoal(state: FoldState, event: GoalEvent, format: MatchFormat): vo
     state.warnings.push({ code: "goal-ignored", eventId: event.id });
     return;
   }
-  const time = goalMinute(state, event, format);
-  if (state.clock !== "running") state.warnings.push({ code: "clock-not-running", eventId: event.id });
+  const time = goalMinute(state, event);
+  const inert = placement?.kind === "inert";
+  if (inert && isValidGoalMinute(event.minute)) {
+    state.warnings.push({
+      code: "manual-minute-period",
+      eventId: event.id,
+      period: event.minute.period,
+      currentPeriod: state.period,
+      max: format.periods,
+    });
+  } else if (placement === undefined && state.clock !== "running") {
+    state.warnings.push({ code: "clock-not-running", eventId: event.id });
+  }
   if (event.type === "opponent-goal-scored") {
     state.goals.push({ eventId: event.id, side: "opponent", scorer: null, opponentOwnGoal: false, ...time });
     return;
   }
   const opponentOwnGoal = event.opponentOwnGoal === true;
   const scorer = opponentOwnGoal ? null : (event.scorer ?? null);
-  if (scorer !== null && !state.onField.has(scorer)) {
+  if (!inert && scorer !== null && !state.onField.has(scorer)) {
     state.warnings.push({ code: "scorer-not-on-field", eventId: event.id });
   }
   state.goals.push({ eventId: event.id, side: "own", scorer, opponentOwnGoal, ...time });
@@ -481,7 +484,9 @@ function clockTimeline(events: readonly ActiveEvent[], format: MatchFormat, now:
 
 /** The manual minute that places an event on played time, when it carries one. */
 function manualMinuteOf(event: ActiveEvent): unknown {
-  return event.type === "late-substitution" ? event.minute : undefined;
+  return event.type === "late-substitution" || event.type === "goal-scored" || event.type === "opponent-goal-scored"
+    ? event.minute
+    : undefined;
 }
 
 interface Slot {

@@ -588,7 +588,7 @@ describe("foldMatch manual goal minute", () => {
     expect(result.warnings).toEqual([]);
   });
 
-  it("warns manual-minute-period when the period is later than the one running at the goal", () => {
+  it("warns manual-minute-period when the manual period was never played (inert, D-34 amended by decision 12)", () => {
     const events = [lineup("l"), start("s1", 0), goalAt("g", 150_000, "p1", { minute: { period: 2, minute: 1 } })];
     const result = run(events, 300_000);
     expect(result.warnings).toEqual([{ code: "manual-minute-period", eventId: "g", period: 2, currentPeriod: 1, max: 2 }]);
@@ -596,13 +596,13 @@ describe("foldMatch manual goal minute", () => {
     expect(result.score.own).toBe(1);
   });
 
-  it("warns when the period is beyond the format even if it is running", () => {
+  it("warns manual-minute-period when the period is beyond the format even if it is running (inert)", () => {
     const events = [lineup("l"), start("s1", 0), end("e", 1_000), start("s2", 2_000), end("e2", 3_000), start("s3", 4_000), conceded("g", 5_000, { minute: { period: 3, minute: 4 } })];
     const warnings = run(events, 300_000).warnings.filter((warning) => warning.eventId === "g");
     expect(warnings).toEqual([{ code: "manual-minute-period", eventId: "g", period: 3, currentPeriod: 3, max: 2 }]);
   });
 
-  it("does not warn for a manual period equal to or earlier than the running one", () => {
+  it("does not warn for a played manual period; the minute is clamped silently to its played end", () => {
     const events = [lineup("l"), start("s1", 0), end("e", 1_000), start("s2", 2_000), conceded("g", 5_000, { minute: { period: 1, minute: 20 } })];
     const result = run(events, 300_000);
     expect(result.warnings).toEqual([]);
