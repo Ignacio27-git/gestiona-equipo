@@ -35,6 +35,15 @@ describe("MatchRow", () => {
     expect(within(row).queryByRole("button", { name: /Recuperar/ })).toBeNull();
   });
 
+  it("links an active match to its live screen, which sends the visitor to the lineup first (R4.4)", () => {
+    renderRow();
+
+    expect(screen.getByRole("link", { name: "Alineación y directo contra Betis" })).toHaveAttribute(
+      "href",
+      "/equipos/t1/partidos/m1/directo",
+    );
+  });
+
   it("says Visitante away and Hora por confirmar when the match has no time (S13.2)", () => {
     renderRow({ match: { ...MATCH, isHome: false, kickoffAt: null } });
 
@@ -62,6 +71,7 @@ describe("MatchRow", () => {
     expect(within(row).getByRole("link", { name: "Ver partido contra Betis" })).toHaveAttribute("href", "/equipos/t1/partidos/m1");
     expect(within(row).getByRole("button", { name: "Recuperar partido contra Betis" })).toHaveAttribute("type", "submit");
     expect(within(row).queryByRole("link", { name: /Editar/ })).toBeNull();
+    expect(within(row).queryByRole("link", { name: /directo/ })).toBeNull();
     expect(container.querySelector('input[name="teamId"]')).toHaveValue("t1");
     expect(container.querySelector('input[name="matchId"]')).toHaveValue("m1");
   });

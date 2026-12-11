@@ -70,6 +70,7 @@ describe("match page", () => {
     expect(screen.getByRole("button", { name: "Archivar partido" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Recuperar partido" })).toBeNull();
     expect(screen.getByRole("link", { name: "Volver a los partidos" })).toHaveAttribute("href", "/equipos/t1/partidos");
+    expect(screen.getByRole("link", { name: "Alineación y directo" })).toHaveAttribute("href", "/equipos/t1/partidos/m1/directo");
   });
 
   it("is read-only when archived: the details and Recuperar, no form to edit", async () => {
@@ -89,6 +90,7 @@ describe("match page", () => {
     expect(screen.queryByLabelText("Rival")).toBeNull();
     expect(screen.queryByRole("button", { name: "Guardar partido" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Archivar partido" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Alineación y directo" })).toBeNull();
   });
 
   it("leaves out what an archived match does not have", async () => {

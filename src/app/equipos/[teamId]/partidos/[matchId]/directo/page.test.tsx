@@ -1,0 +1,96 @@
+import { render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { liveMatchFor, notFound, redirect } = vi.hoisted(() => ({
+  liveMatchFor: vi.fn(),
+  notFound: vi.fn(() => {
+    throw new Error("NEXT_NOT_FOUND");
+  }),
+  redirect: vi.fn((location: string) => {
+    throw new Error(`NEXT_REDIRECT:${location}`);
+  }),
+}));
+vi.mock("@/composition", () => ({ liveMatchFor }));
+vi.mock("next/navigation", () => ({ redirect, notFound }));
+vi.mock("@/app/equipos/[teamId]/partidos/[matchId]/directo/actions", () => ({ recordLiveEventAction: vi.fn() }));
+
+import LivePage from "@/app/equipos/[teamId]/partidos/[matchId]/directo/page";
+
+const FORMAT = { playersOnField: 1, periods: 2, periodMinutes: 25, substitutions: { reentry: true, maxSubstitutions: { kind: "unlimited" as const } } };
+const MATCH = { id: "m1", teamId: "t1", opponent: "Betis", isHome: true, kitId: null, date: "2026-12-20", kickoffAt: null, round: null, competition: null, format: FORMAT };
+const MIN = 60_000;
+const lineup = { id: "l", at: 0, type: "lineup-set" as const, starters: ["p1"], bench: ["p2"], sequence: 1 };
+const start = { id: "s", at: 0, type: "period-started" as const, sequence: 2 };
+const LOADED = {
+  team: { id: "t1", name: "Benjamín A", format: FORMAT, kits: [], archivedKits: [] },
+  match: MATCH,
+  log: [lineup, start],
+  players: [
+    { id: "p1", teamId: "t1", name: "Marta", shirtNumbers: {} },
+    { id: "p2", teamId: "t1", name: "Lola", shirtNumbers: {} },
+  ],
+  archivedPlayers: [],
+  guests: [],
+  renderedAt: 12 * MIN + 30_000,
+};
+
+async function renderPage() {
+  const props = {
+    params: Promise.resolve({ teamId: "t1", matchId: "m1" }),
+    searchParams: Promise.resolve({}),
+  } as PageProps<"/equipos/[teamId]/partidos/[matchId]/directo">;
+  return render(await LivePage(props));
+}
+
+describe("live page", () => {
+  beforeEach(() => {
+    liveMatchFor.mockReset();
+    redirect.mockClear();
+    notFound.mockClear();
+  });
+
+  it("shows the clock derived from the stored instants at the render instant, the score and the players", async () => {
+    liveMatchFor.mockResolvedValue({ ok: true, value: LOADED });
+
+    await renderPage();
+
+    expect(liveMatchFor).toHaveBeenCalledWith({ teamId: "t1", matchId: "m1" });
+    expect(screen.getByRole("heading", { level: 1, name: "Betis" })).toBeInTheDocument();
+    expect(screen.getByText("Periodo 1 de 2 · 12:30")).toBeInTheDocument();
+    expect(screen.getByText("0 - 0")).toBeInTheDocument();
+    expect(screen.getByText("Marta").closest("li")).toHaveTextContent("12'");
+    expect(screen.getByText("Lola").closest("li")).toHaveTextContent("0'");
+  });
+
+  it("shows the score of the stored goals, with no goal buttons (S3.6)", async () => {
+    const goals = [
+      { id: "g1", at: MIN, type: "goal-scored" as const, scorer: "p1", sequence: 3 },
+      { id: "g2", at: 2 * MIN, type: "opponent-goal-scored" as const, sequence: 4 },
+      { id: "g3", at: 3 * MIN, type: "goal-scored" as const, scorer: "p1", sequence: 5 },
+    ];
+    liveMatchFor.mockResolvedValue({ ok: true, value: { ...LOADED, log: [lineup, start, ...goals] } });
+
+    await renderPage();
+
+    expect(screen.getByText("2 - 1")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /gol/i })).toBeNull();
+  });
+
+  it("redirects to the lineup while there is none", async () => {
+    liveMatchFor.mockResolvedValue({ ok: true, value: { ...LOADED, log: [] } });
+
+    await expect(renderPage()).rejects.toThrow("NEXT_REDIRECT:/equipos/t1/partidos/m1/alineacion");
+  });
+
+  it("answers 404 for an unknown match, login without a session and a message when unavailable", async () => {
+    liveMatchFor.mockResolvedValue({ ok: false, error: { kind: "not-found" } });
+    await expect(renderPage()).rejects.toThrow("NEXT_NOT_FOUND");
+
+    liveMatchFor.mockResolvedValue({ ok: false, error: { kind: "unauthenticated" } });
+    await expect(renderPage()).rejects.toThrow("NEXT_REDIRECT:/entrar?sesion=caducada");
+
+    liveMatchFor.mockResolvedValue({ ok: false, error: { kind: "unavailable" } });
+    await renderPage();
+    expect(screen.getByRole("alert")).toHaveTextContent("No se ha podido completar la operación.");
+  });
+});

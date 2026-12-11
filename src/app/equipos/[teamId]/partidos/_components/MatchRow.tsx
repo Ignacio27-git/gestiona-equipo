@@ -23,7 +23,7 @@ type MatchRowProps = {
 
 /**
  * One match of the calendar: rival, venue, Madrid kickoff and the optional round, competition and kit.
- * Active matches lead to their edit page; archived ones to a read-only page, with Recuperar in the row.
+ * Active matches lead to their edit page and to the live match (lineup first); archived ones to a read-only page, with Recuperar in the row.
  */
 export function MatchRow({ teamId, match, kitName, archived = false }: MatchRowProps) {
   const href = `/equipos/${teamId}/partidos/${match.id}`;
@@ -56,14 +56,24 @@ export function MatchRow({ teamId, match, kitName, archived = false }: MatchRowP
           </form>
         </div>
       ) : (
-        <Link
-          href={href}
-          aria-label={`Editar partido contra ${match.opponent}`}
-          className="action type-action min-h-14"
-          data-tone="outline"
-        >
-          <span>Editar</span>
-        </Link>
+        <div className="grid grid-cols-2 gap-2">
+          <Link
+            href={href}
+            aria-label={`Editar partido contra ${match.opponent}`}
+            className="action type-action min-h-14"
+            data-tone="outline"
+          >
+            <span>Editar</span>
+          </Link>
+          <Link
+            href={`${href}/directo`}
+            aria-label={`Alineación y directo contra ${match.opponent}`}
+            className="action type-action min-h-14"
+            data-tone="primary"
+          >
+            <span>Directo</span>
+          </Link>
+        </div>
       )}
     </li>
   );

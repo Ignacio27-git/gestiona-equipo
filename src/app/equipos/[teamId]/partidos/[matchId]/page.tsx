@@ -25,6 +25,7 @@ export default async function MatchPage({ params, searchParams }: PageProps<"/eq
       </header>
       <FormMessage error={errorForCode(error)} />
       {archived ? <ArchivedMatch teamId={team.id} match={match} kitName={kitName} /> : <MatchForm team={team} match={match} />}
+      {archived ? null : <LinkButton href={`/equipos/${team.id}/partidos/${match.id}/directo`} tone="primary" label="Alineación y directo" />}
       <LinkButton href={`/equipos/${team.id}/partidos`} tone="outline" label="Volver a los partidos" />
     </>
   );

@@ -10,7 +10,16 @@ vi.mock("@/infrastructure/supabase/env", () => ({
 }));
 vi.mock("@/infrastructure/supabase/server-client", () => ({ createSessionClient }));
 
-import { archiveMatchOf, calendarFor, matchFor, restoreMatchOf, saveMatchAs } from "@/composition/match";
+import {
+  addGuestAs,
+  archiveMatchOf,
+  calendarFor,
+  liveMatchFor,
+  matchFor,
+  recordLiveEventAs,
+  restoreMatchOf,
+  saveMatchAs,
+} from "@/composition/match";
 import { FORMAT_PRESETS } from "@/domain/team";
 
 const TEAM = "a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1";
@@ -38,7 +47,8 @@ function sessionAs(user: { id: string } | null, respond: (table: unknown, steps:
     client: {
       auth: { getUser: async () => ({ data: { user }, error: user ? null : { status: 401 } }) },
       from: (table: string) => (data.client as { from(t: string): unknown }).from(table),
-      rpc: async (fn: string) => (fn === "is_club_admin" ? { data: false, error: null } : { data: null, error: null }),
+      rpc: async (...call: [fn: string, args?: unknown]): Promise<{ data: unknown; error: null }> =>
+        call[0] === "is_club_admin" ? { data: false, error: null } : { data: null, error: null },
     },
     calls: data.calls,
   };
@@ -111,5 +121,60 @@ describe("composition match wiring", () => {
 
     expect(session.calls.some((call) => call.steps.some(([name]) => name === "delete"))).toBe(false);
     expect(session.calls.filter((call) => call.steps.some(([name]) => name === "update")).length).toBeGreaterThanOrEqual(1);
+  });
+
+  describe("live match wiring", () => {
+    const liveReply = (table: unknown, steps: readonly unknown[][]): Reply =>
+      table === "match_events" || table === "match_guests" || table === "players" ? { data: [], error: null } : reply(table, steps);
+
+    it("refuses the live actions without a session before any data call", async () => {
+      const session = sessionAs(null, () => ({ data: null, error: null }));
+      createSessionClient.mockReturnValue(session.client);
+
+      const event = { id: "e1", at: 1, type: "period-started" };
+      expect(await liveMatchFor({ teamId: TEAM, matchId: MATCH })).toEqual({ ok: false, error: { kind: "unauthenticated" } });
+      expect(await recordLiveEventAs({ teamId: TEAM, matchId: MATCH, event })).toEqual({ ok: false, error: { kind: "unauthenticated" } });
+      expect(await addGuestAs({ teamId: TEAM, matchId: MATCH, name: "Pablo" })).toEqual({ ok: false, error: { kind: "unauthenticated" } });
+      expect(session.calls).toHaveLength(0);
+    });
+
+    it("loads the live match with its frozen format, log, squad and guests", async () => {
+      const session = sessionAs({ id: "coach" }, liveReply);
+      createSessionClient.mockReturnValue(session.client);
+
+      const result = await liveMatchFor({ teamId: TEAM, matchId: MATCH });
+
+      expect(result).toMatchObject({ ok: true, value: { match: { id: MATCH, format: FORMAT_PRESETS.F7 }, log: [], players: [], guests: [], renderedAt: expect.any(Number) } });
+      const tables = session.calls.map((call) => call.root[1]);
+      expect(tables).toEqual(expect.arrayContaining(["match_events", "match_guests", "players"]));
+    });
+
+    it("records an event through the append RPC, never a table write", async () => {
+      const rpcs: string[] = [];
+      const session = sessionAs({ id: "coach" }, liveReply);
+      const rpc = session.client.rpc;
+      session.client.rpc = async (fn: string, args?: unknown) => {
+        rpcs.push(fn);
+        return fn === "append_match_event" ? { data: { sequence: 1, event: (args as { p_event: unknown }).p_event }, error: null } : rpc(fn, args);
+      };
+      createSessionClient.mockReturnValue(session.client);
+
+      const result = await recordLiveEventAs({ teamId: TEAM, matchId: MATCH, event: { id: "e1", at: 1, type: "period-started" } });
+
+      expect(result.ok).toBe(true);
+      expect(rpcs).toContain("append_match_event");
+      expect(session.calls.some((call) => call.root[1] === "match_events" && call.steps.some(([name]) => name === "insert"))).toBe(false);
+    });
+
+    it("adds a guest with a generated uuid, as an insert on match_guests only", async () => {
+      const session = sessionAs({ id: "coach" }, liveReply);
+      createSessionClient.mockReturnValue(session.client);
+
+      const result = await addGuestAs({ teamId: TEAM, matchId: MATCH, name: "Pablo", shirtNumber: 12 });
+
+      expect(result).toMatchObject({ ok: true, value: { name: "Pablo", matchId: MATCH, shirtNumber: 12 } });
+      const insert = session.calls.find((call) => call.root[1] === "match_guests" && call.steps.some(([name]) => name === "insert"));
+      expect(insert?.steps[0]?.[1]).toMatchObject({ team_id: TEAM, match_id: MATCH, name: "Pablo" });
+    });
   });
 });
