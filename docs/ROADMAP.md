@@ -567,7 +567,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - Tests: 1001 en total con `pnpm test` (66 nuevos); `pnpm lint` y `pnpm typecheck` en verde. Cada comportamiento se probó antes de escribirse (Strict TDD). Los casos de gol guardado inválido se construyen directamente en el registro, porque `checkAppend` los hace inalcanzables.
 - Cambio SDD `goals` archivado. Verificación: PASS WITH WARNINGS, 0 críticos; 1001 tests en verde (935 antes del cambio), y `pnpm lint`, `pnpm typecheck` y `pnpm build` con código de salida 0 en `38a2d7e`. Las especificaciones principales quedan en Engram como `sdd/specs/match-events` y `sdd/specs/match-goals`, con la reconciliación del diseño aplicada.
 - Avisos que quedan abiertos (no son defectos): el escenario G2 (`at` no entero en un gol) solo lo cubre la validación común, sin prueba propia con un gol; y las pruebas de proyección de las tareas 3.5, 3.6 y 4.1 pasaron al llegar, sin fase RED observada.
-- Pendiente: el marcador no valida que el goleador sea del equipo o un invitado del partido; lo hará la aplicación en el paso 1.8 (aplazado desde el 1.7, que no tiene alineación ni invitados; ver el registro de desviaciones).
+- Pendiente (resuelto en el paso 1.8): el marcador no valida que el goleador sea del equipo o un invitado del partido; el validador existe desde el 1.8 en `src/application/match/participants.ts` (D-38) y lo usará el paso 1.9.
 
 ---
 
@@ -733,10 +733,11 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 **Cambio SDD.** `live-match`
 
 **Entregables.**
-- Alineación inicial, reloj con pausa y fin de periodo, cambios en vivo.
-- Tiempo de cada jugador con colores para los que menos llevan; wake lock.
+- Alineación inicial con invitados (solo antes del saque), reloj con pausa y fin de periodo con confirmación y deshacer, cambios en vivo por dos toques o arrastre.
+- Tiempo de cada jugador con marca de «necesita minutos» (contorno discontinuo y texto, no solo color); wake lock.
 - El reloj sobrevive a recargas y al bloqueo de pantalla.
-- Validación del goleador en la aplicación: debe ser del equipo o un invitado del partido (pendiente de D-34, aplazada desde el 1.7).
+- Persistencia en Supabase con eventos que solo se añaden (D-38).
+- Validación del goleador en la aplicación: debe ser del equipo o un invitado del partido (pendiente de D-34, aplazada desde el 1.7). Sin botones de gol: llegan en el 1.9.
 
 **Depende de.** 1.3, 1.7.
 
@@ -751,10 +752,10 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 /gentle-sdd-new live-match
 Paso 1.8 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
 Objetivo: registrar un partido en directo con el motor de eventos de 1.3 (D-11).
-Entregables: alineación inicial; reloj con pausa y reanudación manuales, fin de periodo y
-deshacer fin de periodo; cambios en vivo; tiempo acumulado de cada jugador con color para los
-que menos llevan (no solo por color); wake lock; el reloj sobrevive a recargas y al bloqueo de
-pantalla porque se calcula desde instantes guardados. Las reglas de cambios avisan, no
+Entregables: alineación inicial con invitados creados antes del saque; reloj con pausa y
+reanudación manuales, fin de periodo y deshacer fin de periodo; cambios en vivo; tiempo
+acumulado de cada jugador con marca de «necesita minutos» (no solo por color); wake lock; el
+reloj sobrevive a recargas y al bloqueo de pantalla porque se calcula desde instantes guardados. Las reglas de cambios avisan, no
 bloquean (D-10). El partido usa su formato congelado (D-37), no el del equipo. La aplicación
 valida que el goleador sea del equipo o un invitado del partido (pendiente de D-34, aplazado
 desde 1.7). Comprobación con el MCP de Playwright en ancho de móvil.
@@ -763,6 +764,15 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 ```
 
 **Notas:**
+
+- Hecho (2026-12-11, cambio SDD `live-match`, 11 commits en `feature-1-core`): persistencia de eventos e invitados en Supabase (`3e7a7a6`: `match_events` y `match_guests` solo con `SELECT` e `INSERT`, disparador de solo añadir, RPC `append_match_event`, pgTAP 13 a 15), adaptadores y `pnpm test:integration` con su paso en CI (`e0c7748`), invitados (`3b73a9a`), `isOwed` y `OWED_RULE` en el dominio (`8947c74`), núcleo de aplicación en vivo (`dd43841`: `parse-event`, `event-allowlist`, `participants`, `live-match`, `live-view`, mensajes), cableado y rutas `alineacion` y `directo` con Server Actions (`4e34cf0`), consola, editor de alineación, formulario de invitado y hooks (`43944a0`), e2e con capturas (`97fb138`) y documentación. Decisión: D-38.
+- Respuestas del usuario: invitados y convocatoria fijos en la alineación (sin editar ni quitar y sin añadir al banquillo tras el saque); regla de «necesita minutos» como el prototipo `reference.html` (provisional: 40 % del reparto, mínimo 2'); el texto «necesita minutos» queda solo para lectores de pantalla con una leyenda visible en la tabla de minutos; sin protección entre varios dispositivos hasta el paso 3.3.
+- Desviaciones y detalles: (a) el análisis del evento reutiliza `TeamFailure.invalid` en lugar del `invalid-event` del diseño; (b) el reintento idempotente se comprueba antes de la lista de eventos admitidos, para que reenviar una alineación o una anulación ya guardadas no se rechace; (c) `MatchClock` solo gana `disabled`: la confirmación de fin de periodo y «Deshacer» viven en `PeriodControls`; (d) el e2e usa un partido sembrado con eventos a los 12:30 en lugar de `page.clock`, porque prueba mejor que el reloj sale de los instantes guardados; (e) las capturas se guardan solo con `E2E_EVIDENCE=1`; (f) el MCP de Playwright no conectó (ver el registro de desviaciones). Ver el registro de desviaciones.
+- Comprobación visual: el MCP de Playwright falló al conectar en las tres sesiones del cambio, así que se revisaron a mano las capturas del e2e (360, 390 y 1440 px, claro y oscuro) y no se encontraron defectos. **Pendiente: repetir la comprobación con el MCP de Playwright antes de cerrar el paso.** Resultados en `docs/DESIGN-ROADMAP.md`.
+- Pruebas (2026-12-11): `pnpm lint` y `pnpm typecheck` limpios; `pnpm test` 203 archivos y 2165 tests en verde; `pnpm test:e2e` 69 de 69 en verde contra la pila local (18 nuevas); `pnpm test:db` 15 archivos y 302 aserciones pgTAP en verde; `pnpm test:integration` 2 archivos y 23 tests en verde; `pnpm build` correcto. Cada comportamiento se probó antes de escribirse (Strict TDD).
+- Tamaño: unas 6400 líneas añadidas en 112 archivos frente al presupuesto de 800, casi todo pruebas, pgTAP y capturas; un único PR con commits por unidad de trabajo (`size:exception` autorizada de antemano). Ver el registro de desviaciones.
+- Documentos actualizados: `docs/ROADMAP.md` (esta nota, el alcance y el prompt del 1.8, el prompt del 1.9, la nota pendiente del 1.4 y el registro de desviaciones), `docs/DECISIONS.md` (D-38 nueva, índice y avisos en D-33 y D-34), `docs/ARCHITECTURE.md` y `docs/DESIGN-ROADMAP.md`.
+- El paso se marca `[x]` y se anota la verificación y el archivo en el commit de cierre, después de archivar el cambio (como en el 1.7).
 
 ---
 
@@ -774,6 +784,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 **Entregables.**
 - Goles en vivo y marcador; correcciones como eventos nuevos.
+- Los goles y los cambios manuales entran en la lista de eventos admitidos de `recordLiveEvent` (hoy los rechaza con `event-not-allowed`) y el goleador se valida con `participants.ts` del paso 1.8 (equipo o invitado de este partido, que ya existen fijos desde la alineación).
 
 **Depende de.** 1.4, 1.8.
 
@@ -788,8 +799,9 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 /gentle-sdd-new match-corrections
 Paso 1.9 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
 Objetivo: apuntar goles en vivo y corregir cambios olvidados con un minuto manual (D-11, D-13).
-Entregables: botones de gol propio (goleador, también invitados) y gol rival; marcador en
-vivo; cambios añadidos después con su minuto; toda corrección es un evento nuevo, nunca una
+Entregables: botones de gol propio (goleador, también invitados, validado con el validador de
+`src/application/match/participants.ts` del paso 1.8) y gol rival; admitir los goles y los
+cambios manuales en la lista de eventos de `recordLiveEvent` (D-38); marcador en vivo; cambios añadidos después con su minuto; toda corrección es un evento nuevo, nunca una
 edición ni un borrado. Las reglas de cambios avisan, nunca bloquean las correcciones (D-10).
 Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
@@ -1220,3 +1232,8 @@ completa, incluidos Revisar y Prompt de arranque.
 | 2026-12-11 | 1.7 | La validación del goleador (pendiente de D-34; la nota del paso 1.4 decía «lo hará la aplicación en el paso 1.7») pasa al paso 1.8. | Necesita la alineación y los invitados del partido, que llegan en el 1.8. Decisión del usuario antes de la propuesta; la nota del 1.4 y el prompt del 1.8 se actualizan en el mismo commit (regla 13). |
 | 2026-12-11 | 1.7 | `MatchStore.find` devuelve `{ match, archived }` y no `Match \| null` como decía el diseño. | El `Match` del dominio no tiene marca de archivado (D-37, como D-36); editar, archivar y recuperar necesitan conocer el estado de archivo. |
 | 2026-12-11 | 1.7 | Editar un partido archivado responde como no encontrado (`not-found`), sin un código cerrado propio. | La página de un partido archivado es de solo lectura, así que la edición solo llega con una petición manipulada; no compensa un mensaje nuevo. |
+| 2026-12-11 | 1.8 | El PR supera el umbral de 400 líneas y el presupuesto de 800: unas 6400 líneas añadidas en 112 archivos (migración, adaptadores, aplicación, pantallas y sus pruebas, pgTAP, e2e y capturas), entregado como un único PR de commits por unidad de trabajo. | Excepción de tamaño (`size:exception`) autorizada de antemano por el usuario; un PR por fase. |
+| 2026-12-11 | 1.8 | El MCP de Playwright no conectó (tiempo de espera agotado) en las sesiones del cambio. La comprobación visual se hizo con capturas del e2e guardadas en `docs/design/evidence/` y revisadas a mano; el MCP debe reintentarse antes de cerrar el paso. | Herramienta externa fuera del control del cambio; las capturas cubren 360, 390 y 1440 px en claro y oscuro. |
+| 2026-12-11 | 1.8 | El análisis de un evento reutiliza `TeamFailure.invalid` con `FieldError`, en lugar del código nuevo `invalid-event` del diseño. | Ya existía un error cerrado con sus mensajes; añadir otro duplicaba el mapa de mensajes. |
+| 2026-12-11 | 1.8 | `recordLiveEvent` comprueba el reintento idempotente antes de la lista de eventos admitidos. | Reenviar una alineación o una anulación ya guardadas habría fallado con `match-started` o `undo-not-allowed`, y el reintento debe ser siempre seguro (D-12). |
+| 2026-12-11 | 1.8 | El e2e prueba el reloj tras recargar con un partido sembrado a los 12:30 y no con `page.clock`. | Prueba mejor que el reloj sale de los instantes guardados, sin depender de un reloj falso del navegador. |
