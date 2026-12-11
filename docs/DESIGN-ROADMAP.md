@@ -79,7 +79,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
   - fondo oscuro de pizarra;
   - aviso de deshacer que tapaba el banquillo;
   - botón de cambio activo.
-- Pendiente para el paso 1.8: el umbral de «necesita minutos» (provisional: 40 % del reparto justo, mínimo 2') y si el cambio admite arrastrar o pulsación larga.
+- Pendiente para el paso 1.8: el umbral de «necesita minutos» (provisional: 40 % del reparto justo, mínimo 2') y si el cambio admite arrastrar o pulsación larga. *Resuelto en el paso 1.8: umbral provisional 40 % con mínimo de 2' (`OWED_RULE`) y el cambio admite dos toques o arrastre (ver más abajo).*
 - Cerrado por el usuario el 2026-12-09.
 
 ---
@@ -174,6 +174,25 @@ Calendario del equipo y formulario del partido, construidos con el sistema de D.
 
 **Resultados del MCP de Playwright (2026-12-11, 375×812 y 1280×800):** se revisaron el calendario vacío (estados vacíos de «Próximos» y «Jugados»), el alta de un partido (con la única equipación activa preseleccionada), el calendario con partidos en «Próximos», «Jugados» y «Archivados», la edición con un cambio de duración (el formato del equipo se mantiene en 30 minutos), archivar, «Ver» en solo lectura y «Recuperar», y el error de hora inexistente por el cambio de hora. Se encontró y corrigió un defecto: el botón «Recuperar partido» de la página de un partido archivado no tenía margen lateral ni se estiraba; el formulario pasa a columna flexible y el botón ocupa todo el ancho (`2aea512`). Observación sin corregir, igual que `PlayerForm` en el paso 1.6: tras un guardado rechazado, el formulario vuelve vacío y solo muestra el error (ver el registro de desviaciones).
 
+## Interfaz del paso 1.8 · Alineación y partido en vivo
+
+Pantallas de alineación y de consola en vivo, construidas con los componentes de D.2 (cambio SDD `live-match`, un PR con `size:exception`). Decisiones: D-38 y, para el umbral, D-33. Aquí solo se anota lo visual.
+
+**Componentes nuevos** (`src/app/equipos/[teamId]/partidos/[matchId]/`):
+- `alineacion/LineupEditor`: un grupo por persona (`fieldset` con la leyenda «nombre, dorsal, invitado») con tres opciones de 44 px o más, «Titular», «Banquillo» y «No viene», como botones de radio; el contador «Titulares: N de M · Convocados: K» y un aviso, no un bloqueo, si el número de titulares no coincide con el formato. Guarda la alineación y abre el directo.
+- `alineacion/GuestForm`: nombre y dorsal opcional del invitado, con la nota de que tras empezar no se cambian ni invitados ni convocatoria.
+- `directo/LiveConsole`: marcador, reloj, estado, control de periodo, barra de cambio, campo, banquillo, tabla de minutos con leyenda y avisos.
+- `directo/_components/PeriodControls` («Empezar partido», «Terminar periodo» con confirmación «No, seguir» y «Sí, terminar», y «Deshacer» hasta que empiece el siguiente periodo), `SubstitutionBar` (confirmación «Cambio» con los avisos previstos) y `LiveStatus` (pantalla encendida, aviso de que se puede apagar y banner de fallo con «Reintentar» o «Descartar»).
+- `Magnet` y `PlayerRow` admiten dorsal nulo (se muestra un guion y «sin dorsal») y la marca de «necesita minutos».
+
+**Gestos del cambio.** Dos toques en cualquier orden (jugador del campo y del banquillo), o arrastrar un jugador del banquillo sobre uno del campo (`touch-action: none` en las fichas); ambos llevan a la misma barra de confirmación, que recibe el foco en «Cambio». Los avisos de D-10 se ven antes de confirmar y nunca bloquean. Cancelar vuelve al estado anterior.
+
+**«Necesita minutos».** Contorno discontinuo (3 px) más la diferencia con signo con relleno de marcador; el texto «necesita minutos» queda solo para lectores de pantalla (como en el prototipo, confirmado por el usuario), y la tabla de minutos lleva una leyenda visible que explica el contorno. Nunca se indica solo con el color.
+
+**Comprobaciones automáticas.** `tests/e2e/live-match.spec.ts` recorre la jornada completa (alineación con invitado, inicio, pausa y reanudación, cambio con dos toques, cambio con aviso de reentrada que no bloquea, arrastre y cancelación, fin de periodo con confirmación, deshacer, recarga con el reloj de los instantes guardados, segundo periodo sin deshacer y fin del partido) y, sobre un partido sembrado a los 12:30, comprueba a 360, 390 y 1440 px en claro y oscuro que no hay desbordamiento horizontal, que cada botón mide al menos 44 × 44 px y que los tres jugadores del banquillo salen con contorno discontinuo y diferencia con texto.
+
+**Resultados de la revisión visual (2026-12-11).** El MCP de Playwright no conectó en esta sesión (tiempo de espera agotado, tres intentos), así que la revisión se hizo con capturas de la propia prueba E2E (`E2E_EVIDENCE=1 pnpm test:e2e live-match`) abiertas una a una: sin desplazamiento horizontal a 360, 390 y 1440 px; reloj, marcador y botón de pausa legibles; contraste correcto en claro y oscuro (contorno discontinuo del banquillo blanco sobre fondo oscuro y negro sobre claro, texto de las diferencias sobre el amarillo del marcador); en 1440 px la columna se centra. No se encontraron defectos. Capturas en `docs/design/evidence/` con el patrón `live-<pantalla>-<ancho>-<light|dark>.png`: `live-console-{360,390,1440}-{light,dark}`, `live-lineup-360-{light,dark}`, `live-substitution-warning-390-light`, `live-substitution-360-dark`, `live-end-period-confirm-390-light`, `live-period-ended-undo-390-light` y `live-match-ended-390-light`. **Pendiente: repetir la comprobación con el MCP de Playwright antes de cerrar el paso** (interacción real, foco con teclado y consola del navegador), y anotar aquí el resultado.
+
 ---
 
 # Registro de desviaciones
@@ -199,3 +218,7 @@ Calendario del equipo y formulario del partido, construidos con el sistema de D.
 | 2026-12-10 | 1.6 | `ActionButton` gana la propiedad `hug` (relleno lateral de 12 px) en lugar de subir el relleno de todos los botones `.action`. | Con 12 px en todos, «Gol rival» se partía en dos líneas en la barra de pulgar del muestrario; solo los botones que miden lo que su etiqueta necesitan el relleno extra. |
 | 2026-12-11 | 1.7 | `TextField` admite `type="date"` y `type="time"` y la fecha y la hora usan los controles nativos del navegador, sin selector propio. | Sin dependencias ni JavaScript; el teclado y el selector del sistema son los que el entrenador ya conoce, y el servidor valida el formato. |
 | 2026-12-11 | 1.7 | Observación de la revisión, sin corregir: tras un guardado rechazado, el formulario del partido vuelve vacío (al crear) o con los valores guardados (al editar) y no conserva lo escrito. | Mismo patrón que `PlayerForm` en el paso 1.6 (formularios de servidor con redirección, sin `useActionState`); se mantiene por coherencia entre pantallas. |
+| 2026-12-11 | 1.8 | La comprobación con el MCP de Playwright no se pudo hacer: el servidor no conectó (tiempo de espera agotado). Se sustituyó por capturas de la prueba E2E revisadas a mano en `docs/design/evidence/`. | Es una herramienta externa a la que el cambio no puede obligar; el MCP debe reintentarse antes de cerrar el paso. |
+| 2026-12-11 | 1.8 | El texto «necesita minutos» queda solo para lectores de pantalla en las fichas y filas (contorno discontinuo y diferencia visibles), y la tabla de minutos añade una leyenda visible. | Igual que el prototipo `reference.html`; el usuario confirmó mantenerlo como está. |
+| 2026-12-11 | 1.8 | Terminar periodo y «Deshacer» viven en `PeriodControls`, no en `MatchClock`, que solo gana la propiedad `disabled`. | `MatchClock` sigue siendo una vista pura del reloj (D.2); la confirmación y el aviso de deshacer son estado de la pantalla. |
+| 2026-12-11 | 1.8 | Componentes nuevos fuera de la lista de D.2: `LineupEditor`, `GuestForm`, `LiveConsole`, `PeriodControls`, `SubstitutionBar` y `LiveStatus`; `Magnet` y `PlayerRow` admiten dorsal nulo. | Las pantallas del paso 1.8 los necesitaban; usan los tokens de D.2. |
