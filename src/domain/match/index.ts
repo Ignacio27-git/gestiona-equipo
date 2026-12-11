@@ -13,7 +13,7 @@ export {
 } from "./events";
 export type { ClockState, ClockSummary, PeriodSummary, PlayerMinutes, Stint } from "./fold";
 export type { GoalEntry, GoalSide, Score } from "./goals";
-export { fairShareSeconds, floorMinutes, orderByLeastPlayed } from "./minutes";
+export { fairShareSeconds, floorMinutes, isOwed, orderByLeastPlayed, OWED_RULE } from "./minutes";
 export { projectMatch, type MatchProjection } from "./project";
 export type { MatchWarning, MatchWarningCode } from "./warnings";
 export {

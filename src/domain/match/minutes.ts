@@ -20,3 +20,20 @@ export function fairShareSeconds(elapsedSeconds: number, playersOnField: number,
   if (calledUp <= 0) return 0;
   return Math.floor((elapsedSeconds * playersOnField) / calledUp);
 }
+
+/**
+ * Provisional thresholds of the "owed" marker (D.1/D-33), the same numbers as the design prototype
+ * (`docs/design/reference.html`): a player is owed once the deficit reaches `max(floorMinutes, round(ratio * fair))`.
+ * Kept in one place so the design decision can change them without touching the logic.
+ */
+export const OWED_RULE = { floorMinutes: 2, ratio: 0.4 } as const;
+
+/**
+ * Whether a player is owed minutes, on the whole-minutes basis the screen shows: `played = floorMinutes(played)`,
+ * `fair = round(fair / 60)`, owed iff `fair - played >= max(floor, round(fair * ratio))`.
+ */
+export function isOwed(playedSeconds: number, fairShareSeconds: number): boolean {
+  const played = floorMinutes(playedSeconds);
+  const fair = Math.round(fairShareSeconds / 60);
+  return fair - played >= Math.max(OWED_RULE.floorMinutes, Math.round(fair * OWED_RULE.ratio));
+}

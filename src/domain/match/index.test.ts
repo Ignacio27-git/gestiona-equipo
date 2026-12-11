@@ -7,6 +7,7 @@ describe("match public entry", () => {
   it("exports exactly the public runtime surface", () => {
     expect(Object.keys(match).sort()).toEqual([
       "COMPETITION_MAX_LENGTH",
+      "OWED_RULE",
       "ROUND_BOUNDS",
       "VOIDABLE_TYPES",
       "assertNever",
@@ -14,6 +15,7 @@ describe("match public entry", () => {
       "createMatch",
       "fairShareSeconds",
       "floorMinutes",
+      "isOwed",
       "isVoidable",
       "orderByLeastPlayed",
       "projectMatch",

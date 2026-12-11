@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fairShareSeconds, floorMinutes, orderByLeastPlayed } from "@/domain/match/minutes";
+import { fairShareSeconds, floorMinutes, isOwed, orderByLeastPlayed, OWED_RULE } from "@/domain/match/minutes";
 
 describe("floorMinutes", () => {
   it.each([
@@ -58,5 +58,47 @@ describe("fairShareSeconds", () => {
 
   it("is 0 with nobody called up", () => {
     expect(fairShareSeconds(1200, 7, 0)).toBe(0);
+  });
+});
+
+describe("OWED_RULE", () => {
+  it("keeps the provisional thresholds in one named constant set (D.1/D-33)", () => {
+    expect(OWED_RULE).toEqual({ floorMinutes: 2, ratio: 0.4 });
+  });
+});
+
+describe("isOwed", () => {
+  const min = (minutes: number, seconds = 0) => minutes * 60 + seconds;
+
+  it.each([
+    // fair 20': threshold max(2, round(8)) = 8, so owed at 12' or less
+    [min(12), min(20), true],
+    [min(13), min(20), false],
+    [min(0), min(20), true],
+    // fair 4': threshold max(2, round(1.6) = 2) = 2, so owed at 2' or less
+    [min(2), min(4), true],
+    [min(3), min(4), false],
+    // fair 10': threshold max(2, 4) = 4; 7:30 is 7 whole minutes, deficit 3
+    [min(7, 30), min(10), false],
+    [min(6, 59), min(10), true],
+    [min(6), min(10), true],
+  ])("played %s s with fair share %s s is owed: %s", (played, fair, owed) => {
+    expect(isOwed(played, fair)).toBe(owed);
+  });
+
+  it("is never owed when nobody has a fair share yet", () => {
+    expect(isOwed(0, 0)).toBe(false);
+  });
+
+  it("is not owed when the player played more than the fair share", () => {
+    expect(isOwed(min(15), min(10))).toBe(false);
+  });
+
+  it("rounds the fair share to whole minutes like the prototype", () => {
+    // fair 150 s -> round(2.5) = 3 min; threshold max(2, round(1.2) = 1) = 2; played 0 -> deficit 3 -> owed
+    expect(isOwed(0, 150)).toBe(true);
+    // played 60 s -> deficit 2 -> owed; played 120 s -> deficit 1 -> not owed
+    expect(isOwed(60, 150)).toBe(true);
+    expect(isOwed(120, 150)).toBe(false);
   });
 });
