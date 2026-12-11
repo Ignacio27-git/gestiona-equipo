@@ -2,16 +2,25 @@
 
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 
+import { ActionButton } from "@/app/_components/action-button/ActionButton";
 import { LinkButton } from "@/app/_components/link-button/LinkButton";
 import { MatchClock } from "@/app/_components/match-clock/MatchClock";
 import { Magnet } from "@/app/_components/magnet/Magnet";
 import { PlayerRow } from "@/app/_components/player-row/PlayerRow";
 import { Scoreboard } from "@/app/_components/scoreboard/Scoreboard";
+import { CorrectionList } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_components/CorrectionList";
+import { GoalButtons } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_components/GoalButtons";
+import { LateGoalForm } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_components/LateGoalForm";
+import { LateSubstitutionForm } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_components/LateSubstitutionForm";
 import { LiveStatus } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_components/LiveStatus";
 import { PeriodControls } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_components/PeriodControls";
+import { ScorerPicker } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_components/ScorerPicker";
 import { SubstitutionBar } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_components/SubstitutionBar";
+import { EMPTY_LATE_GOAL, lateGoalDraft, lateGoalEvent, scorerPicker } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/goal-draft";
+import { EMPTY_LATE_SUBSTITUTION, lateSubstitutionDraft, lateSubstitutionEvent } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/late-substitution-draft";
+import { scorerGroups } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/scorer-groups";
 import { EMPTY_DRAFT, substitutionDraft } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/substitution-draft";
-import { previewSubstitution } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/substitution-preview";
+import { previewEvent } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/substitution-preview";
 import { useLiveLog } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/use-live-log";
 import { useMagnetDrag } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/use-magnet-drag";
 import { useNow } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/use-now";
@@ -40,7 +49,10 @@ type LiveConsoleProps = {
  * The live console (R4.x). The browser holds the log: every tap makes one event (id and instant now), shows it at once
  * and sends it; the view is the pure projection of that log at the current instant, so a reload or a locked screen
  * shows the right clock. Substitutions are two taps (the accessible path) or one drag, then the same confirm bar.
- * Nothing here adds guests, bench players or goals: the call-up is fixed at the lineup and goals come in step 1.9.
+ * Goals are one tap (the rival's) or a tap and a scorer (ours), recorded without a minute: the clock gives it. Forgotten
+ * substitutions and goals are entered afterwards with their period and minute, and any goal or substitution can be voided
+ * and restored. After the implicit end (D-38) the clock and live substitutions are off here; goals, forgotten actions and
+ * corrections stay available (LM3.2). Nothing adds guests or bench players: the call-up is fixed at the lineup.
  */
 export function LiveConsole({ teamId, matchId, ownName, opponent, isHome, format, roster, initialLog, renderedAt }: LiveConsoleProps) {
   const { log, pending, failure, record, retry, discard } = useLiveLog({ teamId, matchId, initialLog, send: recordLiveEventAction });
@@ -56,8 +68,20 @@ export function LiveConsole({ teamId, matchId, ownName, opponent, isHome, format
   const wakeLock = useWakeLock(playing);
 
   const [draft, dispatch] = useReducer(substitutionDraft, EMPTY_DRAFT);
+  const [picker, dispatchPicker] = useReducer(scorerPicker, { open: false });
+  const [lateSubstitution, dispatchLateSubstitution] = useReducer(lateSubstitutionDraft, EMPTY_LATE_SUBSTITUTION);
+  const [lateGoal, dispatchLateGoal] = useReducer(lateGoalDraft, EMPTY_LATE_GOAL);
+  const [openForm, setOpenForm] = useState<"late-substitution" | "late-goal" | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const pitchHeading = useRef<HTMLHeadingElement>(null);
+  const goalsArea = useRef<HTMLDivElement>(null);
+  const correctionsHeading = useRef<HTMLHeadingElement>(null);
+  const formArea = useRef<HTMLDivElement>(null);
+
+  // A form that opens takes the keyboard focus into its first control, so nobody has to hunt for it below the fold.
+  useEffect(() => {
+    if (openForm !== null) formArea.current?.querySelector<HTMLElement>("select, button")?.focus();
+  }, [openForm]);
 
   const view = result.ok ? result.value : null;
   const pitchKey = view ? view.pitch.map((row) => row.id).join("|") : "";
@@ -80,8 +104,15 @@ export function LiveConsole({ teamId, matchId, ownName, opponent, isHome, format
 
   const warnings =
     draft.out !== null && draft.in !== null
-      ? previewSubstitution({ log, format, roster, now, outPlayerId: draft.out, inPlayerId: draft.in })
+      ? previewEvent({ log, format, roster, now, draft: { type: "substitution", outPlayerId: draft.out, inPlayerId: draft.in } })
       : [];
+
+  const goalsDisabled = blocked || !view.canCorrect;
+  const lateSubstitutionBody = openForm === "late-substitution" ? lateSubstitutionEvent(lateSubstitution, format.periods) : null;
+  const lateSubstitutionWarnings = lateSubstitutionBody ? previewEvent({ log, format, roster, now, draft: lateSubstitutionBody }) : [];
+  const lateGoalBody = openForm === "late-goal" ? lateGoalEvent(lateGoal, format.periods) : null;
+  const lateGoalWarnings = lateGoalBody ? previewEvent({ log, format, roster, now, draft: lateGoalBody }) : [];
+  const groups = scorerGroups(view, roster);
 
   const say = (text: string) => setAnnouncement(text);
   const focusPitch = () => pitchHeading.current?.focus();
@@ -96,6 +127,57 @@ export function LiveConsole({ teamId, matchId, ownName, opponent, isHome, format
   const cancelSubstitution = () => {
     dispatch({ type: "cancel" });
     focusPitch();
+  };
+
+  const focusGoals = () => goalsArea.current?.querySelector<HTMLElement>("button")?.focus();
+  const focusCorrections = () => correctionsHeading.current?.focus();
+
+  const closePicker = () => {
+    dispatchPicker({ type: "close" });
+    focusGoals();
+  };
+  const recordOurGoal = (goal: { scorer: string } | { opponentOwnGoal: true }) => {
+    record({ type: "goal-scored", ...goal });
+    say("scorer" in goal ? `Gol de ${names.get(goal.scorer) ?? "un jugador"}.` : "Gol en propia puerta del rival.");
+    closePicker();
+  };
+  const recordRivalGoal = () => {
+    dispatchPicker({ type: "close" });
+    record({ type: "opponent-goal-scored" });
+    say("Gol del rival.");
+  };
+
+  const closeForm = () => {
+    setOpenForm(null);
+    dispatchLateSubstitution({ type: "reset" });
+    dispatchLateGoal({ type: "reset" });
+    focusCorrections();
+  };
+  const toggleForm = (form: "late-substitution" | "late-goal") => {
+    if (openForm === form) {
+      closeForm();
+      return;
+    }
+    dispatchLateSubstitution({ type: "reset" });
+    dispatchLateGoal({ type: "reset" });
+    setOpenForm(form);
+  };
+  const confirmLateSubstitution = () => {
+    if (lateSubstitutionBody === null) return;
+    record(lateSubstitutionBody);
+    say(`Cambio añadido: sale ${names.get(lateSubstitutionBody.outPlayerId) ?? "un jugador"}, entra ${names.get(lateSubstitutionBody.inPlayerId) ?? "un jugador"}.`);
+    closeForm();
+  };
+  const confirmLateGoal = () => {
+    if (lateGoalBody === null) return;
+    record(lateGoalBody);
+    say("Gol añadido.");
+    closeForm();
+  };
+  const voidEvent = (eventId: string) => {
+    record({ type: "void", targetId: eventId });
+    say("Corrección guardada.");
+    focusCorrections();
   };
 
   const tap = (place: "pitch" | "bench", playerId: string) => {
@@ -157,6 +239,17 @@ export function LiveConsole({ teamId, matchId, ownName, opponent, isHome, format
           say("Final de periodo deshecho. El reloj sigue parado.");
         }}
       />
+      <div ref={goalsArea} className="flex flex-col gap-3">
+        <GoalButtons disabled={goalsDisabled} onOurGoal={() => dispatchPicker({ type: "open" })} onRivalGoal={recordRivalGoal} />
+        {picker.open && !goalsDisabled ? (
+          <ScorerPicker
+            {...groups}
+            onPick={(playerId) => recordOurGoal({ scorer: playerId })}
+            onOwnGoal={() => recordOurGoal({ opponentOwnGoal: true })}
+            onCancel={closePicker}
+          />
+        ) : null}
+      </div>
       {beforeKickoff ? <LinkButton href={`/equipos/${teamId}/partidos/${matchId}/alineacion`} tone="outline" label="Cambiar la alineación" /> : null}
 
       <SubstitutionBar
@@ -203,6 +296,57 @@ export function LiveConsole({ teamId, matchId, ownName, opponent, isHome, format
           </tbody>
         </table>
         <p className="type-label text-ink-2">Contorno discontinuo y diferencia negativa: al jugador le faltan minutos respecto a su reparto.</p>
+      </section>
+
+      <section aria-labelledby="corrections-heading" className="flex flex-col gap-3">
+        <h2 id="corrections-heading" ref={correctionsHeading} tabIndex={-1} className="type-label">
+          Correcciones
+        </h2>
+        <div className="grid grid-cols-1 gap-2">
+          <ActionButton
+            tone="outline"
+            label="Añadir cambio olvidado"
+            icon="swap"
+            pressed={openForm === "late-substitution"}
+            disabled={goalsDisabled}
+            onPress={() => toggleForm("late-substitution")}
+          />
+          <ActionButton
+            tone="outline"
+            label="Añadir gol olvidado"
+            icon="ball"
+            pressed={openForm === "late-goal"}
+            disabled={goalsDisabled}
+            onPress={() => toggleForm("late-goal")}
+          />
+        </div>
+        <div ref={formArea} className="flex flex-col gap-3">
+          {openForm === "late-substitution" ? (
+            <LateSubstitutionForm
+              players={view.table.map((row) => ({ id: row.id, name: row.name }))}
+              periods={format.periods}
+              state={lateSubstitution}
+              warnings={lateSubstitutionWarnings}
+              disabled={blocked}
+              onChange={dispatchLateSubstitution}
+              onConfirm={confirmLateSubstitution}
+              onCancel={closeForm}
+            />
+          ) : null}
+          {openForm === "late-goal" ? (
+            <LateGoalForm
+              groups={groups}
+              periods={format.periods}
+              state={lateGoal}
+              warnings={lateGoalWarnings}
+              disabled={blocked}
+              onChange={dispatchLateGoal}
+              onConfirm={confirmLateGoal}
+              onCancel={closeForm}
+            />
+          ) : null}
+        </div>
+        <CorrectionList entries={view.corrections} disabled={blocked} onVoid={voidEvent} />
       </section>
 
       {view.warnings.length > 0 ? (

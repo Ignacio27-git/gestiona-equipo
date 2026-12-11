@@ -71,7 +71,7 @@ describe("live page", () => {
     expect(screen.getByRole("button", { name: /^Lola,.*0 minutos/ })).toBeInTheDocument();
   });
 
-  it("shows the score of the stored goals, with no goal buttons (S3.6)", async () => {
+  it("shows the score of the stored goals, now with goal buttons (S3.6 superseded by step 1.9)", async () => {
     const goals = [
       { id: "g1", at: MIN, type: "goal-scored" as const, scorer: "p1", sequence: 3 },
       { id: "g2", at: 2 * MIN, type: "opponent-goal-scored" as const, sequence: 4 },
@@ -82,7 +82,8 @@ describe("live page", () => {
     await renderPage();
 
     expect(screen.getByRole("group", { name: "Marcador" })).toHaveTextContent("Benjamín A2–1Betis");
-    expect(screen.queryByRole("button", { name: /gol/i })).toBeNull();
+    expect(screen.getByRole("button", { name: "Gol nuestro" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Gol del rival" })).toBeEnabled();
   });
 
   it("redirects to the lineup while there is none", async () => {

@@ -253,9 +253,9 @@ describe("LiveConsole", () => {
     expect(within(table).getAllByRole("row")).toHaveLength(1 + 4);
   });
 
-  test("a started match offers no guest, bench-add or goal controls (S4.20, S2.6, S4.19)", () => {
+  test("a started match offers no guest or bench-add controls (S4.20, S2.6)", () => {
     renderConsole([LINEUP, START]);
-    expect(screen.queryByRole("button", { name: /invitado|añadir|gol/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /invitado|añadir jugador/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
 
@@ -271,6 +271,244 @@ describe("LiveConsole", () => {
     renderConsole([LINEUP, START]);
     act(() => void vi.advanceTimersByTime(5_000));
     expect(screen.getByText("12:35")).toBeInTheDocument();
+  });
+
+  describe("goals and corrections (step 1.9)", () => {
+    const FULL_TIME: RecordedEvent[] = [
+      LINEUP,
+      START,
+      { id: "e1", at: T0 + 20 * MIN, type: "period-ended", sequence: 3 },
+      { id: "s2", at: T0 + 25 * MIN, type: "period-started", sequence: 4 },
+      { id: "e2", at: T0 + 45 * MIN, type: "period-ended", sequence: 5 },
+    ];
+    const lastEvent = () => recordLiveEventAction.mock.calls.at(-1)![0].event as Record<string, unknown>;
+    const choose = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+    test("«Gol nuestro» opens the scorer picker with focus inside; one tap records the goal with no manual minute (MG1.2)", async () => {
+      fakeServer([LINEUP, START]);
+      renderConsole([LINEUP, START]);
+      fireEvent.click(screen.getByRole("button", { name: "Gol nuestro" }));
+      const picker = screen.getByRole("group", { name: "¿Quién ha marcado?" });
+      expect(within(picker).getByRole("group", { name: "En el campo" })).toBeInTheDocument();
+      expect(picker.contains(document.activeElement)).toBe(true);
+      expect(recordLiveEventAction).not.toHaveBeenCalled();
+
+      fireEvent.click(within(picker).getByRole("button", { name: "10 · Marta" }));
+      await waitFor(() => expect(screen.getByRole("group", { name: "Marcador" })).toHaveTextContent("Benjamín A1–0Betis"));
+      expect(sentTypes()).toEqual(["goal-scored"]);
+      expect(lastEvent()).toMatchObject({ type: "goal-scored", scorer: "a" });
+      expect(lastEvent()).not.toHaveProperty("minute");
+      expect(screen.queryByRole("group", { name: "¿Quién ha marcado?" })).not.toBeInTheDocument();
+    });
+
+    test("cancelling the scorer picker records nothing", () => {
+      renderConsole([LINEUP, START]);
+      fireEvent.click(screen.getByRole("button", { name: "Gol nuestro" }));
+      fireEvent.click(within(screen.getByRole("group", { name: "¿Quién ha marcado?" })).getByRole("button", { name: "Cancelar" }));
+      expect(recordLiveEventAction).not.toHaveBeenCalled();
+      expect(screen.queryByRole("group", { name: "¿Quién ha marcado?" })).not.toBeInTheDocument();
+    });
+
+    test("«Autogol del rival» records our goal as an opponent own goal", async () => {
+      fakeServer([LINEUP, START]);
+      renderConsole([LINEUP, START]);
+      fireEvent.click(screen.getByRole("button", { name: "Gol nuestro" }));
+      fireEvent.click(screen.getByRole("button", { name: "Autogol del rival" }));
+      await waitFor(() => expect(sentTypes()).toEqual(["goal-scored"]));
+      expect(lastEvent()).toMatchObject({ type: "goal-scored", opponentOwnGoal: true });
+      expect(lastEvent()).not.toHaveProperty("scorer");
+    });
+
+    test("«Gol del rival» records one opponent goal in a single tap (MG1.1)", async () => {
+      fakeServer([LINEUP, START]);
+      renderConsole([LINEUP, START]);
+      fireEvent.click(screen.getByRole("button", { name: "Gol del rival" }));
+      await waitFor(() => expect(screen.getByRole("group", { name: "Marcador" })).toHaveTextContent("Benjamín A0–1Betis"));
+      expect(sentTypes()).toEqual(["opponent-goal-scored"]);
+      expect(lastEvent()).not.toHaveProperty("minute");
+    });
+
+    test("a goal by a bench player is recorded and warns in Avisos (MG1.4)", async () => {
+      fakeServer([LINEUP, START]);
+      renderConsole([LINEUP, START]);
+      fireEvent.click(screen.getByRole("button", { name: "Gol nuestro" }));
+      fireEvent.click(screen.getByRole("button", { name: "7 · Lola" }));
+      const warnings = await screen.findByRole("region", { name: "Avisos" });
+      expect(warnings).toHaveTextContent("El autor del gol no estaba en el campo.");
+      expect(sentTypes()).toEqual(["goal-scored"]);
+    });
+
+    test("before kickoff the goal buttons and the correction forms are disabled", () => {
+      renderConsole([LINEUP], T0);
+      expect(screen.getByRole("button", { name: "Gol nuestro" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Gol del rival" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Añadir cambio olvidado" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Añadir gol olvidado" })).toBeDisabled();
+    });
+
+    test("a pending failed save disables the goal buttons until Retry (R4.17)", async () => {
+      fakeServer([LINEUP, START]);
+      recordLiveEventAction.mockResolvedValueOnce({ ok: false, code: "no-disponible", message: "No se ha podido completar la operación.", retryable: true });
+      renderConsole([LINEUP, START]);
+      fireEvent.click(screen.getByRole("button", { name: "Gol del rival" }));
+      expect(await screen.findByRole("alert")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Gol del rival" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Gol nuestro" })).toBeDisabled();
+      fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+      await waitFor(() => expect(screen.getByRole("button", { name: "Gol del rival" })).toBeEnabled());
+      expect(recordLiveEventAction.mock.calls[1]![0].event).toEqual(recordLiveEventAction.mock.calls[0]![0].event);
+    });
+
+    test("a forgotten substitution: form, confirm bar with the minute, one late-substitution recorded (MC7.1)", async () => {
+      fakeServer([LINEUP, START]);
+      renderConsole([LINEUP, START]);
+      fireEvent.click(screen.getByRole("button", { name: "Añadir cambio olvidado" }));
+      const form = screen.getByRole("group", { name: "Añadir cambio olvidado" });
+      expect(form).toBeInTheDocument();
+      expect(within(form).queryByRole("group", { name: "Confirmar el cambio" })).not.toBeInTheDocument();
+      choose("Sale", "a");
+      choose("Entra", "c");
+      fireEvent.change(screen.getByLabelText("Minuto"), { target: { value: "5" } });
+      const bar = within(form).getByRole("group", { name: "Confirmar el cambio" });
+      expect(bar).toHaveTextContent("Sale Marta · Entra Lola");
+      expect(bar).toHaveTextContent("Periodo 1, minuto 5");
+      expect(recordLiveEventAction).not.toHaveBeenCalled();
+
+      fireEvent.click(within(bar).getByRole("button", { name: "Cambio" }));
+      await waitFor(() => expect(sentTypes()).toEqual(["late-substitution"]));
+      expect(lastEvent()).toMatchObject({ type: "late-substitution", outPlayerId: "a", inPlayerId: "c", minute: { period: 1, minute: 5 } });
+      expect(screen.queryByRole("group", { name: "Añadir cambio olvidado" })).not.toBeInTheDocument();
+      await waitFor(() => expect(magnet("Lola")).toHaveAccessibleName(/en el campo/));
+    });
+
+    test("the late substitution confirm bar previews warnings and still records (MC7.2)", async () => {
+      fakeServer([LINEUP, START]);
+      renderConsole([LINEUP, START]);
+      fireEvent.click(screen.getByRole("button", { name: "Añadir cambio olvidado" }));
+      choose("Sale", "a");
+      choose("Entra", "c");
+      choose("Periodo", "2");
+      fireEvent.change(screen.getByLabelText("Minuto"), { target: { value: "3" } });
+      expect(screen.getByRole("status")).toHaveTextContent("no se ha jugado o no existe");
+      fireEvent.click(screen.getByRole("button", { name: "Cambio" }));
+      await waitFor(() => expect(sentTypes()).toEqual(["late-substitution"]));
+    });
+
+    test("cancelling the late substitution appends nothing and closes the form (MC7.3)", () => {
+      renderConsole([LINEUP, START]);
+      fireEvent.click(screen.getByRole("button", { name: "Añadir cambio olvidado" }));
+      choose("Sale", "a");
+      choose("Entra", "c");
+      fireEvent.change(screen.getByLabelText("Minuto"), { target: { value: "5" } });
+      fireEvent.click(within(screen.getByRole("group", { name: "Confirmar el cambio" })).getByRole("button", { name: "Cancelar" }));
+      expect(recordLiveEventAction).not.toHaveBeenCalled();
+      expect(screen.queryByRole("group", { name: "Añadir cambio olvidado" })).not.toBeInTheDocument();
+    });
+
+    test("a late substitution refused for good shows Discard, and no new correction can be added until then", async () => {
+      fakeServer([LINEUP, START]);
+      recordLiveEventAction.mockResolvedValueOnce({ ok: false, code: "no-permitido", message: "Esa acción no está permitida.", retryable: false });
+      renderConsole([LINEUP, START]);
+      fireEvent.click(screen.getByRole("button", { name: "Añadir cambio olvidado" }));
+      choose("Sale", "a");
+      choose("Entra", "c");
+      fireEvent.change(screen.getByLabelText("Minuto"), { target: { value: "5" } });
+      fireEvent.click(screen.getByRole("button", { name: "Cambio" }));
+      expect(await screen.findByRole("button", { name: "Descartar" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Añadir cambio olvidado" })).toBeDisabled();
+      fireEvent.click(screen.getByRole("button", { name: "Descartar" }));
+      await waitFor(() => expect(screen.getByRole("button", { name: "Añadir cambio olvidado" })).toBeEnabled());
+    });
+
+    test("a forgotten goal: side, scorer, period and minute are recorded with the manual minute and warn at that minute (MG7.3)", async () => {
+      fakeServer([LINEUP, START]);
+      renderConsole([LINEUP, START]);
+      fireEvent.click(screen.getByRole("button", { name: "Añadir gol olvidado" }));
+      const form = screen.getByRole("group", { name: "Añadir gol olvidado" });
+      fireEvent.click(within(form).getByRole("button", { name: "7 · Lola" }));
+      fireEvent.change(screen.getByLabelText("Minuto"), { target: { value: "4" } });
+      const bar = within(form).getByRole("group", { name: "Confirmar el gol" });
+      expect(bar).toHaveTextContent("Periodo 1, minuto 4");
+      expect(within(bar).getByRole("status")).toHaveTextContent("El autor del gol no estaba en el campo.");
+
+      fireEvent.click(within(bar).getByRole("button", { name: "Añadir gol" }));
+      await waitFor(() => expect(sentTypes()).toEqual(["goal-scored"]));
+      expect(lastEvent()).toMatchObject({ type: "goal-scored", scorer: "c", minute: { period: 1, minute: 4 } });
+      expect(screen.queryByRole("group", { name: "Añadir gol olvidado" })).not.toBeInTheDocument();
+    });
+
+    test("a forgotten rival goal is recorded with its minute", async () => {
+      fakeServer([LINEUP, START]);
+      renderConsole([LINEUP, START]);
+      fireEvent.click(screen.getByRole("button", { name: "Añadir gol olvidado" }));
+      fireEvent.click(screen.getByRole("radio", { name: "Gol del rival" }));
+      fireEvent.change(screen.getByLabelText("Minuto"), { target: { value: "9" } });
+      fireEvent.click(screen.getByRole("button", { name: "Añadir gol" }));
+      await waitFor(() => expect(sentTypes()).toEqual(["opponent-goal-scored"]));
+      expect(lastEvent()).toMatchObject({ minute: { period: 1, minute: 9 } });
+    });
+
+    test("cancelling the forgotten goal appends nothing", () => {
+      renderConsole([LINEUP, START]);
+      fireEvent.click(screen.getByRole("button", { name: "Añadir gol olvidado" }));
+      fireEvent.click(within(screen.getByRole("group", { name: "Añadir gol olvidado" })).getAllByRole("button", { name: "Cancelar" })[0]!);
+      expect(recordLiveEventAction).not.toHaveBeenCalled();
+      expect(screen.queryByRole("group", { name: "Añadir gol olvidado" })).not.toBeInTheDocument();
+    });
+
+    test("the corrections list voids a goal with «Anular» and restores it with «Recuperar» (MC8.1)", async () => {
+      const log: RecordedEvent[] = [LINEUP, START, { id: "g1", at: T0 + 5 * MIN, type: "goal-scored", scorer: "a", sequence: 3 }];
+      fakeServer(log);
+      renderConsole(log);
+      expect(screen.getByRole("group", { name: "Marcador" })).toHaveTextContent("Benjamín A1–0Betis");
+      fireEvent.click(screen.getByRole("button", { name: /^Anular: Gol de Marta/ }));
+      await waitFor(() => expect(screen.getByRole("group", { name: "Marcador" })).toHaveTextContent("Benjamín A0–0Betis"));
+      expect(lastEvent()).toMatchObject({ type: "void", targetId: "g1" });
+      const voidId = lastEvent().id as string;
+
+      fireEvent.click(await screen.findByRole("button", { name: /^Recuperar: Gol de Marta/ }));
+      await waitFor(() => expect(screen.getByRole("group", { name: "Marcador" })).toHaveTextContent("Benjamín A1–0Betis"));
+      expect(lastEvent()).toMatchObject({ type: "void", targetId: voidId });
+      expect(sentTypes()).toEqual(["void", "void"]);
+    });
+
+    test("after the implicit end clock and live substitutions are off while goals, late forms and corrections stay (LM3.2)", async () => {
+      const log: RecordedEvent[] = [...FULL_TIME, { id: "g1", at: T0 + 30 * MIN, type: "goal-scored", scorer: "a", sequence: 6 }];
+      fakeServer(log);
+      renderConsole(log, T0 + 46 * MIN);
+      expect(screen.getByText("Partido terminado")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Reanudar el reloj" })).toBeDisabled();
+      fireEvent.click(magnet("Marta"));
+      expect(screen.queryByRole("group", { name: "Confirmar el cambio" })).not.toBeInTheDocument();
+
+      expect(screen.getByRole("button", { name: "Gol nuestro" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Gol del rival" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Añadir cambio olvidado" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Añadir gol olvidado" })).toBeEnabled();
+
+      fireEvent.click(screen.getByRole("button", { name: /^Anular: Gol de Marta/ }));
+      await waitFor(() => expect(sentTypes()).toEqual(["void"]));
+    });
+
+    test("a late goal after the end records without any clock warning (MG7.1)", async () => {
+      fakeServer(FULL_TIME);
+      renderConsole(FULL_TIME, T0 + 46 * MIN);
+      fireEvent.click(screen.getByRole("button", { name: "Añadir gol olvidado" }));
+      fireEvent.click(within(screen.getByRole("group", { name: "Añadir gol olvidado" })).getByRole("button", { name: "10 · Marta" }));
+      fireEvent.change(screen.getByLabelText("Minuto"), { target: { value: "12" } });
+      expect(within(screen.getByRole("group", { name: "Confirmar el gol" })).queryByRole("status")).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Añadir gol" }));
+      await waitFor(() => expect(sentTypes()).toEqual(["goal-scored"]));
+      expect(screen.queryByRole("region", { name: "Avisos" })).not.toBeInTheDocument();
+      expect(screen.getByRole("group", { name: "Marcador" })).toHaveTextContent("Benjamín A1–0Betis");
+    });
+
+    test("the period-end undo stays available next to the corrections", () => {
+      const log: RecordedEvent[] = [LINEUP, START, { id: "end", at: T0 + 20 * MIN, type: "period-ended", sequence: 3 }];
+      renderConsole(log, T0 + 21 * MIN);
+      expect(screen.getByRole("button", { name: "Deshacer" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Gol del rival" })).toBeEnabled();
+    });
   });
 
   test("a log the projection cannot read shows a message instead of the console", () => {
