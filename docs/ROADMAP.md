@@ -778,7 +778,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
-## [ ] 1.9 · Goles en vivo y correcciones manuales
+## [x] 1.9 · Goles en vivo y correcciones manuales
 
 **Objetivo.** Apuntar goles y corregir cambios olvidados con un minuto manual.
 
@@ -821,7 +821,8 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - Pruebas (2026-12-11): `pnpm lint` y `pnpm typecheck` limpios; `pnpm test` 215 archivos y 2375 tests en verde; `pnpm test:integration` 25 tests en verde (2 nuevos); `pnpm test:e2e` 84 de 84 en verde (15 nuevas); no hay migración, así que no cambia `pnpm test:db`.
 - Tamaño: unas 3800 líneas cambiadas (3773 añadidas y 124 eliminadas en el código, las pruebas y las capturas, sin contar esta documentación) frente al presupuesto de 800; un único PR con commits por unidad de trabajo (`size:exception` autorizada de antemano). Ver el registro de desviaciones.
 - Documentos actualizados: `docs/ROADMAP.md` (esta nota, el alcance y el prompt del 1.9, el alcance y el prompt del 1.10 y el registro de desviaciones), `docs/DECISIONS.md` (D-39 nueva, índice y enmiendas a D-33, D-34 y D-38), `docs/ARCHITECTURE.md` y `docs/DESIGN-ROADMAP.md`.
-- El paso se marca `[x]` y se anota la verificación y el archivo en el commit de cierre, después de archivar el cambio (como en el 1.8).
+- Verificación final (2026-12-11, `sdd-verify` sobre `84a11c8`: PASS con avisos, sin críticos; 20 de 20 requisitos y 56 de 56 escenarios; `pnpm test` 2375, `pnpm test:integration` 25 y `pnpm test:e2e` 84, todo en verde). Avisos pendientes, no bloqueantes: falta una tabla de evidencia TDD por tarea y ocho escenarios (MC6.2, MC6.5, MC8.2, LM1.1, LM2.2, MG1.3, MG2.1 y MG3.4) están cubiertos por pruebas que no citan su identificador. `84a11c8` corrige en D-39 que solo las pruebas de diseño del e2e se ejecutan a 360 y 390 px.
+- Cambio SDD `match-corrections` archivado el 2026-12-11.
 
 ---
 
