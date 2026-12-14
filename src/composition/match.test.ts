@@ -16,6 +16,7 @@ import {
   calendarFor,
   liveMatchFor,
   matchFor,
+  matchReportFor,
   recordLiveEventAs,
   restoreMatchOf,
   saveMatchAs,
@@ -145,6 +146,17 @@ describe("composition match wiring", () => {
       const result = await liveMatchFor({ teamId: TEAM, matchId: MATCH });
 
       expect(result).toMatchObject({ ok: true, value: { match: { id: MATCH, format: FORMAT_PRESETS.F7 }, log: [], players: [], guests: [], renderedAt: expect.any(Number) } });
+      const tables = session.calls.map((call) => call.root[1]);
+      expect(tables).toEqual(expect.arrayContaining(["match_events", "match_guests", "players"]));
+    });
+
+    it("refuses the match report without a session and reads the log, squad and guests with one", async () => {
+      createSessionClient.mockReturnValue(sessionAs(null, () => ({ data: null, error: null })).client);
+      expect(await matchReportFor({ teamId: TEAM, matchId: MATCH })).toEqual({ ok: false, error: { kind: "unauthenticated" } });
+
+      const session = sessionAs({ id: "coach" }, liveReply);
+      createSessionClient.mockReturnValue(session.client);
+      expect(await matchReportFor({ teamId: TEAM, matchId: MATCH })).toEqual({ ok: true, value: { kind: "not-ended" } });
       const tables = session.calls.map((call) => call.root[1]);
       expect(tables).toEqual(expect.arrayContaining(["match_events", "match_guests", "players"]));
     });

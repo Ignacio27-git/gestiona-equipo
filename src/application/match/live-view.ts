@@ -124,9 +124,14 @@ export interface LiveView {
   readonly canCorrect: boolean;
 }
 
+/** The last period of the format has ended: the console offers nothing more and the minutes report may be built. */
+export function isMatchOver(state: ClockState, period: number, format: MatchFormat): boolean {
+  return state === "ended" && period >= format.periods;
+}
+
 function nextStep(state: ClockState, period: number, format: MatchFormat, hasLineup: boolean): LiveStep {
   if (state === "running" || state === "paused") return "play";
-  if (state === "ended") return period >= format.periods ? "ended" : "start";
+  if (state === "ended") return isMatchOver(state, period, format) ? "ended" : "start";
   return hasLineup ? "start" : "lineup";
 }
 

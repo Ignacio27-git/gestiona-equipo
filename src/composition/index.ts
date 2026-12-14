@@ -67,12 +67,14 @@ export {
   calendarFor,
   liveMatchFor,
   matchFor,
+  matchReportFor,
   recordLiveEventAs,
   restoreMatchOf,
   saveMatchAs,
 } from "./match";
 export type { LiveMatchData } from "@/application/match/live-match";
 export type { LiveFailure, LiveResult } from "@/application/match/live-ports";
+export type { MinutesReport, MinutesReportResult } from "@/application/match/minutes-report";
 export type { CalendarView } from "@/application/match/list-calendar";
 export type { MatchView } from "@/application/match/get-match";
 export type { Squad, NumberClash, SavedPlayer } from "@/application/team/squad";

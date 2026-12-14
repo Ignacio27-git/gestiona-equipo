@@ -8,6 +8,7 @@ import { archiveMatch } from "@/application/match/archive-match";
 import { getMatch } from "@/application/match/get-match";
 import { listCalendar } from "@/application/match/list-calendar";
 import type { LiveMatchDeps } from "@/application/match/live-ports";
+import { getMatchReport } from "@/application/match/match-report";
 import { loadLiveMatch, recordLiveEvent } from "@/application/match/live-match";
 import type { MatchDeps } from "@/application/match/ports";
 import { restoreMatch } from "@/application/match/restore-match";
@@ -87,6 +88,12 @@ export async function liveMatchFor(input: Parameters<typeof loadLiveMatch>[2]) {
   const { viewer, deps } = await liveRequest();
   const loaded = await loadLiveMatch(deps, viewer, input);
   return loaded.ok ? ok({ ...loaded.value, renderedAt: deps.clock.now() }) : loaded;
+}
+
+/** The minutes report of one match (archived or not); `not-ended` until every period of its format has been played. */
+export async function matchReportFor(input: Parameters<typeof getMatchReport>[2]) {
+  const { viewer, deps } = await liveRequest();
+  return getMatchReport(deps, viewer, input);
 }
 
 /** Appends one event of a live match and returns the fresh log. */

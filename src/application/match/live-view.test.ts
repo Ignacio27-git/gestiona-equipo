@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { MatchEvent, RecordedEvent } from "@/domain/match";
 import type { MatchFormat } from "@/domain/team";
 
-import { buildLiveView, liveRoster, type LiveRosterEntry, type LiveView } from "./live-view";
+import { buildLiveView, isMatchOver, liveRoster, type LiveRosterEntry, type LiveView } from "./live-view";
 
 const FORMAT: MatchFormat = {
   playersOnField: 2,
@@ -265,5 +265,16 @@ describe("liveRoster", () => {
   it("has no numbers when the match has no kit", () => {
     const entries = liveRoster({ kitId: null, players: [player("p1", { k1: 7 })], archivedPlayers: [], guests: [] });
     expect(entries[0]?.number).toBeNull();
+  });
+});
+
+describe("isMatchOver", () => {
+  it("is true only when the clock ended in the last period of the format", () => {
+    expect(isMatchOver("ended", 2, FORMAT)).toBe(true);
+    expect(isMatchOver("ended", 3, FORMAT)).toBe(true);
+    expect(isMatchOver("ended", 1, FORMAT)).toBe(false);
+    expect(isMatchOver("running", 2, FORMAT)).toBe(false);
+    expect(isMatchOver("paused", 2, FORMAT)).toBe(false);
+    expect(isMatchOver("not-started", 0, FORMAT)).toBe(false);
   });
 });
