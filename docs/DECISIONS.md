@@ -36,7 +36,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 | D-24 | Interfaz limitada a tipos del dominio | Tomada | 2026-12-10 |
 | D-25 | Supabase local y migraciones (paso 0.3) | Tomada | 2026-12-03 |
 | D-26 | Integración continua (paso 0.4) | Tomada | 2026-12-03 |
-| D-27 | Despliegue en Vercel y Supabase (paso 0.5) | Tomada | 2026-12-09 |
+| D-27 | Despliegue en Vercel y Supabase (paso 0.5) | Tomada | 2026-12-09 (enmendada 2026-12-14) |
 | D-28 | El administrador importa los equipos desde URLs de la RFAF | Tomada | 2026-12-09 |
 | D-29 | Dirección visual: «Pizarra táctica» | Tomada | 2026-12-09 |
 | D-30 | Sistema de diseño: tokens, tema, fuente y muestrario (paso D.2) | Tomada | 2026-12-09 |
@@ -50,6 +50,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 | D-38 | Partido en vivo: persistencia, consola e invitados (paso 1.8) | Tomada | 2026-12-11 (enmendada 2026-12-11) |
 | D-39 | Goles en vivo y correcciones manuales (paso 1.9) | Tomada | 2026-12-11 |
 | D-40 | Librería de PDF del informe de minutos (paso 1.10) | Tomada | 2026-12-14 |
+| D-41 | Copias de seguridad cifradas fuera de la plataforma (paso 1.11) | Tomada | 2026-12-14 |
 
 ---
 
@@ -267,7 +268,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 - **Alternativas descartadas.** CLI de Supabase con `supabase/setup-cli` (otra versión que mantener, aparte de la de D-25); `workflow_run` tras la CI para migrar (la ruleset ya exige `checks` y `e2e` antes de fusionar); secretos de repositorio en lugar de Environment (legibles desde cualquier rama del repositorio); revisor obligatorio en el Environment (aprobación manual en cada ejecución); usar `client_payload.url` como destino (bajo la protección Standard la URL generada puede devolver 401 y no se admite secreto de elusión); ejecutar toda la suite e2e contra producción (futuros flujos escribirían datos).
 - **Consecuencias.**
   - Riesgo asumido: el plan Hobby de Vercel es solo para uso no comercial; si el uso del club se considera comercial habrá que pasar a Pro.
-  - Supabase Free pausa el proyecto tras un periodo de inactividad y no incluye copias de seguridad. Antes de guardar datos reales de menores hay que pasar a Pro (copias diarias, sin pausa), en línea con D-17 y el paso 1.11.
+  - Supabase Free pausa el proyecto tras un periodo de inactividad y no incluye copias de seguridad. **Enmendada el 2026-12-14 (D-41):** ya no se exige pasar a Pro antes de guardar datos reales de menores; se mantiene Free y la puerta pasa a ser una copia cifrada fuera de la plataforma con restauración probada. D-17 sigue abierta.
   - Hasta crear a mano el Environment `production`, los secretos y la variable `PRODUCTION_URL`, no se puede fusionar el PR (la fusión lanza las migraciones). `repository_dispatch` solo se dispara si el flujo está en la rama por defecto; si el primer despliegue no lo lanza, se usa `workflow_dispatch`.
   - Verificación en el paso: el CLI 3.5.0 exige `--remote` para que `db push` apunte al proyecto enlazado (por defecto es local) y `--yes` para cambios alojados; ver el registro de desviaciones del ROADMAP.
 
@@ -470,6 +471,25 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 - **Decisión.** `jspdf` con el plugin `jspdf-autotable` (ambas MIT; versiones vigentes al decidir: 4.2.1 y 5.0.9). Se importan de forma dinámica en el cliente, nunca en el paquete inicial, y usan las fuentes estándar del PDF, que cubren los acentos y la ñ del español.
 - **Alternativas descartadas.** `pdfmake` (tablas declarativas y fuente Roboto incluida, pero unas tres veces más pesada); `@react-pdf/renderer` (la más pesada y con roces con React 19 y Next.js); `pdf-lib` (sin publicar versiones desde 2022 y sin tablas: la maquetación y los saltos de página serían manuales).
 - **Consecuencias.** Dos dependencias nuevas de cliente (`pnpm-workspace.yaml` añade `core-js: false` a `allowBuilds`, porque `jspdf` arrastra `core-js` y pnpm 11 bloquea los comandos hasta decidir su `postinstall`, que es solo un aviso). Formato aprobado: A4 vertical, en español, tiempos `mm:ss` por periodo y total a partir de segundos exactos, `(POR)` e `(INV)` con leyenda. Dos acciones separadas: «Compartir informe» solo si `navigator.canShare({ files })` lo permite y «Descargar PDF» siempre; el PDF se genera antes de pulsar para que `share()` ocurra dentro del gesto. Única excepción de capas: `src/app` puede importar `@/infrastructure/pdf` (su entrada pública; el informe se genera en el navegador), vigilada por ESLint y `tests/architecture/layer-boundaries.test.ts`; `jspdf` solo se carga con `import()` dentro del adaptador. La API es imperativa (coordenadas), así que la maquetación queda aislada en el adaptador del renderizador. El fragmento de la librería solo estará disponible sin conexión cuando el paso 3.1 lo guarde en caché. Un carácter fuera de la codificación de las fuentes estándar (p. ej., ć u ő en el nombre de un invitado) no se vería bien sin incrustar una fuente.
+
+### D-41 · Copias de seguridad cifradas fuera de la plataforma (paso 1.11)
+
+- **Contexto.** Supabase Free no incluye copias ni protege de la pausa. Las copias contienen datos de menores: deben quedar en la UE, cifradas y con acceso restringido. El usuario confirmó la opción C (copia propia cifrada) el 2026-12-14, sin pasar a Pro.
+- **Decisión.**
+  - `.github/workflows/backup.yml`: una ejecución diaria (`cron: "17 3 * * *"`, UTC) y `workflow_dispatch`, un único trabajo en el Environment `production`, `contents: read`, concurrencia `backup` sin cancelación y 20 minutos de límite. Toda la lógica está en `scripts/backup/` (TypeScript con `tsx`, probada con un ejecutor falso): `pnpm exec tsx scripts/backup/main.ts`.
+  - Escritura de actividad: antes del volcado se actualiza una única fila de `app_private.backup_heartbeat` (esquema no expuesto, RLS activa, sin políticas ni permisos para `anon` ni `authenticated`; D-25). Si falla, falla el trabajo.
+  - Volcado en tres ficheros con `supabase db dump --remote=<session pooler>` (roles, esquema y datos con `COPY`, incluido `auth.users`), comprobaciones previas al cifrado, `tar` y cifrado con `age -R scripts/backup/recipients.txt` para dos custodios (claves X25519 públicas en el repositorio; las privadas solo en sus gestores de contraseñas).
+  - Subida con `aws s3 cp` a Cloudflare R2 en la jurisdicción `eu` (`https://<cuenta>.eu.r2.cloudflarestorage.com`), con verificación del tamaño. Retención de 30 días con una regla de ciclo de vida de R2 configurada a mano; el trabajo nunca borra. Sin artefactos de GitHub ni caché de los volcados.
+  - Secretos del Environment `production`, solo en el paso de copia: `SUPABASE_BACKUP_DB_URL`, `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`. La lista permitida de secretos de `workflows-security.test.ts` pasa a `migrations.yml` y `backup.yml`.
+  - Alertas: cualquier fallo deja la ejecución en rojo y GitHub envía su correo por defecto; no hay servicio de alertas propio.
+  - Entrada `skip_keepalive` (booleana, por defecto `false`) para el ensayo previo a fusionar, cuando la tabla de actividad aún no existe en producción; la ejecución programada siempre escribe. Se pasa solo por el `env` del paso.
+  - Documentación y ensayos de restauración: `docs/BACKUPS.md`.
+- **Alternativas descartadas.** Pasar a Supabase Pro (coste, y sigue siendo una copia dentro del mismo proveedor); subir los volcados como artefactos de GitHub (sin control de la UE ni de la retención); guardarlos en el repositorio.
+- **Consecuencias.**
+  - Riesgo asumido: el repositorio es público y GitHub desactiva los flujos programados tras 60 días sin actividad; mitigación documentada (comprobación periódica y reactivación), sin automatización extra.
+  - Riesgo asumido: Supabase Free sigue pudiendo pausar el proyecto; la copia ya subida a R2 no depende de ello.
+  - Enmienda a D-27: no se exige Pro antes de datos reales de menores; la puerta es esta copia más una restauración probada (ensayos de `docs/BACKUPS.md`). D-17 sigue abierta.
+  - La primera ejecución real (spike) se hace desde `feature-1-core` con el Environment ampliado temporalmente y `skip_keepalive`; la escritura de actividad se verifica tras fusionar. Ver el registro de desviaciones del ROADMAP.
 
 ---
 
