@@ -23,7 +23,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 | D-11 | Partido en vivo basado en eventos | Tomada | 2026-12-03 |
 | D-12 | Primero sin conexión | Tomada | 2026-12-03 |
 | D-13 | Goles y marcador | Tomada | 2026-12-03 |
-| D-14 | Informe de minutos en PDF | Tomada | 2026-12-03 |
+| D-14 | Informe de minutos en PDF | Tomada | 2026-12-03 (enmendada 2026-12-14) |
 | D-15 | `gestorMinutosRFAF` solo como referencia de ideas | Tomada | 2026-12-03 |
 | D-16 | Estadísticas visibles para las familias | Abierta | Paso 4.2 |
 | D-17 | Foto de la ficha federativa y privacidad | Abierta | Candidatas |
@@ -49,6 +49,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 | D-37 | Partidos: modelo, hora de Madrid, formato congelado y archivo (paso 1.7) | Tomada | 2026-12-11 |
 | D-38 | Partido en vivo: persistencia, consola e invitados (paso 1.8) | Tomada | 2026-12-11 (enmendada 2026-12-11) |
 | D-39 | Goles en vivo y correcciones manuales (paso 1.9) | Tomada | 2026-12-11 |
+| D-40 | Librería de PDF del informe de minutos (paso 1.10) | Tomada | 2026-12-14 |
 
 ---
 
@@ -161,7 +162,8 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 - **Contexto.** El club pide los minutos al terminar el partido, normalmente por WhatsApp.
 - **Decisión.** PDF generado en el cliente (funciona sin conexión) y compartido con la Web Share API con archivo; si no está disponible, se descarga.
 - **Alternativas descartadas.** PDF generado en el servidor (necesita red).
-- **Consecuencias.** La librería de PDF va en el cliente; se elige en el paso 1.10.
+- **Consecuencias.** La librería de PDF va en el cliente; se elige en el paso 1.10 (D-40).
+- **Enmienda (2026-12-14, paso 1.10).** El informe lleva el resultado final pero no los goleadores: es solo de minutos por jugador y periodo. Decisión del usuario al diseñar el paso 1.10; el PDF no lista goles. Los goleadores siguen guardándose y mostrándose en la consola (D-13, D-34).
 
 ### D-15 · `gestorMinutosRFAF` solo como referencia de ideas
 
@@ -461,6 +463,13 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
   - **Interfaz.** `GoalButtons`: «Gol nuestro» abre el selector del goleador y «Gol del rival» graba con un toque; ambos siguen activos tras el final. `ScorerPicker` agrupa «En el campo», «Banquillo», «Invitados» (sin crear invitados nuevos) y «En propia puerta del rival»; un toque graba. Un goleador que no está en el campo avisa en «Avisos», no bloquea. La sección «Correcciones» ofrece «Añadir cambio olvidado» y «Añadir gol olvidado» (jugadores convocados, periodo de 1 al número de periodos del formato, minuto de 1 en adelante) con una barra de confirmación que muestra los avisos previstos (`previewEvent`; la confirmación no se desactiva por avisos) y una lista de cambios y goles con «Anular» y «Recuperar». La consola sigue exigiendo conexión: las correcciones solo se hacen en línea (D-38).
 - **Alternativas descartadas.** Un `minute` opcional en `substitution` (no hay una pista del compilador por reductor y mezcla dos intenciones); un `at` calculado en el cliente (el instante real dejaría de ser el del registro); aplicar el cambio sobre el estado final o recortar tramos (los cambios en vivo posteriores se evaluarían con una cadena equivocada); rechazar cambios fuera de las reglas o de un periodo (D-10); ajustar al `period-ended.at` (rompe la independencia de `now` en un periodo abierto); mantener los goles con minuto manual en su posición de registro y buscar los tramos del goleador (descartado por el usuario en la decisión 12); un aviso nuevo por el ajuste de un gol (el descuento es legítimo); permitir anular cualquier tipo anulable; limitar las correcciones al partido en curso.
 - **Consecuencias.** El informe (paso 1.10) lee `goals` en orden de partido y los minutos ya recalculados por las correcciones. Sin migración; rollback antes de un uso real, porque un cambio olvidado guardado no se podría interpretar al revertir. Pruebas: unitarias de dominio, aplicación y componentes (2375 en total), integración del almacén con el cambio olvidado y las anulaciones, y e2e (84 en total, 15 nuevas; las de diseño, a 360 y 390 px).
+
+### D-40 · Librería de PDF del informe de minutos (paso 1.10)
+
+- **Contexto.** D-14 fija un PDF generado en el cliente y compartido con la Web Share API, con descarga como alternativa, y deja la librería para el paso 1.10. El informe es una tabla pequeña (resultado y minutos por jugador y periodo, sin goleadores: enmienda de D-14) que se genera en el móvil y debe cargarse solo cuando se usa. El usuario la confirmó el 2026-12-14 tras comparar tres candidatas.
+- **Decisión.** `jspdf` con el plugin `jspdf-autotable` (ambas MIT; versiones vigentes al decidir: 4.2.1 y 5.0.9). Se importan de forma dinámica en el cliente, nunca en el paquete inicial, y usan las fuentes estándar del PDF, que cubren los acentos y la ñ del español.
+- **Alternativas descartadas.** `pdfmake` (tablas declarativas y fuente Roboto incluida, pero unas tres veces más pesada); `@react-pdf/renderer` (la más pesada y con roces con React 19 y Next.js); `pdf-lib` (sin publicar versiones desde 2022 y sin tablas: la maquetación y los saltos de página serían manuales).
+- **Consecuencias.** Dos dependencias nuevas de cliente (`pnpm-workspace.yaml` añade `core-js: false` a `allowBuilds`, porque `jspdf` arrastra `core-js` y pnpm 11 bloquea los comandos hasta decidir su `postinstall`, que es solo un aviso). Formato aprobado: A4 vertical, en español, tiempos `mm:ss` por periodo y total a partir de segundos exactos, `(POR)` e `(INV)` con leyenda. Dos acciones separadas: «Compartir informe» solo si `navigator.canShare({ files })` lo permite y «Descargar PDF» siempre; el PDF se genera antes de pulsar para que `share()` ocurra dentro del gesto. Única excepción de capas: `src/app` puede importar `@/infrastructure/pdf` (su entrada pública; el informe se genera en el navegador), vigilada por ESLint y `tests/architecture/layer-boundaries.test.ts`; `jspdf` solo se carga con `import()` dentro del adaptador. La API es imperativa (coordenadas), así que la maquetación queda aislada en el adaptador del renderizador. El fragmento de la librería solo estará disponible sin conexión cuando el paso 3.1 lo guarde en caché. Un carácter fuera de la codificación de las fuentes estándar (p. ej., ć u ő en el nombre de un invitado) no se vería bien sin incrustar una fuente.
 
 ---
 
