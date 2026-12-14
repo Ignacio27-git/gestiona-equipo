@@ -32,7 +32,14 @@ La hacen las personas; el agente solo deja el flujo, los scripts y las pruebas.
    Cada custodio entrega al repositorio solo la línea `Public key: age1...` (la clave pública). Se pegan en `scripts/backup/recipients.txt`, una por línea, con un comentario con la etiqueta del custodio. La prueba `tests/infra/backup-recipients.test.ts` exige exactamente dos claves `age1...` y ninguna clave privada. Hay que usar `age` 1.1.x: no se admiten claves poscuánticas.
 2. **Cuenta y bucket de B2.** Crear la cuenta en Backblaze (no pide tarjeta) y **elegir la región UE Central al registrarse: no se puede cambiar después**. Crear un bucket **privado** (sin cifrado propio ni bloqueo de objetos: los archivos ya van cifrados con `age`). La región (p. ej. `eu-central-003`) aparece en el punto de acceso S3 del bucket, `s3.<región>.backblazeb2.com`; el código rechaza cualquier región que no sea `eu-central-NNN`.
 3. **Retención.** En el bucket, «Lifecycle Settings» con regla personalizada, sin prefijo de fichero: «Days Till Hide» = 30 y «Days Till Delete» = 1 (en la API, `daysFromUploadingToHiding: 30` y `daysFromHidingToDeleting: 1`). El trabajo nunca borra objetos.
-4. **Clave de aplicación.** En «Application Keys», crear una clave limitada a ese bucket con las capacidades `listFiles`, `readFiles` y `writeFiles` y **sin `deleteFiles`** (la verificación con `head-object` necesita leer; sin borrar, un secreto filtrado no puede destruir copias). Anotar `keyID` y `applicationKey` (esta última solo se muestra una vez).
+4. **Clave de aplicación.** En «Application Keys», crear una clave limitada a ese bucket con las capacidades `listBuckets`, `listAllBucketNames`, `listFiles`, `readFiles` y `writeFiles` y **sin `deleteFiles`** (la verificación con `head-object` necesita leer; sin borrar, un secreto filtrado no puede destruir copias; B2 exige `listAllBucketNames` a las claves limitadas a un bucket que usan la API S3). La web solo ofrece «Read and Write» (incluye borrar), así que se crea con la CLI de B2, autorizada con la clave maestra:
+   ```text
+   pip install b2
+   b2 account authorize
+   b2 key create --bucket <BUCKET> backup-ci listBuckets,listAllBucketNames,listFiles,readFiles,writeFiles
+   b2 account clear
+   ```
+   La salida de `key create` es `keyID` y `applicationKey` (esta última solo se muestra una vez). `b2 account clear` borra del equipo las credenciales de la clave maestra.
 5. **Secretos** del Environment `production` de GitHub (rama `main`), los cinco:
    - `SUPABASE_BACKUP_DB_URL`: cadena de conexión del *session pooler* (puerto 5432, nunca el modo transacción 6543), con la contraseña codificada en porcentaje.
    - `B2_REGION` (p. ej. `eu-central-003`), `B2_BUCKET` (nombre del bucket), `B2_KEY_ID` (`keyID`) y `B2_APPLICATION_KEY` (`applicationKey`).
