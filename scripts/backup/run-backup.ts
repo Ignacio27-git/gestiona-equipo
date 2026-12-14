@@ -61,7 +61,7 @@ export function createDefaultRunner(): (command: Command) => RunResult {
 
 class StepError extends Error {}
 
-/** Runs the whole backup. Returns the process exit code: 0 only when the encrypted object is verified in R2. */
+/** Runs the whole backup. Returns the process exit code: 0 only when the encrypted object is verified in B2. */
 export async function runBackup(deps: BackupDeps): Promise<number> {
   let env: BackupEnv;
   try {
@@ -70,7 +70,7 @@ export async function runBackup(deps: BackupDeps): Promise<number> {
     deps.log(`backup: ${(error as Error).message}`);
     return 1;
   }
-  const secrets = [env.dbUrl, env.secretAccessKey, env.accessKeyId, env.accountId, env.bucket];
+  const secrets = [env.dbUrl, env.secretAccessKey, env.accessKeyId, env.bucket];
   const log = (line: string) => deps.log(redact(line, secrets));
 
   const step = (label: string, command: Command): RunResult => {

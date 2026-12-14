@@ -6,15 +6,18 @@ export const RECIPIENTS_FILE = "scripts/backup/recipients.txt";
 
 const REQUIRED_VARS = [
   "SUPABASE_BACKUP_DB_URL",
-  "R2_ACCOUNT_ID",
-  "R2_BUCKET",
-  "R2_ACCESS_KEY_ID",
-  "R2_SECRET_ACCESS_KEY",
+  "B2_REGION",
+  "B2_BUCKET",
+  "B2_KEY_ID",
+  "B2_APPLICATION_KEY",
 ] as const;
+
+/** Only Backblaze B2 EU Central regions are accepted (e.g. eu-central-003): data of minors stays in the EU. */
+const EU_B2_REGION = /^eu-central-\d{3}$/;
 
 export type BackupEnv = {
   dbUrl: string;
-  accountId: string;
+  region: string;
   bucket: string;
   accessKeyId: string;
   secretAccessKey: string;
@@ -45,12 +48,14 @@ export type DumpFiles = { roles?: string; schema?: string; data?: string };
 export function readBackupEnv(source: Record<string, string | undefined>): BackupEnv {
   const missing = REQUIRED_VARS.filter((name) => !source[name]);
   if (missing.length > 0) throw new Error(`Missing required environment variables: ${missing.join(", ")}`);
+  const region = source.B2_REGION as string;
+  if (!EU_B2_REGION.test(region)) throw new Error("B2_REGION must be an EU Central Backblaze region (eu-central-NNN)");
   return {
     dbUrl: source.SUPABASE_BACKUP_DB_URL as string,
-    accountId: source.R2_ACCOUNT_ID as string,
-    bucket: source.R2_BUCKET as string,
-    accessKeyId: source.R2_ACCESS_KEY_ID as string,
-    secretAccessKey: source.R2_SECRET_ACCESS_KEY as string,
+    region,
+    bucket: source.B2_BUCKET as string,
+    accessKeyId: source.B2_KEY_ID as string,
+    secretAccessKey: source.B2_APPLICATION_KEY as string,
     skipKeepalive: source.SKIP_KEEPALIVE === "true",
   };
 }
@@ -71,7 +76,7 @@ const KEEP_ALIVE_SQL =
 
 /** Every command of the run as an argv array. `workDir` is a directory inside the runner's temp area. */
 export function buildPlan(env: BackupEnv, workDir: string, key: string): BackupPlan {
-  const endpoint = `https://${env.accountId}.eu.r2.cloudflarestorage.com`;
+  const endpoint = `https://s3.${env.region}.backblazeb2.com`;
   const tarName = (key.split("/").pop() as string).replace(/\.age$/, "");
   const encryptedPath = `${workDir}/${tarName}.age`;
   const dump = (file: string, extra: string[]): Command => ({
@@ -95,14 +100,14 @@ export function buildPlan(env: BackupEnv, workDir: string, key: string): BackupP
     encryptedPath,
     upload: {
       program: "aws",
-      args: ["s3", "cp", encryptedPath, `s3://${env.bucket}/${key}`, "--endpoint-url", endpoint, "--region", "auto", "--only-show-errors"],
+      args: ["s3", "cp", encryptedPath, `s3://${env.bucket}/${key}`, "--endpoint-url", endpoint, "--region", env.region, "--only-show-errors"],
       env: awsEnv(env),
     },
     verify: {
       program: "aws",
       args: [
         "s3api", "head-object", "--bucket", env.bucket, "--key", key, "--endpoint-url", endpoint,
-        "--region", "auto", "--query", "ContentLength", "--output", "text",
+        "--region", env.region, "--query", "ContentLength", "--output", "text",
       ],
       env: awsEnv(env),
     },
@@ -146,7 +151,7 @@ export type SummaryInput = {
   skipKeepalive: boolean;
 };
 
-/** Markdown for $GITHUB_STEP_SUMMARY. Object name and UTC time only: no URL, account id or credentials. */
+/** Markdown for $GITHUB_STEP_SUMMARY. Object name and UTC time only: no URL or credentials. */
 export function renderSummary(input: SummaryInput): string {
   const created = input.createdAt.toISOString().replace(/\.\d{3}Z$/, "Z");
   const lines = [
