@@ -369,17 +369,17 @@ En local y en los e2e se usa la misma sentencia con el id de la cuenta (`adminBo
   2. ejecuta `supabase db dump --remote` tres veces (roles, esquema, datos) en un directorio temporal de `RUNNER_TEMP`;
   3. comprueba los volcados (no vacíos, `CREATE TABLE`, `COPY auth.users` y, con la escritura de actividad, la tabla y la fila de actividad);
   4. crea el `tar.gz`, lo cifra con `age -R scripts/backup/recipients.txt` y comprueba la cabecera de `age`;
-  5. sube con `aws s3 cp` a R2 (`<cuenta>.eu.r2.cloudflarestorage.com`) y verifica el tamaño con `head-object`;
+  5. sube con `aws s3 cp` a Backblaze B2 en la UE (`https://s3.<región>.backblazeb2.com`, con `<región>` = `eu-central-NNN`, validada por el código) y verifica el tamaño con `head-object`;
   6. añade el nombre del objeto y la fecha UTC al resumen del trabajo y borra el directorio temporal (siempre, también al fallar).
 - Estructura: `scripts/backup/backup-core.ts` (lógica pura: entorno, nombre del objeto, plan de órdenes como listas de argumentos, comprobaciones, resumen y redacción de secretos), `run-backup.ts` (cableado con efectos inyectados; `spawnSync` sin shell) y `main.ts` (entrada fina). Nada de esto toca la aplicación: es infraestructura y no pasa por las capas de `src/`.
-- Cualquier fallo deja la ejecución en rojo y GitHub avisa por correo. El trabajo nunca borra objetos: la retención de 30 días es una regla de R2 configurada a mano.
+- Cualquier fallo deja la ejecución en rojo y GitHub avisa por correo. El trabajo nunca borra objetos: la retención de 30 días es una regla de ciclo de vida de B2 configurada a mano.
 
 | Secreto del Environment `production` | Qué es |
 |---|---|
 | `SUPABASE_BACKUP_DB_URL` | Cadena de conexión del *session pooler* (puerto 5432), con la contraseña codificada |
-| `R2_ACCOUNT_ID` | Cuenta de Cloudflare (forma el punto de acceso de la UE) |
-| `R2_BUCKET` | Nombre del bucket de R2 (jurisdicción `eu`) |
-| `R2_ACCESS_KEY_ID` y `R2_SECRET_ACCESS_KEY` | Token de R2 «Object Read & Write» limitado al bucket |
+| `B2_REGION` | Región de B2 (`eu-central-NNN`, p. ej. `eu-central-003`); forma el punto de acceso y se rechaza cualquier valor que no sea de la UE |
+| `B2_BUCKET` | Nombre del bucket privado de B2 |
+| `B2_KEY_ID` y `B2_APPLICATION_KEY` | Clave de aplicación de B2 limitada al bucket (leer, listar y escribir; sin borrar) |
 
 - Guardias: `tests/infra/backup-workflow.test.ts` (contrato del flujo y de los scripts, con mutaciones), `backup-heartbeat-migration.test.ts`, `backup-recipients.test.ts` (exactamente dos claves públicas `age1...`, ninguna privada), `workflows-security.test.ts` (los secretos solo en `migrations.yml` y `backup.yml`), `no-secrets.test.ts` (escanea `scripts/backup/**` y rechaza `AGE-SECRET-KEY-`) y la prueba pgTAP `16_backup_heartbeat.test.sql`.
 
@@ -396,7 +396,7 @@ En local y en los e2e se usa la misma sentencia con el id de la cuenta (`adminBo
 
 `pnpm exec supabase status -o env` (CLI 3.5.0) imprime estos nombres: `ANON_KEY`, `API_URL`, `DB_URL`, `FUNCTIONS_URL`, `GRAPHQL_URL`, `JWT_SECRET`, `MAILPIT_URL`, `MCP_URL`, `PUBLISHABLE_KEY`, `REST_URL`, `SECRET_KEY`, `SERVICE_ROLE_KEY` y `STUDIO_URL`. Solo se copian a mano los tres de la tabla a `.env.local`; los valores no se escriben en documentos ni en el repositorio.
 - Los secretos de las copias de seguridad (tabla de la sección anterior) existen solo en el Environment `production` de GitHub, nunca en `.env.local`, `.env.example` ni en Vercel. Las claves privadas de `age` solo están en los gestores de contraseñas de los dos custodios.
-- Datos de menores: campos mínimos y alojamiento en la UE (Supabase y funciones de Vercel; las copias, en R2 jurisdicción `eu`, cifradas). Fotos y documentos, bloqueados hasta cerrar D-17.
+- Datos de menores: campos mínimos y alojamiento en la UE (Supabase y funciones de Vercel; las copias, en Backblaze B2 región UE, cifradas). Fotos y documentos, bloqueados hasta cerrar D-17.
 
 ## Abierto
 

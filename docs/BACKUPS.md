@@ -2,7 +2,7 @@
 
 Decisión: D-41. Flujo técnico: `docs/ARCHITECTURE.md`, sección «Copias de seguridad (paso 1.11)».
 
-Cada día, `.github/workflows/backup.yml` vuelca la base de datos de producción, la cifra con `age` para dos custodios y sube el archivo cifrado a Cloudflare R2 en la jurisdicción de la UE. Nada en claro sale del ejecutor. La retención de 30 días la aplica R2 con una regla de ciclo de vida, no el trabajo.
+Cada día, `.github/workflows/backup.yml` vuelca la base de datos de producción, la cifra con `age` para dos custodios y sube el archivo cifrado a Backblaze B2 en la región UE Central (API compatible con S3). Nada en claro sale del ejecutor. La retención de 30 días la aplica B2 con una regla de ciclo de vida, no el trabajo. Coste: 0 dólares dentro de los 10 GB gratuitos y sin tarjeta, así que no puede haber cargos.
 
 ## 1. Qué se copia y qué no
 
@@ -19,7 +19,7 @@ Los tres ficheros van en un único `backup-AAAA-MM-DDTHHMMSSZ.tar.gz` cifrado co
 - Objetos de Storage (hoy no hay: D-17 mantiene fotos y documentos bloqueados).
 - Ajustes de Auth (plantillas de correo, proveedores, URL permitidas) ni claves de API.
 - Secretos de Vault.
-- El código y la configuración de Vercel, GitHub o R2.
+- El código y la configuración de Vercel, GitHub o B2.
 
 ## 2. Configuración manual (una sola vez)
 
@@ -30,18 +30,18 @@ La hacen las personas; el agente solo deja el flujo, los scripts y las pruebas.
    age-keygen -o clave-custodio.txt
    ```
    Cada custodio entrega al repositorio solo la línea `Public key: age1...` (la clave pública). Se pegan en `scripts/backup/recipients.txt`, una por línea, con un comentario con la etiqueta del custodio. La prueba `tests/infra/backup-recipients.test.ts` exige exactamente dos claves `age1...` y ninguna clave privada. Hay que usar `age` 1.1.x: no se admiten claves poscuánticas.
-2. **Bucket de R2.** En Cloudflare, crear un bucket con jurisdicción `eu` (UE). El punto de acceso es `https://<ID_DE_CUENTA>.eu.r2.cloudflarestorage.com`.
-3. **Retención.** En el bucket, regla de ciclo de vida «Expiration» a 30 días, sin filtro de prefijo. El trabajo nunca borra objetos. Sin bloqueo de bucket.
-4. **Token.** Token de API de R2 con permiso «Object Read & Write» limitado a ese bucket.
+2. **Cuenta y bucket de B2.** Crear la cuenta en Backblaze (no pide tarjeta) y **elegir la región UE Central al registrarse: no se puede cambiar después**. Crear un bucket **privado** (sin cifrado propio ni bloqueo de objetos: los archivos ya van cifrados con `age`). La región (p. ej. `eu-central-003`) aparece en el punto de acceso S3 del bucket, `s3.<región>.backblazeb2.com`; el código rechaza cualquier región que no sea `eu-central-NNN`.
+3. **Retención.** En el bucket, «Lifecycle Settings» con regla personalizada, sin prefijo de fichero: «Days Till Hide» = 30 y «Days Till Delete» = 1 (en la API, `daysFromUploadingToHiding: 30` y `daysFromHidingToDeleting: 1`). El trabajo nunca borra objetos.
+4. **Clave de aplicación.** En «Application Keys», crear una clave limitada a ese bucket con las capacidades `listFiles`, `readFiles` y `writeFiles` y **sin `deleteFiles`** (la verificación con `head-object` necesita leer; sin borrar, un secreto filtrado no puede destruir copias). Anotar `keyID` y `applicationKey` (esta última solo se muestra una vez).
 5. **Secretos** del Environment `production` de GitHub (rama `main`), los cinco:
    - `SUPABASE_BACKUP_DB_URL`: cadena de conexión del *session pooler* (puerto 5432, nunca el modo transacción 6543), con la contraseña codificada en porcentaje.
-   - `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`.
+   - `B2_REGION` (p. ej. `eu-central-003`), `B2_BUCKET` (nombre del bucket), `B2_KEY_ID` (`keyID`) y `B2_APPLICATION_KEY` (`applicationKey`).
 6. **No aplicar** la migración `backup_heartbeat` a mano en producción: la aplica `migrations.yml` al fusionar en `main`.
 
 ## 3. Comprobar la última copia
 
 - En GitHub: Actions, flujo «Backup», última ejecución. El resumen del trabajo muestra el nombre del objeto, la fecha y hora UTC y su tamaño. Una ejecución en rojo necesita atención: GitHub envía un correo de fallo por defecto, y es la única alerta.
-- En R2: `aws s3 ls s3://<BUCKET>/daily/ --endpoint-url https://<ID_DE_CUENTA>.eu.r2.cloudflarestorage.com --region auto` (con las credenciales del token). El objeto más reciente debe tener menos de 24 horas.
+- En B2: `aws s3 ls s3://<BUCKET>/daily/ --endpoint-url https://s3.<REGION>.backblazeb2.com --region <REGION>` (con `AWS_ACCESS_KEY_ID` = `keyID` y `AWS_SECRET_ACCESS_KEY` = `applicationKey`; con una versión reciente de la CLI de AWS, añadir `AWS_REQUEST_CHECKSUM_CALCULATION=when_required` y `AWS_RESPONSE_CHECKSUM_VALIDATION=when_required`). También se ve en la web de B2, en «Browse Files». El objeto más reciente debe tener menos de 24 horas.
 - Un proyecto de Supabase pausado hace fallar el trabajo (la escritura de actividad no puede conectar): ver la sección 9.
 
 ## 4. Entrada `skip_keepalive` (solo para el ensayo inicial)
@@ -53,7 +53,7 @@ La hacen las personas; el agente solo deja el flujo, los scripts y las pruebas.
 Con el objeto descargado y la clave privada de uno de los dos custodios:
 
 ```text
-aws s3 cp s3://<BUCKET>/daily/<OBJETO>.tar.gz.age . --endpoint-url https://<ID_DE_CUENTA>.eu.r2.cloudflarestorage.com --region auto
+aws s3 cp s3://<BUCKET>/daily/<OBJETO>.tar.gz.age . --endpoint-url https://s3.<REGION>.backblazeb2.com --region <REGION>
 age -d -i clave-custodio.txt -o copia.tar.gz <OBJETO>.tar.gz.age
 tar -xzf copia.tar.gz
 ```
@@ -112,14 +112,14 @@ Cada ensayo registra su resultado en las notas del paso 1.11 de `docs/ROADMAP.md
 ### Ensayo (b): proyecto temporal de la UE con datos reales
 
 1. Crear un proyecto temporal de Supabase en una región de la UE (se conserva la residencia de datos).
-2. Descifrar una copia real de R2 (sección 5) y restaurar con el orden de la sección 7.
+2. Descifrar una copia real de B2 (sección 5) y restaurar con el orden de la sección 7.
 3. Ejecutar todas las comprobaciones de la sección 10 sobre el proyecto temporal.
 4. **Borrar el proyecto temporal** y todos los ficheros en claro (volcados, `.tar.gz`, clave temporal). Anotar en `ROADMAP.md` el resultado y que se borraron.
 
 ## 9. Proyecto pausado y riesgo de 60 días
 
-- **Proyecto pausado (Free).** Supabase pausa el proyecto tras un periodo de inactividad; la escritura de actividad diaria lo evita, pero si pese a ello se pausa (fallo del trabajo, pausa manual), hay que reanudarlo en el panel antes de que pasen los días de gracia de Supabase. La copia que ya está en R2 sigue válida.
-- **El repositorio es público.** GitHub desactiva los flujos programados tras 60 días sin actividad en el repositorio. Mitigación sin automatización extra: cada mes (como mínimo) comprobar en Actions que el flujo «Backup» sigue habilitado y que hay un objeto con menos de 24 horas en R2. Si GitHub lo deshabilitó, pulsar «Enable workflow» en Actions y lanzar una ejecución manual (`Run workflow` con `skip_keepalive` en `false`). Cualquier commit en el repositorio reinicia el contador.
+- **Proyecto pausado (Free).** Supabase pausa el proyecto tras un periodo de inactividad; la escritura de actividad diaria lo evita, pero si pese a ello se pausa (fallo del trabajo, pausa manual), hay que reanudarlo en el panel antes de que pasen los días de gracia de Supabase. La copia que ya está en B2 sigue válida.
+- **El repositorio es público.** GitHub desactiva los flujos programados tras 60 días sin actividad en el repositorio. Mitigación sin automatización extra: cada mes (como mínimo) comprobar en Actions que el flujo «Backup» sigue habilitado y que hay un objeto con menos de 24 horas en B2. Si GitHub lo deshabilitó, pulsar «Enable workflow» en Actions y lanzar una ejecución manual (`Run workflow` con `skip_keepalive` en `false`). Cualquier commit en el repositorio reinicia el contador.
 
 ## 10. Comprobaciones de una restauración
 
