@@ -826,24 +826,26 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
-## [ ] 1.10 · Informe de minutos en PDF
+## [x] 1.10 · Informe de minutos en PDF
 
 **Objetivo.** Generar el informe en el cliente y compartirlo (D-14).
 
 **Cambio SDD.** `minutes-report`
 
 **Entregables.**
-- PDF con resultado, goleadores y minutos por jugador.
-- Los goleadores salen de `goals` de la proyección, que desde el paso 1.9 va en orden de partido (D-39), y los minutos ya incluyen las correcciones.
-- Compartir con la Web Share API; descarga como alternativa.
-- Elección de la librería de PDF registrada en `docs/DECISIONS.md`.
+- PDF con el resultado y los minutos por jugador y por periodo (`mm:ss` y total). No lleva goleadores (decisión del usuario, 2026-12-14; enmienda de D-14).
+- Los minutos por periodo salen de `periodSeconds` de la proyección (suman siempre `seconds`) y ya incluyen las correcciones del paso 1.9.
+- Dos acciones: «Compartir informe» con la Web Share API (solo si el navegador puede compartir archivos) y «Descargar PDF» siempre.
+- El botón aparece en la consola al terminar el partido y en la página del partido terminado, archivado o no.
+- Elección de la librería de PDF registrada en `docs/DECISIONS.md` (D-40).
 
 **Depende de.** 1.9.
 
 **Revisar.**
 - Abrir la app en el móvil, terminar un partido y compartir el PDF por WhatsApp.
-- Abrir el PDF y comprobar resultado, goleadores y minutos.
-- En el ordenador, comprobar que el PDF se descarga.
+- Abrir el PDF y comprobar el resultado y los minutos por jugador y periodo (los tiempos de cada fila suman el total).
+- En el ordenador, comprobar que «Descargar PDF» descarga el archivo.
+- Hacer una corrección después del final y comprobar que el siguiente PDF refleja el cambio.
 
 **Prompt de arranque.**
 
@@ -853,13 +855,23 @@ Paso 1.10 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» d
 Objetivo: informe de minutos del partido en PDF, generado en el cliente y compartible (D-14).
 Antes de nada, propónme dos o tres librerías de PDF para el cliente con sus pros y contras y
 registra la elegida en docs/DECISIONS.md solo cuando yo la confirme.
-Entregables: PDF con resultado, goleadores (de `goals` de la proyección, en orden de partido desde D-39) y minutos por jugador, generado sin conexión;
-compartir con la Web Share API con archivo (WhatsApp) y descarga como alternativa.
+Entregables: PDF con el resultado y los minutos por jugador y periodo (`periodSeconds` de la proyección, en `mm:ss`; sin goleadores, decisión del 2026-12-14), generado en el cliente;
+«Compartir informe» con la Web Share API con archivo (WhatsApp, solo si el navegador puede) y «Descargar PDF» siempre.
 Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
 ```
 
 **Notas:**
+
+- Hecho (2026-12-14, cambio SDD `minutes-report`, en `feature-1-core`; sin commitear al cierre de la aplicación): `periodSeconds` en la proyección con reparto por mayor resto (`apportionSeconds`), `buildMinutesReport` puro y `getMatchReport` (caso de uso, composición `matchReportFor`), adaptador `src/infrastructure/pdf/` con `jspdf` y `jspdf-autotable` cargados con `import()`, ayudantes de compartir y descargar (`share-file`, `use-report-file`), `ReportButton` en la consola y en la página del partido, excepción acotada de capas en ESLint y su prueba de arquitectura, y e2e. Decisión: D-40, con enmienda a D-14.
+- Respuestas del usuario: la librería (D-40); el PDF y la consola muestran los tiempos en `mm:ss` desde segundos exactos y por periodo; el informe no lleva goleadores; dos acciones separadas («Compartir informe» solo con `canShare({ files })`, «Descargar PDF» siempre); formato A4 vertical con título «Informe de minutos» y leyenda `POR = portero · INV = invitado`; el informe solo existe cuando se jugaron todos los periodos, también en partidos archivados.
+- Desviaciones y detalles: (a) la fecha del ejemplo de la especificación («sábado, 13 de diciembre de 2026») no existe: el 13 de diciembre de 2026 es domingo, y el día de la semana sale de `Intl` en `es-ES`; (b) la fecha impresa y la del nombre de archivo salen del instante de inicio en hora de Madrid cuando se conoce y, si no, de la fecha del partido; (c) `pnpm add jspdf` obligó a poner `core-js: false` en `allowBuilds` de `pnpm-workspace.yaml`: `jspdf` arrastra `core-js`, cuyo `postinstall` es solo un aviso, y pnpm 11 bloqueaba todos los comandos hasta decidirlo; (d) la identidad del informe en `useReportFile` es por contenido (JSON), para que un registro nuevo con el mismo contenido no vuelva a generar el PDF; (e) un identificador de jugador que la plantilla no conoce se muestra como «Jugador», igual que en la consola.
+- Comprobación visual: Playwright directo con las pruebas de diseño del e2e a 360 y 390 px y sus capturas (`docs/design/evidence/report-*.png`); el MCP de Playwright no estuvo disponible para la ejecución del agente, así que el orquestador lo usó después: revisó las cuatro capturas y dibujó un PDF de muestra con pdf.js (`docs/design/evidence/report-pdf-a4.png`; acentos, ñ, ª y raya correctos). Falta abrir el PDF real en el móvil y compartirlo por WhatsApp, que depende del dispositivo.
+- Pruebas (2026-12-14): `pnpm lint` y `pnpm typecheck` limpios; `pnpm test` 2481 tests en verde; `pnpm test:e2e` 92 de 92 en verde (8 nuevas en `tests/e2e/minutes-report.spec.ts`); `pnpm build` correcto y los fragmentos de `jspdf` (unos 420 kB) y `jspdf-autotable` no están en los fragmentos iniciales de la consola ni de la página del partido, solo detrás del `import()`; no hay migración.
+- Tamaño: unas 2000 líneas cambiadas entre código, pruebas, e2e y documentación (sin contar `pnpm-lock.yaml` ni las capturas), frente al presupuesto de 800; un único PR (`size:exception` autorizada de antemano). Ver el registro de desviaciones.
+- Documentos actualizados: `docs/ROADMAP.md` (esta nota, el alcance, «Revisar» y el prompt del 1.10 y el registro de desviaciones), `docs/DECISIONS.md` (D-40 nueva, enmienda a D-14 y el índice), `docs/ARCHITECTURE.md` y `docs/DESIGN-ROADMAP.md`.
+- Verificación final (2026-12-14, `sdd-verify` sobre el cambio `minutes-report`): PASS con avisos, sin críticos; `pnpm test` 2481 en verde, `pnpm lint` y `pnpm typecheck` limpios y `pnpm test:e2e` 92 de 92. Avisos no bloqueantes: los ciclos TDD de 1.3, 2.7, 4.3 y 7.1 no tuvieron rojo separado (registro de desviaciones); la comprobación visual con Playwright se completó después, desde el orquestador (nota anterior), y la prueba en el móvil con WhatsApp queda para la revisión del usuario.
+- Cambio SDD `minutes-report` archivado el 2026-12-14.
 
 ---
 
@@ -1260,3 +1272,8 @@ completa, incluidos Revisar y Prompt de arranque.
 | 2026-12-11 | 1.9 | En el e2e hay que esperar a que los eventos estén guardados (sondeando la base de datos) antes de recargar. | La consola es optimista: muestra el evento antes de que el servidor lo guarde y una recarga inmediata lo perdería. |
 | 2026-12-11 | 1.9 | El MCP de Playwright no conectó; la comprobación visual se hizo con Playwright directo, y encontró y corrigió el recorte de «Anular» y «Recuperar» a 360 px. | Herramienta externa fuera del control del cambio (como en el paso 1.8). Ver `docs/DESIGN-ROADMAP.md`. |
 | 2026-12-11 | 1.9 | `manual-minute-period` (D-34) pasa a significar «periodo inerte» y los goles con minuto manual se colocan en el tiempo jugado; `goals` sale en orden de partido. | Decisión 12 del usuario (enmienda de D-34 recogida en D-39); cambiaron las pruebas de D-34 afectadas. |
+| 2026-12-14 | 1.10 | El informe no lleva goleadores: el entregable pasa de «resultado, goleadores y minutos por jugador» a «resultado y minutos por jugador y periodo». Se actualizaron los entregables, «Revisar» y el prompt de arranque en la misma edición (regla 13). | Decisión del usuario (2026-12-14): el PDF trata solo de minutos. Enmienda de D-14. |
+| 2026-12-14 | 1.10 | El PR supera el umbral de 400 líneas y el presupuesto de 800: unas 2000 líneas cambiadas sin contar el `pnpm-lock.yaml` ni las capturas, entregado como un único PR. | Excepción de tamaño (`size:exception`) autorizada de antemano por el usuario. |
+| 2026-12-14 | 1.10 | `pnpm-workspace.yaml` añade `core-js: false` a `allowBuilds`. | `jspdf` arrastra `core-js` y pnpm 11 bloquea los comandos hasta decidir su script de instalación (solo un aviso). |
+| 2026-12-14 | 1.10 | La comprobación visual con el MCP de Playwright no se hizo durante la implementación (no disponible para la ejecución del agente), sino después, desde el orquestador: capturas del e2e a 360 y 390 px y el PDF dibujado con pdf.js. Ver `docs/DESIGN-ROADMAP.md`. | Herramienta externa fuera del control del cambio (como en los pasos 1.8 y 1.9). |
+| 2026-12-14 | 1.10 | Varias tareas del ciclo Strict TDD no tuvieron una ejecución en rojo separada: la extracción de `apportionSeconds` (refactor de código ya en verde), el cableado de `matchReportFor` y las pruebas del hook `useReportFile`, que se escribieron junto a su código. | Fallo de orden anotado en el cambio; las pruebas se ejecutaron en verde y se comprobó que cubren el comportamiento. |
