@@ -14,10 +14,10 @@ import {
 
 const FIXTURE_ENV = {
   SUPABASE_BACKUP_DB_URL: "postgresql://postgres.ref:p%40ss@aws-0-eu-west-1.pooler.supabase.com:5432/postgres",
-  R2_ACCOUNT_ID: "acct123",
-  R2_BUCKET: "club-backups",
-  R2_ACCESS_KEY_ID: "akid-fixture",
-  R2_SECRET_ACCESS_KEY: "secret-fixture-value",
+  B2_REGION: "eu-central-003",
+  B2_BUCKET: "club-backups",
+  B2_KEY_ID: "akid-fixture",
+  B2_APPLICATION_KEY: "secret-fixture-value",
 };
 
 function env(overrides: Partial<BackupEnv> = {}): BackupEnv {
@@ -34,7 +34,7 @@ describe("readBackupEnv", () => {
   test("parses the five required variables", () => {
     expect(readBackupEnv(FIXTURE_ENV)).toEqual({
       dbUrl: FIXTURE_ENV.SUPABASE_BACKUP_DB_URL,
-      accountId: "acct123",
+      region: "eu-central-003",
       bucket: "club-backups",
       accessKeyId: "akid-fixture",
       secretAccessKey: "secret-fixture-value",
@@ -44,19 +44,37 @@ describe("readBackupEnv", () => {
 
   test("names the missing variables, never their values", () => {
     const rest: Record<string, string> = { ...FIXTURE_ENV };
-    delete rest.R2_BUCKET;
-    delete rest.R2_ACCOUNT_ID;
+    delete rest.B2_BUCKET;
+    delete rest.B2_REGION;
     let message = "";
     try {
-      readBackupEnv({ ...rest, R2_ACCESS_KEY_ID: "" });
+      readBackupEnv({ ...rest, B2_KEY_ID: "" });
     } catch (error) {
       message = (error as Error).message;
     }
-    expect(message).toContain("R2_BUCKET");
-    expect(message).toContain("R2_ACCOUNT_ID");
-    expect(message).toContain("R2_ACCESS_KEY_ID");
+    expect(message).toContain("B2_BUCKET");
+    expect(message).toContain("B2_REGION");
+    expect(message).toContain("B2_KEY_ID");
     expect(message).not.toContain("SUPABASE_BACKUP_DB_URL");
-    expect(message).not.toContain(FIXTURE_ENV.R2_SECRET_ACCESS_KEY);
+    expect(message).not.toContain(FIXTURE_ENV.B2_APPLICATION_KEY);
+  });
+
+  test.each(["us-west-004", "eu-central-3", "EU-CENTRAL-003", "eu-central-003.evil.com", "eu-central-003/x", "auto", " eu-central-003"])(
+    "rejects the non-EU or malformed region %j without echoing the secrets",
+    (region) => {
+      let message = "";
+      try {
+        readBackupEnv({ ...FIXTURE_ENV, B2_REGION: region });
+      } catch (error) {
+        message = (error as Error).message;
+      }
+      expect(message).toContain("B2_REGION");
+      expect(message).not.toContain(FIXTURE_ENV.B2_APPLICATION_KEY);
+    },
+  );
+
+  test("accepts any EU Central region number", () => {
+    expect(readBackupEnv({ ...FIXTURE_ENV, B2_REGION: "eu-central-004" }).region).toBe("eu-central-004");
   });
 
   test.each([
@@ -129,11 +147,11 @@ describe("buildPlan", () => {
     expect(plan.encryptedPath).toBe("/tmp/work/backup-2026-12-14T031705Z.tar.gz.age");
   });
 
-  test("upload targets the EU jurisdiction endpoint with region auto and R2-compatible checksum env", () => {
+  test("upload targets the EU B2 endpoint with the region and B2-compatible checksum env", () => {
     expect(plan.upload.program).toBe("aws");
     expect(plan.upload.args).toEqual([
       "s3", "cp", "/tmp/work/backup-2026-12-14T031705Z.tar.gz.age", `s3://club-backups/${key}`,
-      "--endpoint-url", "https://acct123.eu.r2.cloudflarestorage.com", "--region", "auto", "--only-show-errors",
+      "--endpoint-url", "https://s3.eu-central-003.backblazeb2.com", "--region", "eu-central-003", "--only-show-errors",
     ]);
     expect(plan.upload.env).toMatchObject({
       AWS_ACCESS_KEY_ID: "akid-fixture",
@@ -141,14 +159,14 @@ describe("buildPlan", () => {
       AWS_REQUEST_CHECKSUM_CALCULATION: "WHEN_REQUIRED",
       AWS_RESPONSE_CHECKSUM_VALIDATION: "WHEN_REQUIRED",
     });
-    expect(plan.upload.args.join(" ")).toContain(".eu.");
+    expect(plan.upload.args.join(" ")).toContain("s3.eu-central-");
   });
 
   test("head-object verification reads the content length from the same endpoint", () => {
     expect(plan.verify.program).toBe("aws");
     expect(plan.verify.args.slice(0, 2)).toEqual(["s3api", "head-object"]);
     expect(plan.verify.args).toEqual(expect.arrayContaining(["--bucket", "club-backups", "--key", key, "--query", "ContentLength", "--output", "text"]));
-    expect(plan.verify.args.join(" ")).toContain("acct123.eu.r2.cloudflarestorage.com");
+    expect(plan.verify.args.join(" ")).toContain("https://s3.eu-central-003.backblazeb2.com");
   });
 
   test("no command goes through a shell and none deletes objects", () => {
@@ -214,19 +232,19 @@ describe("renderSummary", () => {
     expect(renderSummary({ ...base, skipKeepalive: true })).toMatch(/keep-alive skipped/i);
   });
 
-  test("contains no URL, secret or account id", () => {
+  test("contains no URL, or secret", () => {
     const text = renderSummary({ ...base, skipKeepalive: false });
     for (const value of Object.values(FIXTURE_ENV)) expect(text).not.toContain(value);
-    expect(text).not.toMatch(/postgresql:\/\/|r2\.cloudflarestorage/);
+    expect(text).not.toMatch(/postgresql:\/\/|backblazeb2/);
   });
 });
 
 describe("redact", () => {
   test("replaces every occurrence of each secret value", () => {
-    const secrets = [FIXTURE_ENV.SUPABASE_BACKUP_DB_URL, FIXTURE_ENV.R2_SECRET_ACCESS_KEY];
-    const text = `failed ${FIXTURE_ENV.R2_SECRET_ACCESS_KEY} at ${FIXTURE_ENV.SUPABASE_BACKUP_DB_URL} and ${FIXTURE_ENV.R2_SECRET_ACCESS_KEY}`;
+    const secrets = [FIXTURE_ENV.SUPABASE_BACKUP_DB_URL, FIXTURE_ENV.B2_APPLICATION_KEY];
+    const text = `failed ${FIXTURE_ENV.B2_APPLICATION_KEY} at ${FIXTURE_ENV.SUPABASE_BACKUP_DB_URL} and ${FIXTURE_ENV.B2_APPLICATION_KEY}`;
     const out = redact(text, secrets);
-    expect(out).not.toContain(FIXTURE_ENV.R2_SECRET_ACCESS_KEY);
+    expect(out).not.toContain(FIXTURE_ENV.B2_APPLICATION_KEY);
     expect(out).not.toContain("p%40ss");
     expect(out).toContain("***");
   });

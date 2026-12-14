@@ -22,7 +22,7 @@ const RUN_PATH = "scripts/backup/run-backup.ts";
 const INSTALL = "pnpm install --frozen-lockfile";
 const APT = "sudo apt-get update && sudo apt-get install -y age";
 const BACKUP = "pnpm exec tsx scripts/backup/main.ts";
-const SECRETS = ["R2_ACCESS_KEY_ID", "R2_ACCOUNT_ID", "R2_BUCKET", "R2_SECRET_ACCESS_KEY", "SUPABASE_BACKUP_DB_URL"];
+const SECRETS = ["B2_APPLICATION_KEY", "B2_BUCKET", "B2_KEY_ID", "B2_REGION", "SUPABASE_BACKUP_DB_URL"];
 
 /** Every property of the backup workflow contract (BK-1, 2, 6, 7, 9, 10), as violations (empty = conforming). */
 function violations(raw: string): string[] {
@@ -66,7 +66,7 @@ function violations(raw: string): string[] {
   if (backup === "") return [...found, "BK-2 backup step missing"];
   if (JSON.stringify(secretNames(backup)) !== JSON.stringify(SECRETS)) found.push("BK-2 secrets not all provided by the backup step");
   if (secretNames(text.replace(backup, "")).length > 0) found.push("BK-2 secret outside the backup step");
-  if (/echo\b[^\n]*(SUPABASE_|R2_|secrets\.)/.test(text)) found.push("BK-2 secret echoed");
+  if (/echo\b[^\n]*(SUPABASE_|B2_|secrets\.)/.test(text)) found.push("BK-2 secret echoed");
 
   // skip_keepalive: boolean input, default false, reaches the script only through the step env.
   const input = /^ {6}skip_keepalive:\s*\n((?: {8,}\S.*\n?)*)/m.exec(on)?.[1] ?? "";
@@ -88,8 +88,9 @@ function violations(raw: string): string[] {
 /** Properties of the backup scripts (BK-6, 7, 9, 10) as violations. `src` is the concatenated non-test source. */
 function scriptViolations(src: string): string[] {
   const found: string[] = [];
-  if (!/\.eu\.r2\.cloudflarestorage\.com/.test(src)) found.push("BK-7 eu endpoint missing");
-  if (/(?<!\.eu)\.r2\.cloudflarestorage\.com/.test(src)) found.push("BK-7 non-eu endpoint present");
+  if (!/s3\.\$\{[^}]*\}\.backblazeb2\.com/.test(src) || !/\^eu-central-\\d\{3\}\$/.test(src)) found.push("BK-7 eu b2 endpoint guard missing");
+  if (/r2\.cloudflarestorage\.com|cloudflare/i.test(src)) found.push("BK-7 r2 endpoint present");
+  if (/s3\.(?!\$\{)[a-z]{2}-[a-z]+-\d+\.backblazeb2\.com/.test(src)) found.push("BK-7 hard-coded non-eu b2 host present");
   if (/\bs3 rm\b|"rm"|delete-object|--delete\b/.test(src.replace(/deps\.rm|rm:|rmSync/g, ""))) found.push("BK-9 object deletion present");
   if (/shell:\s*true/.test(src)) found.push("BK-2 shell: true present");
   if (/\bupload-artifact\b/.test(src)) found.push("BK-6 upload-artifact referenced");
@@ -111,7 +112,10 @@ describe("backup scripts contract", () => {
   });
 
   test.each([
-    ["non-eu endpoint", (t: string) => t.replace(".eu.r2.cloudflarestorage.com", ".r2.cloudflarestorage.com"), "BK-7"],
+    ["region guard widened to any region", (t: string) => t.replace("^eu-central-\\d{3}$", "^[a-z]+-[a-z]+-\\d{3}$"), "BK-7"],
+    ["r2 endpoint reintroduced", (t: string) => `${t}\nconst x = "https://a.eu.r2.cloudflarestorage.com";`, "BK-7"],
+    ["hard-coded non-eu b2 host", (t: string) => `${t}\nconst x = "https://s3.us-west-004.backblazeb2.com";`, "BK-7"],
+    ["endpoint without the region", (t: string) => t.replace(/s3\.\$\{[^}]*\}\.backblazeb2\.com/, "s3.backblazeb2.com"), "BK-7"],
     ["object deletion", (t: string) => `${t}\n"s3", "rm"`, "BK-9"],
     ["shell true", (t: string) => `${t}\nshell: true`, "BK-2"],
   ])("fails when %s", (_name, mutate, rule) => {
@@ -132,12 +136,12 @@ describe("backup.yml detector (non-vacuous)", () => {
     ["timeout removed", (t) => t.replace(/^\s+timeout-minutes: \d+\n/m, ""), "BK-1"],
     ["cancel-in-progress true", (t) => t.replace("cancel-in-progress: false", "cancel-in-progress: true"), "BK-1"],
     ["write permission", (t) => t.replace("contents: read", "contents: write"), "BK-1"],
-    ["job-wide secret env", (t) => t.replace("    steps:", "    env:\n      LEAK: ${{ secrets.R2_BUCKET }}\n    steps:"), "BK-2"],
+    ["job-wide secret env", (t) => t.replace("    steps:", "    env:\n      LEAK: ${{ secrets.B2_BUCKET }}\n    steps:"), "BK-2"],
     ["extra secret", (t) => `${t}\n          X: \${{ secrets.OTHER }}`, "BK-2"],
-    ["secret in a run line", (t) => t.replace(INSTALL, `${INSTALL} \${{ secrets.R2_BUCKET }}`), "BK-2"],
+    ["secret in a run line", (t) => t.replace(INSTALL, `${INSTALL} \${{ secrets.B2_BUCKET }}`), "BK-2"],
     ["expression in run", (t) => t.replace(INSTALL, `${INSTALL} \${{ github.ref }}`), "BK-2"],
     ["extra run command", (t) => `${t}\n      - run: echo hi`, "BK-2"],
-    ["secret echoed", (t) => `${t}\n      - run: echo $R2_BUCKET`, "BK-2"],
+    ["secret echoed", (t) => `${t}\n      - run: echo $B2_BUCKET`, "BK-2"],
     ["unpinned action", (t) => t.replace("actions/checkout@v7", "actions/checkout@main"), "BK-2"],
     ["NEXT_PUBLIC_ variable", (t) => `${t}\n          NEXT_PUBLIC_A: "1"`, "BK-2"],
     ["backup step before install", (t) => t.replace(INSTALL, "X").replace(BACKUP, INSTALL).replace("X", BACKUP), "BK-2"],

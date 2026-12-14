@@ -6,10 +6,10 @@ import { createRunner, runBackup, type BackupDeps, type RunResult } from "./run-
 
 const SECRETS = {
   SUPABASE_BACKUP_DB_URL: "postgresql://postgres.ref:hunter2pw@aws-0-eu-west-1.pooler.supabase.com:5432/postgres",
-  R2_ACCOUNT_ID: "acct123",
-  R2_BUCKET: "club-backups",
-  R2_ACCESS_KEY_ID: "akid-fixture",
-  R2_SECRET_ACCESS_KEY: "secret-fixture-value",
+  B2_REGION: "eu-central-003",
+  B2_BUCKET: "club-backups",
+  B2_KEY_ID: "akid-fixture",
+  B2_APPLICATION_KEY: "secret-fixture-value",
 };
 
 const WORK = "/tmp/backup-XXXX";
@@ -42,7 +42,7 @@ function setup(options: Options = {}) {
     env: options.env ?? SECRETS,
     run: (command) => {
       commands.push(command);
-      if (options.throwOn?.(command)) throw new Error(`spawn failed with ${SECRETS.R2_SECRET_ACCESS_KEY}`);
+      if (options.throwOn?.(command)) throw new Error(`spawn failed with ${SECRETS.B2_APPLICATION_KEY}`);
       const failure = options.failOn?.(command);
       if (failure) return failure;
       if (command.args.includes("--version")) return { status: 0, stdout: "9.9.9\n", stderr: "" };
@@ -167,11 +167,11 @@ describe("runBackup failure handling", () => {
   });
 
   test("missing environment fails before creating a temp dir and names the variables", async () => {
-    const { deps, mkdtemp, logs, commands } = setup({ env: { ...SECRETS, R2_BUCKET: "" } });
+    const { deps, mkdtemp, logs, commands } = setup({ env: { ...SECRETS, B2_BUCKET: "" } });
     expect(await runBackup(deps)).toBe(1);
     expect(mkdtemp).not.toHaveBeenCalled();
     expect(commands).toEqual([]);
-    expect(logs.join("\n")).toContain("R2_BUCKET");
+    expect(logs.join("\n")).toContain("B2_BUCKET");
   });
 
   test("an exception from the runner still cleans up and fails", async () => {
@@ -193,7 +193,7 @@ describe("runBackup secrecy", () => {
   });
 
   test("failure output redacts secrets from stderr and exceptions", async () => {
-    const stderr = `connect ${SECRETS.SUPABASE_BACKUP_DB_URL} key ${SECRETS.R2_SECRET_ACCESS_KEY}`;
+    const stderr = `connect ${SECRETS.SUPABASE_BACKUP_DB_URL} key ${SECRETS.B2_APPLICATION_KEY}`;
     const failing = setup({ failOn: (c) => (isDump(c) ? { status: 1, stdout: "", stderr } : undefined) });
     await runBackup(failing.deps);
     const thrown = setup({ throwOn: isUpload });
