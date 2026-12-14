@@ -34,6 +34,7 @@ export default async function LivePage({ params }: PageProps<"/equipos/[teamId]/
       roster={liveRoster({ kitId: match.kitId, players, archivedPlayers, guests })}
       initialLog={log}
       renderedAt={renderedAt}
+      reportMeta={{ date: match.date, kickoffAt: match.kickoffAt, round: match.round, competition: match.competition }}
     />
   );
 }

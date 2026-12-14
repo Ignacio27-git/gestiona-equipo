@@ -1,11 +1,12 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import type { LiveActionResult } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/actions";
 import type { MatchEvent, RecordedEvent } from "@/domain/match";
 
-const { recordLiveEventAction } = vi.hoisted(() => ({ recordLiveEventAction: vi.fn() }));
+const { recordLiveEventAction, renderMinutesReportPdf } = vi.hoisted(() => ({ recordLiveEventAction: vi.fn(), renderMinutesReportPdf: vi.fn() }));
 vi.mock("@/app/equipos/[teamId]/partidos/[matchId]/directo/actions", () => ({ recordLiveEventAction }));
+vi.mock("@/infrastructure/pdf", () => ({ renderMinutesReportPdf }));
 
 import { LiveConsole } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/LiveConsole";
 
@@ -25,6 +26,8 @@ const ROSTER = [
 ];
 const LINEUP: RecordedEvent = { id: "l", at: T0, type: "lineup-set", starters: ["a", "b"], bench: ["c", "d"], sequence: 1 };
 const START: RecordedEvent = { id: "s", at: T0, type: "period-started", sequence: 2 };
+
+const REPORT_META = { date: "2026-12-13", kickoffAt: null, round: 7, competition: "Liga" };
 
 /** A tiny stand-in for the server: stores what it is sent and answers with the whole log. */
 function fakeServer(initial: RecordedEvent[]) {
@@ -48,6 +51,7 @@ function renderConsole(log: RecordedEvent[], renderedAt = T0 + 12 * MIN + 30_000
       roster={ROSTER}
       initialLog={log}
       renderedAt={renderedAt}
+      reportMeta={REPORT_META}
       {...extra}
     />,
   );
@@ -61,6 +65,8 @@ describe("LiveConsole", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(T0 + 12 * MIN + 30_000);
     recordLiveEventAction.mockReset();
+    renderMinutesReportPdf.mockReset();
+    renderMinutesReportPdf.mockResolvedValue(new Blob(["%PDF-1.3"], { type: "application/pdf" }));
   });
   afterEach(() => vi.useRealTimers());
 
@@ -508,6 +514,63 @@ describe("LiveConsole", () => {
       renderConsole(log, T0 + 21 * MIN);
       expect(screen.getByRole("button", { name: "Deshacer" })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Gol del rival" })).toBeEnabled();
+    });
+  });
+
+  describe("minutes report (step 1.10)", () => {
+    const FULL_TIME: RecordedEvent[] = [
+      LINEUP,
+      START,
+      { id: "e1", at: T0 + 20 * MIN, type: "period-ended", sequence: 3 },
+      { id: "s2", at: T0 + 25 * MIN, type: "period-started", sequence: 4 },
+      { id: "e2", at: T0 + 45 * MIN, type: "period-ended", sequence: 5 },
+    ];
+
+    test("no report button while the match is in progress, even between periods (S2.12a)", () => {
+      renderConsole([LINEUP, START]);
+      expect(screen.queryByRole("button", { name: "Descargar PDF" })).not.toBeInTheDocument();
+      cleanup();
+
+      renderConsole([LINEUP, START, { id: "end", at: T0 + 20 * MIN, type: "period-ended", sequence: 3 }], T0 + 21 * MIN);
+      expect(screen.queryByRole("button", { name: "Descargar PDF" })).not.toBeInTheDocument();
+      expect(renderMinutesReportPdf).not.toHaveBeenCalled();
+    });
+
+    test("after the implicit end the report is generated from the log, under Minutos (S2.12b)", async () => {
+      renderConsole(FULL_TIME, T0 + 46 * MIN);
+
+      const section = screen.getByRole("region", { name: "Minutos" });
+      expect(await within(section).findByRole("button", { name: "Descargar PDF" })).toBeEnabled();
+      expect(renderMinutesReportPdf).toHaveBeenCalledTimes(1);
+      expect(renderMinutesReportPdf.mock.calls[0]?.[0]).toMatchObject({
+        title: "Informe de minutos",
+        scoreLine: "Benjamín A 0 – 0 Betis",
+        details: ["domingo, 13 de diciembre de 2026", "Liga · Jornada 7"],
+        fileName: "benjamin-a-vs-betis-2026-12-13.pdf",
+      });
+    });
+
+    test("a correction after the end generates the report again with the new score (S2.12c)", async () => {
+      fakeServer(FULL_TIME);
+      renderConsole(FULL_TIME, T0 + 46 * MIN);
+      await screen.findByRole("button", { name: "Descargar PDF" });
+
+      fireEvent.click(screen.getByRole("button", { name: "Gol del rival" }));
+
+      await waitFor(() => expect(renderMinutesReportPdf).toHaveBeenCalledTimes(2));
+      expect(renderMinutesReportPdf.mock.calls[1]?.[0]).toMatchObject({ scoreLine: "Benjamín A 0 – 1 Betis" });
+      expect(await screen.findByRole("button", { name: "Descargar PDF" })).toBeEnabled();
+    });
+
+    test("the report button goes away if a correction reopens the match", async () => {
+      const log: RecordedEvent[] = [...FULL_TIME];
+      fakeServer(log);
+      renderConsole(log, T0 + 46 * MIN);
+      await screen.findByRole("button", { name: "Descargar PDF" });
+
+      fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
+
+      await waitFor(() => expect(screen.queryByRole("button", { name: "Descargar PDF" })).not.toBeInTheDocument());
     });
   });
 

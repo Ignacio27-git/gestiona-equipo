@@ -1,8 +1,10 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { matchFor, notFound, redirect } = vi.hoisted(() => ({
+const { matchFor, matchReportFor, notFound, redirect, renderMinutesReportPdf } = vi.hoisted(() => ({
   matchFor: vi.fn(),
+  matchReportFor: vi.fn(),
+  renderMinutesReportPdf: vi.fn(async () => new Blob(["%PDF-1.3"], { type: "application/pdf" })),
   notFound: vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
   }),
@@ -10,7 +12,8 @@ const { matchFor, notFound, redirect } = vi.hoisted(() => ({
     throw new Error(`NEXT_REDIRECT:${location}`);
   }),
 }));
-vi.mock("@/composition", () => ({ matchFor }));
+vi.mock("@/composition", () => ({ matchFor, matchReportFor }));
+vi.mock("@/infrastructure/pdf", () => ({ renderMinutesReportPdf }));
 vi.mock("next/navigation", () => ({ redirect, notFound }));
 vi.mock("@/app/equipos/[teamId]/partidos/actions", () => ({
   saveMatchAction: vi.fn(),
@@ -52,6 +55,9 @@ async function renderPage(search: Record<string, string> = {}) {
 describe("match page", () => {
   beforeEach(() => {
     matchFor.mockReset();
+    matchReportFor.mockReset();
+    matchReportFor.mockResolvedValue({ ok: true, value: { kind: "not-ended" } });
+    renderMinutesReportPdf.mockClear();
     redirect.mockClear();
     notFound.mockClear();
   });
@@ -105,6 +111,58 @@ describe("match page", () => {
     expect(screen.queryByText(/Jornada/)).toBeNull();
     expect(screen.queryByText("Liga")).toBeNull();
     expect(screen.queryByText("Retro")).toBeNull();
+  });
+
+  describe("minutes report (step 1.10)", () => {
+    const REPORT = {
+      fileName: "benjamin-a-vs-betis-2026-12-20.pdf",
+      title: "Informe de minutos",
+      scoreLine: "Benjamín A 3 – 2 Betis",
+      details: ["domingo, 20 de diciembre de 2026 · 16:00"],
+      columns: ["Dorsal", "Jugador", "1ª P", "2ª P", "Total"],
+      rows: [["7", "Lucas", "10:30", "10:30", "21:00"]],
+      legend: "POR = portero · INV = invitado",
+    };
+
+    it.each([
+      ["an active", false],
+      ["an archived", true],
+    ])("offers the report of %s match that is over, with its score", async (_name, archived) => {
+      matchFor.mockResolvedValue({ ok: true, value: { team: TEAM, match: MATCH, archived } });
+      matchReportFor.mockResolvedValue({ ok: true, value: { kind: "ready", report: REPORT } });
+
+      await renderPage();
+
+      expect(matchReportFor).toHaveBeenCalledWith({ teamId: "t1", matchId: "m1" });
+      const section = screen.getByRole("region", { name: "Informe de minutos" });
+      expect(section).toHaveTextContent("Benjamín A 3 – 2 Betis");
+      expect(await within(section).findByRole("button", { name: "Descargar PDF" })).toBeEnabled();
+      expect(renderMinutesReportPdf).toHaveBeenCalledWith(REPORT);
+    });
+
+    it.each([
+      ["an active", false],
+      ["an archived", true],
+    ])("shows no report for %s match that has not been played to the end", async (_name, archived) => {
+      matchFor.mockResolvedValue({ ok: true, value: { team: TEAM, match: MATCH, archived } });
+
+      await renderPage();
+
+      expect(matchReportFor).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole("region", { name: "Informe de minutos" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Descargar PDF" })).toBeNull();
+      expect(renderMinutesReportPdf).not.toHaveBeenCalled();
+    });
+
+    it("keeps the page working when the report cannot be loaded", async () => {
+      matchFor.mockResolvedValue({ ok: true, value: { team: TEAM, match: MATCH, archived: false } });
+      matchReportFor.mockResolvedValue({ ok: false, error: { kind: "unavailable" } });
+
+      await renderPage();
+
+      expect(screen.getByRole("heading", { level: 1, name: "Betis" })).toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "Informe de minutos" })).toBeNull();
+    });
   });
 
   it("shows a closed error code after a refused save, and ignores a made-up one", async () => {

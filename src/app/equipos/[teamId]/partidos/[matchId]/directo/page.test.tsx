@@ -1,8 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { liveMatchFor, notFound, redirect } = vi.hoisted(() => ({
+const { liveMatchFor, notFound, redirect, renderMinutesReportPdf } = vi.hoisted(() => ({
   liveMatchFor: vi.fn(),
+  renderMinutesReportPdf: vi.fn(async () => new Blob(["%PDF-1.3"], { type: "application/pdf" })),
   notFound: vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
   }),
@@ -11,6 +12,7 @@ const { liveMatchFor, notFound, redirect } = vi.hoisted(() => ({
   }),
 }));
 vi.mock("@/composition", () => ({ liveMatchFor }));
+vi.mock("@/infrastructure/pdf", () => ({ renderMinutesReportPdf }));
 vi.mock("next/navigation", () => ({ redirect, notFound }));
 vi.mock("@/app/equipos/[teamId]/partidos/[matchId]/directo/actions", () => ({ recordLiveEventAction: vi.fn() }));
 
@@ -84,6 +86,25 @@ describe("live page", () => {
     expect(screen.getByRole("group", { name: "Marcador" })).toHaveTextContent("Benjamín A2–1Betis");
     expect(screen.getByRole("button", { name: "Gol nuestro" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Gol del rival" })).toBeEnabled();
+  });
+
+  it("hands the match details to the minutes report of a finished match (R2.14)", async () => {
+    const finished = [
+      lineup,
+      start,
+      { id: "e1", at: 25 * MIN, type: "period-ended" as const, sequence: 3 },
+      { id: "s2", at: 30 * MIN, type: "period-started" as const, sequence: 4 },
+      { id: "e2", at: 55 * MIN, type: "period-ended" as const, sequence: 5 },
+    ];
+    const match = { ...MATCH, round: 7, competition: "Liga", kickoffAt: Date.parse("2026-12-20T15:00:00Z") };
+    liveMatchFor.mockResolvedValue({ ok: true, value: { ...LOADED, match, log: finished, renderedAt: 56 * MIN } });
+
+    await renderPage();
+
+    expect(await screen.findByRole("button", { name: "Descargar PDF" })).toBeEnabled();
+    expect(renderMinutesReportPdf).toHaveBeenCalledWith(
+      expect.objectContaining({ details: ["domingo, 20 de diciembre de 2026 · 16:00", "Liga · Jornada 7"], fileName: "benjamin-a-vs-betis-2026-12-20.pdf" }),
+    );
   });
 
   it("redirects to the lineup while there is none", async () => {

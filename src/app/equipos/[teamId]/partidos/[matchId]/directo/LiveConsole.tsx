@@ -8,6 +8,7 @@ import { MatchClock } from "@/app/_components/match-clock/MatchClock";
 import { Magnet } from "@/app/_components/magnet/Magnet";
 import { PlayerRow } from "@/app/_components/player-row/PlayerRow";
 import { Scoreboard } from "@/app/_components/scoreboard/Scoreboard";
+import { ReportButton } from "@/app/equipos/[teamId]/partidos/[matchId]/_components/ReportButton";
 import { CorrectionList } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_components/CorrectionList";
 import { GoalButtons } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_components/GoalButtons";
 import { LateGoalForm } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_components/LateGoalForm";
@@ -28,8 +29,17 @@ import { useWakeLock } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_
 import { warningMessage } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/warning-messages";
 import { recordLiveEventAction } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/actions";
 import { buildLiveView, type LiveRosterEntry } from "@/application/match/live-view";
-import type { RecordedEvent } from "@/domain/match";
+import { buildMinutesReport } from "@/application/match/minutes-report";
+import type { LocalDate, RecordedEvent } from "@/domain/match";
 import type { MatchFormat } from "@/domain/team";
+
+/** What the minutes report prints about the match besides the log and the roster. */
+export type ReportMeta = {
+  date: LocalDate;
+  kickoffAt: number | null;
+  round: number | null;
+  competition: string | null;
+};
 
 type LiveConsoleProps = {
   teamId: string;
@@ -43,6 +53,7 @@ type LiveConsoleProps = {
   initialLog: readonly RecordedEvent[];
   /** Instant of the server render: the first client render uses it so the markup matches (no hydration mismatch). */
   renderedAt: number;
+  reportMeta: ReportMeta;
 };
 
 /**
@@ -52,9 +63,10 @@ type LiveConsoleProps = {
  * Goals are one tap (the rival's) or a tap and a scorer (ours), recorded without a minute: the clock gives it. Forgotten
  * substitutions and goals are entered afterwards with their period and minute, and any goal or substitution can be voided
  * and restored. After the implicit end (D-38) the clock and live substitutions are off here; goals, forgotten actions and
- * corrections stay available (LM3.2). Nothing adds guests or bench players: the call-up is fixed at the lineup.
+ * corrections stay available (LM3.2), and the minutes report is offered under «Minutos» from then on, made again after every
+ * correction. Nothing adds guests or bench players: the call-up is fixed at the lineup.
  */
-export function LiveConsole({ teamId, matchId, ownName, opponent, isHome, format, roster, initialLog, renderedAt }: LiveConsoleProps) {
+export function LiveConsole({ teamId, matchId, ownName, opponent, isHome, format, roster, initialLog, renderedAt, reportMeta }: LiveConsoleProps) {
   const { log, pending, failure, record, retry, discard } = useLiveLog({ teamId, matchId, initialLog, send: recordLiveEventAction });
   const latestAt = log.reduce((max, event) => Math.max(max, event.at), 0);
 
@@ -63,6 +75,15 @@ export function LiveConsole({ teamId, matchId, ownName, opponent, isHome, format
   const clockNow = useNow(renderedAt, running);
   const now = Math.max(clockNow, latestAt);
   const result = useMemo(() => buildLiveView({ log, format, roster, now }), [log, format, roster, now]);
+
+  // The report exists only once the match is over; it is built from the log alone, so it does not follow the clock.
+  const ended = result.ok && result.value.next === "ended";
+  const { date, kickoffAt, round, competition } = reportMeta;
+  const report = useMemo(() => {
+    if (!ended) return null;
+    const built = buildMinutesReport({ log, format, roster, meta: { ownName, rivalName: opponent, date, kickoffAt, round, competition } });
+    return built.kind === "ready" ? built.report : null;
+  }, [ended, log, format, roster, ownName, opponent, date, kickoffAt, round, competition]);
 
   const playing = result.ok && (result.value.clock.state === "running" || result.value.clock.state === "paused");
   const wakeLock = useWakeLock(playing);
@@ -296,6 +317,7 @@ export function LiveConsole({ teamId, matchId, ownName, opponent, isHome, format
           </tbody>
         </table>
         <p className="type-label text-ink-2">Contorno discontinuo y diferencia negativa: al jugador le faltan minutos respecto a su reparto.</p>
+        {report === null ? null : <ReportButton report={report} />}
       </section>
 
       <section aria-labelledby="corrections-heading" className="flex flex-col gap-3">
