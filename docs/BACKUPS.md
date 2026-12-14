@@ -64,7 +64,7 @@ Salen `roles.sql`, `schema.sql` y `data.sql`. Trabajar en una carpeta fuera del 
 
 - Las claves privadas viven solo en el gestor de contraseñas de cada custodio. Nunca en el repositorio, en la CI, en el cliente ni en un chat.
 - Basta una de las dos para descifrar. Si un custodio pierde la suya, la otra sigue descifrando las copias existentes; hay que rotar cuanto antes.
-- Rotación: el custodio genera una clave nueva, se sustituye su línea en `scripts/backup/recipients.txt` mediante un PR y se descifra una copia nueva como prueba. Las copias anteriores solo las abre la clave antigua: si se pierde, esas copias quedan ilegibles hasta que caduquen a los 30 días.
+- Rotación: el custodio genera una clave nueva, se sustituye su línea en `scripts/backup/recipients.txt` mediante un PR y se descifra una copia nueva como prueba. Las copias anteriores siguen cifradas para la clave antigua y para la del otro custodio: tras la rotación, las abre la clave del otro custodio hasta que caduquen a los 30 días.
 - Si se pierden las dos claves privadas, las copias existentes no se pueden recuperar. Rotar ambas el mismo día.
 
 ## 7. Restaurar: orden y comandos
@@ -98,7 +98,14 @@ Cada ensayo registra su resultado en las notas del paso 1.11 de `docs/ROADMAP.md
 1. `pnpm db:start` y `pnpm db:reset`.
 2. Cargar datos sintéticos en la base local (equipos, jugadores, un partido con eventos, varios usuarios de prueba).
 3. Volcarla con los mismos tres comandos que el trabajo, apuntando a la URL local (`postgresql://postgres:postgres@127.0.0.1:54322/postgres`).
-4. `pnpm db:reset` para vaciarla y restaurar según la sección 7.
+4. `pnpm db:reset`: vacía los datos y vuelve a aplicar las migraciones, así que roles y esquema ya existen. Restaurar **solo los datos** (aplicar `roles.sql` y `schema.sql` aquí abortaría la transacción):
+
+   ```text
+   psql --single-transaction --variable ON_ERROR_STOP=1 \
+     --command 'SET session_replication_role = replica' \
+     --file data.sql \
+     --dbname "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+   ```
 5. Verificar (sección 10) y borrar los ficheros en claro.
 
 ### Ensayo (b): proyecto temporal de la UE con datos reales
