@@ -103,10 +103,13 @@ Cada ensayo registra su resultado en las notas del paso 1.11 de `docs/ROADMAP.md
 
 ### Ensayo (a): Supabase local con datos sintéticos
 
-1. `pnpm db:start` y `pnpm db:reset`.
-2. Cargar datos sintéticos en la base local (equipos, jugadores, un partido con eventos, varios usuarios de prueba).
-3. Volcarla con los mismos tres comandos que el trabajo, apuntando a la URL local (`postgresql://postgres:postgres@127.0.0.1:54322/postgres`).
-4. `pnpm db:reset`: vacía los datos y vuelve a aplicar las migraciones, así que roles y esquema ya existen. Restaurar **solo los datos** (aplicar `roles.sql` y `schema.sql` aquí abortaría la transacción):
+Solo datos inventados (nombres claramente falsos); nunca datos reales de menores.
+
+1. `pnpm db:start` y `pnpm db:reset`. Si el CLI está enlazado a un proyecto remoto, nombra los contenedores con la referencia del proyecto enlazado y no encuentra la pila local (`supabase_db_gestiona-equipo`): exportar `SUPABASE_PROJECT_ID=gestiona-equipo` en esa terminal antes de `pnpm db:start`, `pnpm db:reset` y los volcados.
+2. Cargar datos sintéticos en la base local: dos usuarios de prueba creados con la API de administración de Auth local (`POST http://127.0.0.1:54321/auth/v1/admin/users` con la `SERVICE_ROLE_KEY` de `pnpm exec supabase status -o env`; un disparador crea sus perfiles), uno de ellos en `app_private.club_admins`, y con `docker exec supabase_db_gestiona-equipo psql -U postgres` un equipo, una equipación, jugadores, dorsales, un partido con eventos y un invitado. Anotar los recuentos (consultas de la sección 10).
+3. Volcarla con los mismos tres comandos que el trabajo (`buildPlan` en `scripts/backup/backup-core.ts`), apuntando a la URL local (`postgresql://postgres:postgres@127.0.0.1:54322/postgres`) y escribiendo en una carpeta fuera del repositorio.
+4. Ejercitar el cifrado con una clave **desechable**: `age-keygen -o clave.txt` en esa carpeta, `tar -czf copia.tar.gz roles.sql schema.sql data.sql`, `age -r <clave pública> -o copia.tar.gz.age copia.tar.gz`, comprobar que la cabecera empieza por `age-encryption.org/v1`, descifrar con `age -d -i clave.txt`, descomprimir y comprobar que los ficheros son idénticos.
+5. `pnpm db:reset`: vacía los datos y vuelve a aplicar las migraciones, así que roles y esquema ya existen. Restaurar **solo los datos** (aplicar `roles.sql` y `schema.sql` aquí abortaría la transacción):
 
    ```text
    psql --single-transaction --variable ON_ERROR_STOP=1 \
@@ -114,7 +117,8 @@ Cada ensayo registra su resultado en las notas del paso 1.11 de `docs/ROADMAP.md
      --file data.sql \
      --dbname "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
    ```
-5. Verificar (sección 10) y borrar los ficheros en claro.
+   Sin `psql` en el equipo, es equivalente ejecutarlo dentro del contenedor: `docker exec -i supabase_db_gestiona-equipo psql -U postgres -d postgres --single-transaction -v ON_ERROR_STOP=1 --command 'SET session_replication_role = replica' --file - < data.sql`.
+6. Verificar (sección 10; el inicio de sesión se prueba con `POST /auth/v1/token?grant_type=password` y la clave publicable local) y borrar los ficheros en claro, el `.tar.gz` y la clave desechable.
 
 ### Ensayo (b): proyecto temporal de la UE con datos reales
 
