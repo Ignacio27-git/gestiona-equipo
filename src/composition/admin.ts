@@ -31,7 +31,9 @@ interface AdminRequest {
  * reads teams, never even reads the secret key (CA-2).
  */
 async function adminRequest(): Promise<AdminRequest> {
-  const client = createSessionClient(readSupabaseEnv(), await cookies());
+  // Cookies first: during `next build` they mark the route dynamic before any variable is read.
+  const cookieStore = await cookies();
+  const client = createSessionClient(readSupabaseEnv(), cookieStore);
   const viewer = await createViewerSource(client).current();
 
   let secretClient: AdminAuthClient | undefined;

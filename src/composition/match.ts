@@ -39,7 +39,9 @@ async function matchRequest(): Promise<MatchRequest> {
 
 /** `matchRequest` plus the live-match ports (event log, guests, squad), all over the same session client. */
 async function liveRequest(): Promise<MatchRequest<LiveMatchDeps>> {
-  const client = createSessionClient(readSupabaseEnv(), await cookies());
+  // Cookies first: during `next build` they mark the route dynamic before any variable is read.
+  const cookieStore = await cookies();
+  const client = createSessionClient(readSupabaseEnv(), cookieStore);
   const viewer = await createViewerSource(client).current();
   return {
     viewer,

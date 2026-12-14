@@ -31,7 +31,9 @@ interface TeamRequest {
  * viewer sees and writes, and fresh uuids for new kits and players.
  */
 async function teamRequest(): Promise<TeamRequest> {
-  const client = createSessionClient(readSupabaseEnv(), await cookies());
+  // Cookies first: during `next build` they mark the route dynamic before any variable is read.
+  const cookieStore = await cookies();
+  const client = createSessionClient(readSupabaseEnv(), cookieStore);
   const viewer = await createViewerSource(client).current();
   return {
     viewer,

@@ -17,7 +17,9 @@ export interface RequestAccess {
 
 /** Adapters for the current request: one session client built from its cookies, running as the signed-in user. */
 export async function createRequestAccess(): Promise<RequestAccess> {
-  const client = createSessionClient(readSupabaseEnv(), await cookies());
+  // Cookies first: during `next build` they mark the route dynamic before any variable is read.
+  const cookieStore = await cookies();
+  const client = createSessionClient(readSupabaseEnv(), cookieStore);
   return {
     viewers: createViewerSource(client),
     directory: createTeamDirectory(client),
