@@ -2,7 +2,7 @@
 
 Arquitectura hexagonal: núcleo de gestión puro en el centro, independiente de la fuente de los datos; los adaptadores de importación (entrada manual, RFAF) y de persistencia (Supabase, IndexedDB) quedan fuera. Fuente de verdad del plan: `docs/ROADMAP.md`.
 
-> **Estado (paso 0.3).** Existe el esqueleto Next.js con las cuatro carpetas de capas y las reglas de dependencia comprobadas por ESLint, y el stack local de Supabase con su primera migración (sin tablas de dominio). Todavía no hay lógica de negocio: lo demás de este documento está **planificado** y se confirma (o se corrige) en el paso que lo construye.
+> **Estado (paso 1.6).** Existen el dominio (pasos 1.1–1.4), el stack local de Supabase con el esquema de acceso (equipos, membresías, perfiles y RLS) y el de equipaciones y plantilla, la raíz de composición, el Proxy, el inicio de sesión, «mis equipos», la administración del club y la gestión de equipo y plantilla. Lo demás de este documento (partido en vivo, sin conexión, importador, familias) está **planificado** y se confirma (o se corrige) en el paso que lo construye.
 
 ## Capas y reglas de dependencia
 
@@ -13,7 +13,8 @@ Las dependencias apuntan hacia dentro. Estas reglas son vinculantes.
 | Dominio | Equipo, formato, reglas de cambios, jugadores, eventos del partido, reloj, minutos, goles | Nada externo | React, Next.js, Supabase, IndexedDB, RFAF, E/S, relojes |
 | Aplicación | Casos de uso y puertos (almacén de eventos, repositorios, importador, generador de informes) | Dominio | Adaptadores concretos, UI |
 | Infraestructura | Adaptadores: Supabase, IndexedDB, importador RFAF, PDF | Aplicación, Dominio | UI |
-| UI | Páginas y componentes de Next.js | Aplicación; tipos del dominio | Adaptadores de servidor, claves secretas |
+| Composición | `src/composition/`: ensambla los adaptadores y los casos de uso por petición (D-23); solo servidor | Dominio, Aplicación, Infraestructura | React, SDK de almacenamiento, UI |
+| UI | Páginas y componentes de Next.js, y `src/proxy.ts` | Aplicación, Composición; tipos del dominio | Adaptadores de servidor, claves secretas |
 
 - El dominio no lee el reloj: recibe los instantes como datos (D-04, D-11). ESLint prohíbe `Date.now()` y `new Date()` sin argumentos en `src/domain/`.
 - Ningún tipo de la RFAF sale de su adaptador; el importador entrega modelos del dominio (D-04, D-06).
@@ -23,8 +24,21 @@ Las dependencias apuntan hacia dentro. Estas reglas son vinculantes.
 | Ruta | Contenido |
 |---|---|
 | `src/domain/` | Núcleo de gestión, TypeScript puro |
+| `src/domain/shared/` | Utilidades puras compartidas por el dominio: `result.ts` (`Result`, `ok`, `err`), `deep-freeze.ts`, `field-error.ts` (`FieldError`, `FieldPath`, `ErrorCode`: el modelo de errores común, antes en `team/errors.ts`) y `text-fields.ts` (`trimmedOrNull`, `validateId`, `validateName`, `NAME_MAX_LENGTH`) |
+| `src/domain/team/` | Equipo, formato de partido y reglas de cambios (paso 1.1, D-31; equipaciones en el paso 1.2, D-32): `kit.ts` (`Kit`, `validateKits`, `addKit`, `renameKit`, `archiveKit`; paso 1.6), `match-format.ts` (tipos, `FORMAT_BOUNDS`, `validateMatchFormat`), `presets.ts` (F7, F8, F11), `resolve-match-format.ts`, `team.ts` y el punto de entrada `index.ts`; cada archivo con su `*.test.ts`; ya no define los errores (viven en `shared`) |
+| `src/domain/player/` | Jugadores, dorsales por equipación e invitados (paso 1.2, D-32): `shirt-number.ts` (`SHIRT_NUMBER_BOUNDS`, `validateShirtNumber`), `player.ts` (`createPlayer`, `renamePlayer`, `setPosition`, `setShirtNumber`, `clearShirtNumber`), `position.ts` (`POSITIONS`, `validatePosition`; paso 1.6, D-08 enmendada), `squad-order.ts` (`SORT_MODES`, `sortSquad`, `moveInOrder`, `numberClashes`; paso 1.6), `guest.ts` (`GuestPlayer`, `createGuest` y operaciones) y `index.ts`; cada archivo con su `*.test.ts`. Depende de `@/domain/team` y `@/domain/shared`; el equipo nunca importa de `player` |
+| `src/domain/match/` | Motor de eventos del partido (paso 1.3, D-33): `events.ts` (`MatchEvent`, `RecordedEvent`, `VOIDABLE_TYPES`, `CORRECTABLE_TYPES`, `assertNever`, `sameEventContent`), `validate-log.ts`, `resolve-voids.ts` (`canonicalOrder`, `resolveVoids`), `fold.ts` (reloj, periodos, minutos y avisos; en dos pasadas desde el paso 1.9), `place-manual-minute.ts` (`placeManualMinute`, paso 1.9, D-39), `minutes.ts` (`floorMinutes`, `orderByLeastPlayed`, `fairShareSeconds` y, desde el paso 1.8, `OWED_RULE` e `isOwed`), `goals.ts` (goles, paso 1.4, D-34: `GoalEntry`, `Score`, minuto derivado y validación de goles), `warnings.ts` (`MatchWarning`), `check-append.ts`, `project.ts` (`projectMatch`), desde el paso 1.7 `match.ts` (`Match`, `MatchId`, `LocalDate`, `createMatch`, `validateLocalTime`; D-37) y `calendar.ts` (`splitCalendar`), y el punto de entrada `index.ts`; cada archivo con su `*.test.ts`. `test-helpers.ts` solo lo usan las pruebas. Depende de `@/domain/player`, `@/domain/team` y `@/domain/shared` |
 | `src/application/` | Casos de uso y puertos |
-| `src/infrastructure/` | Adaptadores: `supabase/`, `local-store/` (IndexedDB), `rfaf/` (solo servidor), `pdf/` |
+| `src/application/match/` | Puerto y caso de uso del partido (paso 1.3): `event-store.ts` (`MatchEventStore`), `event-store.contract.ts` (`describeEventStoreContract`, suite reutilizable por cada adaptador) y `record-match-event.ts` (`recordMatchEvent`). Desde el paso 1.7 (D-37): `madrid-time.ts` (`madridToUtc`, `utcToMadrid`, `madridDate`, con `Intl`), `ports.ts` (`Clock`, `MatchStore`, `StoredMatch`, `MatchDeps`), `match-store.contract.ts` (suite del contrato del almacén de partidos) y los casos de uso `list-calendar.ts`, `get-match.ts`, `save-match.ts`, `archive-match.ts` y `restore-match.ts`. Desde el paso 1.8 (D-38): `live-ports.ts` (`MatchGuestStore`, `LiveMatchDeps`), `guest-store.contract.ts`, `guests.ts` (`addGuest`, `listGuests`), `parse-event.ts`, `event-allowlist.ts`, `participants.ts` (comprobación estructural y validador del goleador), `live-match.ts` (`loadLiveMatch`, `recordLiveEvent`) y `live-view.ts` (`buildLiveView`, `liveRoster`, función pura y segura para el cliente). Desde el paso 1.9 (D-39): `event-allowlist.ts` admite goles, cambios olvidados y la anulación ampliada y exporta `correctionEntries`, y `live-view.ts` añade `corrections` y `canCorrect` |
+| `src/infrastructure/` | Adaptadores: `supabase/`, `local-store/` (IndexedDB), `rfaf/` (solo servidor), `pdf/`, `memory/` |
+| `src/infrastructure/memory/` | Adaptadores en memoria: el del almacén de eventos (paso 1.3, `in-memory-event-store.ts`; su test ejecuta la suite del contrato) los de acceso y administración (paso 1.5, `in-memory-access.ts`, `in-memory-admin.ts`) el de equipo y plantilla (paso 1.6, `in-memory-team.ts`; su test ejecuta `describeSquadStoreContract`) el de invitados (paso 1.8, `in-memory-guests.ts`) y el de partidos (paso 1.7, `in-memory-matches.ts`, que ejecuta la suite de `match-store.contract.ts`, y `match-fixture.ts`, datos compartidos por las pruebas de los casos de uso) |
+| `src/application/team/` | Gestión de equipo y plantilla (paso 1.6, D-36): puertos (`ports.ts`: `TeamStore`, `SquadStore`, `TeamDeps`, `TeamFailure`), `guard.ts` (`asTeamMember`, `asTeamAdmin`), casos de uso `team-settings.ts`, `kits.ts` y `squad.ts`, `presentation.ts` (reexporta los valores del dominio que necesita la interfaz; cierra D-24) y `squad-store.contract.ts` (`describeSquadStoreContract`, suite del contrato del almacén) |
+| `src/application/access/` | Acceso y administración (paso 1.5, D-35): puertos (`ports.ts`, `admin-ports.ts`), `viewer.ts`, `password-policy.ts` (mínimo de 10), `login.ts`, `list-my-teams.ts`, `route-guard.ts` (`decideAccess`), `admin-guard.ts` (`asAdmin`) y los casos de uso `coach-accounts.ts`, `team-admin.ts` y `format-options.ts` |
+| `src/infrastructure/supabase/` | Adaptadores de Supabase, todos `server-only`: `env`, `cookie-options`, `server-client`, `viewer`, `team-directory`, `authenticator`, `proxy-session` y los de administración `admin.ts` (único lector de `SUPABASE_SECRET_KEY`), `coach-accounts`, `memberships` y `team-catalog` (que crea el equipo con su primera equipación mediante `create_team`), desde el paso 1.6 `team-store` y `squad-store`, desde el paso 1.7 `match-store` y desde el paso 1.8 `match-event-store` (llama al RPC `append_match_event`) y `match-guest-store` |
+| `src/composition/` | Raíz de composición (D-23), solo servidor: `index.ts` (fachada para páginas y acciones), `session.ts` (cliente de sesión por petición), `proxy.ts` (renovación de sesión del Proxy) `admin.ts` (cableado de la administración) `team.ts` (cableado de la gestión de equipo y plantilla, paso 1.6; el identificador nuevo sale de `crypto.randomUUID`) y `match.ts` (cableado de los partidos, paso 1.7; único lugar que lee el reloj real; desde el paso 1.8 `liveMatchFor`, `recordLiveEventAs` y `addGuestAs`) |
+| `src/proxy.ts` | Proxy de Next 16: renueva la cookie de sesión y redirige de forma optimista (`matcher`: `/entrar`, `/equipos/:path*`, `/admin/:path*`) |
+| `src/app/entrar/`, `src/app/equipos/`, `src/app/admin/` | Pantallas de acceso (paso 1.5): inicio y cierre de sesión, mis equipos y la administración del club (entrenadores y equipos) |
+| `src/app/equipos/[teamId]/` | Gestión de equipo y plantilla (paso 1.6, D-36): `page.tsx` (equipo y equipaciones), `formato/` (solo administradores), `plantilla/`, `plantilla/nuevo/` y `plantilla/[playerId]/`, con `actions.ts` (Server Actions), `_messages.ts` (códigos cerrados de `?error=` y `?aviso=` y su texto), `_guard.ts`, `_lib/` y `_components/` (`KitList`, `FormatForm`, `NoKitsPrompt`, `SquadRow`, `SortControl`, `PlayerForm`). Desde el paso 1.7 (D-37), `partidos/`, `partidos/nuevo/` y `partidos/[matchId]/`, con su `actions.ts`, `_lib/` (`match-form`, `kickoff-label`) y `_components/` (`CalendarSection`, `MatchRow`, `MatchForm`, `ArchivedMatch`). Desde el paso 1.8 (D-38), `partidos/[matchId]/alineacion/` (`LineupEditor`, `GuestForm`, `actions.ts`) y `partidos/[matchId]/directo/` (`LiveConsole`, `actions.ts`, `_components/` con `PeriodControls`, `SubstitutionBar` y `LiveStatus`, y `_lib/` con `substitution-draft`, `substitution-preview`, `use-live-log`, `use-magnet-drag`, `use-now`, `use-wake-lock`, `warning-messages` y `format-clock`) |
 | `src/app/` | Rutas y UI (App Router) |
 | `src/app/globals.css` | Tokens del sistema de diseño (paso D.2, D-30): `@font-face`, variables CSS de tema claro y oscuro con los nombres de `DESIGN.md`, `@theme inline` para Tailwind, utilidades `type-*` y los estilos de `.pitch`, `.action` y `.magnet` |
 | `src/app/_components/<nombre>/` | Componentes base presentacionales (reloj, marcador, imán, fila de jugador, botones, insignia, iconos): reciben datos simples por props, sin reloj, sin dominio y sin RFAF; cada uno con su `*.test.tsx` |
@@ -32,9 +46,11 @@ Las dependencias apuntan hacia dentro. Estas reglas son vinculantes.
 | `src/app/muestrario/` | Ruta pública `/muestrario` (`noindex`, datos ficticios) que enseña todos los componentes con selector de tema automático, claro u oscuro; `ThemeScope` pone `data-theme` en un contenedor, sin guardar la elección |
 | `public/fonts/` | Archivo variable alojada en el propio proyecto (`archivo-latin.woff2`, `archivo-latin-ext.woff2`) y su aviso de licencia OFL; `layout.tsx` precarga solo la latina |
 | `supabase/config.toml` | Configuración del stack local (Postgres 17, puertos por defecto, registro público desactivado; D-25) |
-| `supabase/migrations/` | Migraciones versionadas `<14 dígitos UTC>_<nombre>.sql`; hoy solo `baseline` (esquema `app_private` y `set_updated_at()`) |
-| `tests/e2e/` | Pruebas E2E con Playwright (proyecto móvil de Chromium) |
-| `tests/architecture/` | Pruebas de las reglas de capas: ejecutan ESLint sobre código de ejemplo en memoria |
+| `supabase/migrations/` | Migraciones versionadas `<14 dígitos UTC>_<nombre>.sql`: `baseline` (esquema `app_private` y `set_updated_at()`), `auth_teams` (tablas, RLS, esquema `app_rls`, disparador de perfiles) y `admin_directory` (`club_admin_ids()`) y `team_squad` (tablas `kits`, `players` y `player_kit_numbers`, sus políticas y cuatro funciones; paso 1.6) y `matches` (tabla `matches` y sus políticas; paso 1.7) y `live_match` (tablas `match_events` y `match_guests`, disparador de solo añadir y la función `append_match_event`; paso 1.8) |
+| `supabase/tests/database/` | Pruebas pgTAP de la base de datos (`pnpm test:db`), una por tema: esquema, aislamiento entre equipos, administrador, `anon`, disparador de perfiles, cuentas desactivadas, directorio de administradores, plantilla (08 a 10) y partidos (11 y 12) |
+| `scripts/local-supabase-env.ts` | Convierte `supabase status -o json` en las variables `SUPABASE_*` (la usa el trabajo `e2e` de la CI) |
+| `tests/e2e/` | Pruebas E2E con Playwright (proyecto móvil de Chromium); `auth.spec.ts`, `admin.spec.ts`, `team-management.spec.ts` y `match-calendar.spec.ts` y `live-match.spec.ts` (paso 1.8) usan la pila local de Supabase y cuentas ficticias que crea `support/global-setup.ts` |
+| `tests/architecture/` | Pruebas de las reglas de capas (ejecutan ESLint sobre código de ejemplo en memoria), de las fronteras de servidor (`server-boundaries.test.ts`) de que solo un módulo lee la clave secreta (`secret-key.test.ts`) y de que el dominio y la aplicación de partidos no dependan del importador ni el dominio lea el reloj (`match-source-independence.test.ts`, paso 1.7) |
 | `PRODUCT.md`, `DESIGN.md` | Contexto de producto y dirección visual (paso D.1, D-29); los leen las skills de diseño |
 | `docs/design/` | Pantalla de referencia (`reference.html`), fuentes (`fonts/`) y capturas de verificación (`evidence/`); no forma parte de la aplicación |
 | `.impeccable/` | Ficha de superficie de la skill `impeccable` (`surfaces/`) y su sistema de diseño en JSON (`design.json`); las carpetas de trabajo se ignoran solas |
@@ -51,21 +67,193 @@ Los tests unitarios viven junto al código (`*.test.ts(x)`). En el paso 0.2 solo
 |---|---|
 | `src/domain/` | `react`, `react-dom`, `next`, SDK de almacenamiento (`@supabase/*`, `dexie`, `idb`), `@/application`, `@/infrastructure`, `@/app`, rutas con `../`; también el reloj (`Date.now()`, `new Date()`) |
 | `src/application/` | `react`, `next`, SDK de almacenamiento, `@/infrastructure`, `@/app`, rutas con `../` |
-| `src/infrastructure/` | `react`, `react-dom`, `@/app`, rutas con `../` (`next/*` se permite: los adaptadores de servidor usarán `next/headers`) |
-| `src/app/` | `@/infrastructure`, rutas con `../`; de `@/domain` solo `import type` |
+| `src/infrastructure/` | `react`, `react-dom`, `@/app`, rutas con `../` (`next/*` se permite: los adaptadores de servidor usarán `next/headers`); `jspdf` y `jspdf-autotable` fuera de `pdf/`, y dentro de `pdf/` solo como `import type` |
+| `src/app/` y `src/proxy.ts` | `@/infrastructure` salvo la entrada pública `@/infrastructure/pdf` (paso 1.10), `jspdf` y `jspdf-autotable`, rutas con `../`; de `@/domain` solo `import type` (usan `@/composition`) |
+| `src/composition/` | `react`, `react-dom`, SDK de almacenamiento, `@/app`, rutas con `../` |
 
-`src/app/` no puede importar `@/infrastructure`: dónde se ensamblan los adaptadores (raíz de composición) es una decisión abierta (D-23, ver «Abierto»).
+Excepción acotada: los tests de `src/application/**` (`*.test.ts`) pueden importar `@/infrastructure/memory` para probar los casos de uso con el adaptador en memoria; cualquier otro adaptador sigue prohibido, y el código de aplicación que no es un test nunca importa infraestructura. `tests/architecture/layer-boundaries.test.ts` cubre estos casos.
 
-## Partido en vivo (planificado)
+`src/app/` no puede importar `@/infrastructure` (salvo la excepción del informe PDF, más abajo): los adaptadores se ensamblan en la raíz de composición, `src/composition/` (D-23). Solo la importan `src/app/` y `src/proxy.ts`; dominio, aplicación e infraestructura la tienen prohibida. Además, ESLint prohíbe `getSession()` en todo `src/` (en el servidor no es de fiar: se usa `getClaims()` o `getUser()`), y una prueba de arquitectura vigila que ningún código use variables `NEXT_PUBLIC_SUPABASE*` y que la aplicación no importe `@supabase`.
 
-El partido es una secuencia de eventos que solo se añaden (D-11).
+**Excepción del informe PDF (paso 1.10, D-40).** El informe se genera en el navegador, donde no llega la composición (es solo de servidor), así que `src/app/` puede importar `@/infrastructure/pdf`, y únicamente esa entrada pública: una expresión regular `^@/infrastructure(?!/pdf$)` sigue prohibiendo cualquier otro adaptador y los archivos internos (`@/infrastructure/pdf/render-minutes-report`). `jspdf` y `jspdf-autotable` están prohibidos en todo `src/` salvo dentro de `src/infrastructure/pdf/`, y allí solo como `import type`: `no-restricted-imports` no mira `import()`, así que obligar a que el código de la librería entre únicamente por importación dinámica es lo que la mantiene fuera del paquete inicial. Dominio y aplicación siguen sin poder importar `@/infrastructure/pdf`. Las pruebas de `tests/architecture/layer-boundaries.test.ts` cubren los casos permitidos y prohibidos.
 
-1. El entrenador fija la alineación inicial (evento).
-2. Inicio, pausa, reanudación y fin de periodo se guardan como eventos con su instante.
-3. El reloj se calcula a partir de esos instantes, así que sobrevive a recargas y al bloqueo de pantalla; un wake lock mantiene la pantalla encendida.
-4. Cambios y goles son eventos; los olvidados se añaden después con un minuto manual. Una corrección es otro evento, nunca una edición.
-5. El dominio convierte los eventos en intervalos en el campo y estos en minutos por jugador y marcador. Las reglas de cambios generan avisos, no bloqueos (D-10).
-6. El informe PDF se genera en el cliente a partir de los mismos datos derivados (D-14).
+## Equipo y formato de partido (paso 1.1)
+
+Todo el código vive en `src/domain/team/` y se usa solo a través de `@/domain/team`.
+
+1. El administrador elige un preset (`getFormatPreset`) o escribe un formato y llama a `createTeam({ id, name, format, kits })`. El formato y las equipaciones (al menos una) son obligatorios: no hay valor por defecto.
+2. `createTeam`, `renameTeam` y `changeTeamFormat` devuelven `Result<Team, FieldError[]>`: o el equipo nuevo o todos los errores de campo. Nunca lanzan ni modifican sus argumentos.
+3. Para un partido, `resolveMatchFormat(team.format, cambios?)` combina los cambios puntuales con el formato del equipo, valida el resultado con `validateMatchFormat` y devuelve una instantánea congelada. El paso 1.7 la guarda con el partido, así que editar el equipo después no cambia partidos ya creados.
+
+## Jugadores, dorsales e invitados (paso 1.2)
+
+El código vive en `src/domain/player/` (se usa a través de `@/domain/player`) y en `src/domain/team/kit.ts`. La dependencia va en un solo sentido: `player` importa de `team` y de `shared`; `team` no conoce a los jugadores.
+
+1. El equipo guarda sus equipaciones (`Team.kits`: al menos una activa, sin máximo, con `id` y nombre únicos). `addKit`, `renameKit` y `archiveKit` (antes `removeKit`, paso 1.6) devuelven un equipo nuevo; `Team.kits` son solo las activas.
+2. `createPlayer(team, { id, name, shirtNumbers? })` toma el `teamId` del equipo y valida cada dorsal (entero de 1 a 99, opcional) contra las equipaciones del equipo. Los dorsales son un `Record` de id de equipación a número; una clave ausente significa «sin dorsal». No se comprueba que sean únicos.
+3. `setShirtNumber` y `clearShirtNumber` reciben el equipo y rechazan a un jugador de otro equipo (`teamId` / `mismatch`).
+4. Archivar una equipación (`archiveKit`) no toca los dorsales: la poda del paso 1.2 (`removeKitAndPrune`, `pruneKitNumbers`) desapareció en el paso 1.6 (D-32 enmendada, D-36). Los dorsales de una equipación archivada se conservan, ocultos.
+4b. Desde el paso 1.6 el jugador puede tener una posición opcional (`GK`, `DEF`, `MID` o `FWD`; `setPosition` la cambia o la quita) y existen funciones puras de orden: `sortSquad` (posición, posición inversa, dorsal de una equipación o manual; sin posición o sin dorsal al final), `moveInOrder` (intercambia con el vecino) y `numberClashes` (otros jugadores con el mismo dorsal en una equipación, solo para avisar).
+5. El invitado (`GuestPlayer`) es otro tipo: lleva `matchId` y un dorsal opcional sin equipación, no tiene equipo ni origen, y ninguna operación cambia su `matchId`. `MatchId` es un alias de `string`; desde el paso 1.7 vive en `src/domain/match/match.ts` y `guest.ts` lo importa con `import type` (sin ciclo entre los puntos de entrada).
+6. Todas las operaciones devuelven `Result` con todos los errores de campo y no modifican sus argumentos. Los errores por equipación llevan `kitId` y los de `createTeam` sobre equipaciones llevan `index`.
+
+## Equipos, equipaciones y plantilla (paso 1.6)
+
+Decisión: D-36 (y D-08, D-24, D-32 enmendadas). Capa de aplicación en `src/application/team/`, adaptadores en `src/infrastructure/supabase/{team-store,squad-store}.ts` y `src/infrastructure/memory/in-memory-team.ts`, cableado en `src/composition/team.ts`, pantallas en `src/app/equipos/[teamId]/`.
+
+**Datos (migración `20261211090000_team_squad.sql`, aditiva; RLS activa en las tres tablas).** `kits` (id, equipo, nombre, `archived_at`), `players` (id, equipo, nombre, posición opcional, `sort_order`, `archived_at`) y `player_kit_numbers` (equipo, jugador, equipación, dorsal de 1 a 99). Claves compuestas `(team_id, id)` impiden que un dorsal apunte a otro equipo. Nombre de equipación activa único por equipo sin distinguir mayúsculas (índice parcial). Ni equipaciones ni jugadores tienen `DELETE`: se archivan.
+
+| Tabla | Entrenador miembro del equipo | Administrador del club |
+|---|---|---|
+| `kits`, `players` | Lee, inserta y actualiza (por columna) las de su equipo | Lo mismo en todos los equipos |
+| `player_kit_numbers` | Lo mismo y además puede borrar un dorsal | Lo mismo en todos los equipos |
+| `teams` (nombre, formato y reglas) | Solo lectura | Lee y actualiza |
+
+Un entrenador que no es miembro no ve ninguna fila. `anon` no tiene permisos.
+
+**Funciones (`security invoker`, solo `authenticated`; RLS sigue aplicándose).** `create_team(nombre, formato, equipación)` crea el equipo con su primera equipación en una transacción; `save_player(equipo, jugador, nombre, posición, dorsales)` inserta o actualiza y reemplaza los dorsales (rechaza equipaciones archivadas o de otro equipo; un jugador nuevo va al final); `reorder_players(equipo, ids)` reescribe el orden 0..n-1; `archive_kit(equipo, equipación)` se niega a archivar la última activa. Restaurar un jugador o una equipación es poner `archived_at` a nulo con el permiso por columna; un nombre de equipación repetido da `23505`, que el adaptador traduce a `duplicate`.
+
+**Flujo de una pantalla.** Formulario de componente de servidor → Server Action (`actions.ts`) → `@/composition` (un cliente de sesión por petición) → caso de uso (`asTeamMember` o `asTeamAdmin`, dominio) → almacén de Supabase → redirección con `?aviso=` o `?error=` (un código de una lista cerrada, `_messages.ts`) → la página se vuelve a pintar. `asTeamMember` responde `not-found` igual para un equipo que no existe y para uno que RLS oculta, para que no se puedan enumerar identificadores. Un error del adaptador se convierte en `unavailable` sin su texto.
+
+**Rutas.**
+
+| Ruta | Quién | Qué |
+|---|---|---|
+| `/equipos/[teamId]` | Miembro o administrador | Equipo, equipaciones (renombrar, archivar con confirmación en la URL, añadir), «Archivados» con «Recuperar» y aviso si no hay equipaciones |
+| `/equipos/[teamId]/formato` | Solo administrador (un entrenador vuelve al equipo con `?error=sin-permiso`) | Nombre, formato y reglas de cambios, con la nota «Los partidos ya creados conservan el formato con el que se crearon.» |
+| `/equipos/[teamId]/plantilla` | Miembro o administrador | Plantilla con orden, «Subir» y «Bajar» (solo en orden manual), dorsal repetido, «Archivados» con «Recuperar» |
+| `/equipos/[teamId]/plantilla/nuevo` | Miembro o administrador | Añadir jugador: nombre, posición opcional y un dorsal por equipación |
+| `/equipos/[teamId]/plantilla/[playerId]` | Miembro o administrador | Editar o archivar un jugador |
+
+**Orden recordado.** La cookie `squad-sort` (`HttpOnly`, `SameSite=Lax`, `Secure` en producción, un año) la escribe `setSortAction` y la lee el servidor (`readSortPreference`); `?orden=` manda sobre ella. No hay nada en la cuenta ni en la base de datos. En Next 16 `cookies()` es asíncrona y solo se escribe en una Server Action o un Route Handler, nunca al pintar un componente de servidor.
+
+**Pruebas.** Suite de contrato `describeSquadStoreContract` sobre el adaptador en memoria; cliente falso para el mapeo del adaptador de Supabase; pgTAP `08_squad_schema`, `09_squad_rls` y `10_squad_rpc` para restricciones, RLS y funciones; e2e `tests/e2e/team-management.spec.ts` (flujo completo del entrenador, tamaño de los objetivos y desbordamiento en 390 y 1440 px, claro y oscuro).
+
+## Partidos y calendario (paso 1.7)
+
+Decisión: D-37. Dominio en `src/domain/match/{match,calendar}.ts`, aplicación en `src/application/match/`, adaptadores en `src/infrastructure/supabase/match-store.ts` y `src/infrastructure/memory/in-memory-matches.ts`, cableado en `src/composition/match.ts`, pantallas en `src/app/equipos/[teamId]/partidos/`.
+
+**Dominio.** `Match` (`id`, `teamId`, `opponent`, `isHome`, `kitId` o nulo, `date` como `LocalDate`, `kickoffAt` en milisegundos o nulo, `round`, `competition` y `format`, la instantánea de `resolveMatchFormat`). `createMatch` valida y congela; `splitCalendar(partidos, hoy)` separa «Próximos» (fecha ascendente, con hora antes que sin hora) y «Jugados» (descendente) comparando con un `hoy` que recibe como dato. El dominio no lee relojes ni conoce el archivo: el archivo es ciclo de vida de persistencia (como en D-36).
+
+**Aplicación.** `madrid-time.ts` convierte entre hora de Madrid e instantes con `Intl` (rechaza la hora inexistente del cambio de primavera con `nonexistent-time`; la ambigua de otoño toma la primera aparición). Los casos de uso reciben `MatchDeps` (`TeamGuardDeps` más `matches: MatchStore`, `newId` y `clock: Clock`), pasan por `asTeamMember` y devuelven `TeamResult`. `listCalendar` obtiene el día de Madrid desde `clock.now()` y llama a `splitCalendar`; `saveMatch` crea (sin `matchId`) o edita, convierte la hora, aplica los cambios de formato sobre el del equipo (al crear) o sobre la instantánea del partido (al editar) y exige una equipación activa o la que ya tenía el partido; `archiveMatch` y `restoreMatch` cambian el ciclo de vida. `MatchStore.find` devuelve `{ match, archived }`; editar un partido archivado responde `not-found`.
+
+**Datos (migración `20261212090000_matches.sql`, aditiva; RLS activa).** `matches` (id, equipo, `opponent`, `is_home`, `kit_id` nulo con clave foránea compuesta `(team_id, kit_id)` hacia `kits`, `match_date`, `kickoff_at` nulo, `round` de 1 a 99, `competition`, `format jsonb`, `archived_at` y marcas de tiempo con `set_updated_at`). Comprobación `(kickoff_at at time zone 'Europe/Madrid')::date = match_date`, `unique (team_id, id)` e índice parcial `(team_id, match_date)` de los activos. Políticas de lectura, inserción y actualización para `app_rls.is_club_admin() or app_rls.is_team_member(team_id)`; `update` solo por columna (`opponent`, `is_home`, `kit_id`, `match_date`, `kickoff_at`, `round`, `competition`, `format`, `archived_at`), así que un partido no cambia de equipo. Nadie tiene `DELETE`. Archivar envía `now` y la base de datos pone su hora.
+
+**Rutas.**
+
+| Ruta | Quién | Qué |
+|---|---|---|
+| `/equipos/[teamId]/partidos` | Miembro o administrador | Calendario con «Próximos» y «Jugados» (siempre, con estado vacío) y «Archivados» con «Ver» y «Recuperar» (solo si hay alguno) |
+| `/equipos/[teamId]/partidos/nuevo` | Miembro o administrador | Crear partido: rival, local o visitante, fecha, hora opcional, equipación, jornada, competición y formato de este partido |
+| `/equipos/[teamId]/partidos/[matchId]` | Miembro o administrador | Editar o archivar; si está archivado, solo lectura con «Recuperar partido» |
+
+El flujo de una pantalla es el del paso 1.6 (formulario de servidor, Server Action, `@/composition`, caso de uso, redirección con `?aviso=` o `?error=`). La página del equipo enlaza a «Partidos».
+
+**Pruebas.** Suite de contrato del almacén de partidos sobre el adaptador en memoria; cliente falso para el adaptador de Supabase; pgTAP `11_matches_schema` y `12_matches_rls`; tablas de los cambios de hora de 2026 en `madrid-time.test.ts`; e2e `tests/e2e/match-calendar.spec.ts`.
+
+## Motor de eventos del partido (paso 1.3)
+
+Dominio en `src/domain/match/` (se usa a través de `@/domain/match`), puerto y caso de uso en `src/application/match/` y adaptador en `src/infrastructure/memory/`. Decisión: D-33.
+
+**Eventos.** Unión cerrada `MatchEvent` (`lineup-set`, `bench-player-added`, `bench-player-removed`, `period-started`, `clock-paused`, `clock-resumed`, `period-ended`, `substitution`, `void` y, desde el paso 1.4, `goal-scored` y `opponent-goal-scored`; desde el paso 1.9, `late-substitution`). Cada evento lleva un `id` opaco generado por quien lo crea y un instante `at` en milisegundos (entero seguro); el almacén le asigna un `sequence` por partido, empezando en 1. Todo `switch` sobre `type` termina en `assertNever`, así que añadir un miembro (como hizo el paso 1.9 con el cambio olvidado) hace que el compilador señale cada reductor.
+
+**Proyección.** `projectMatch(log, formato, now)` es una función pura y total sobre un registro estructuralmente válido:
+
+1. `validateLog`: ids no vacíos y únicos, instantes enteros. Es lo único que puede devolver errores, junto con un `now` que no sea entero.
+2. `resolveVoids`: ordena en el orden canónico (`at` ascendente, empates por `sequence`) y resuelve las anulaciones por `sequence` descendente. Un evento está activo si ninguna anulación activa lo apunta, así que anular una anulación lo reactiva. Una anulación sin destino, sobre un tipo no anulable, sobre un `sequence` mayor o que cambiaría un fin de periodo ya seguido de otro inicio se ignora con el aviso `void-ignored`. Un `period-ended` anulado se convierte en un marcador interno `period-reopened`.
+3. `foldMatch`, en dos pasadas desde el paso 1.9 (D-39). La primera recorre solo los eventos de reloj (`period-started`, `clock-paused`, `clock-resumed`, `period-ended`, `period-reopened`), con la misma lógica de avance, y guarda por periodo los tramos en marcha (`{ period, from, to }`) y el instante y `sequence` de su inicio; sus avisos se descartan. La segunda mezcla los eventos con minuto manual válido (cambios olvidados y goles con `minute`) en su instante del tiempo jugado, según `placeManualMinute`, y pliega todo en ese orden: avanza el reloj hasta cada evento y luego lo aplica. Todo se calcula en milisegundos enteros y los segundos se truncan una vez, al final. `now` solo cierra el tramo en marcha de un periodo abierto: un registro cerrado da el mismo resultado con cualquier `now`.
+   **Colocación del minuto manual (`placeManualMinute`).** El minuto `m` del periodo `p` es el desplazamiento `(m - 1) × 60 s` sobre los tramos en marcha de ese periodo (las pausas no cuentan). Resultado: instante **exacto** si cabe en lo jugado (desplazamiento 0 = inicio del periodo), **ajustado** al final del último tramo si lo supera (en un periodo abierto, hasta `now`) o **inerte** si el periodo supera `format.periods` o no ha empezado nunca. Un evento inerte no cambia el estado y se hace efectivo cuando el periodo se juega. Orden de la mezcla: instante colocado, el mayor entre su `sequence` y el de inicio de su periodo, los no colocados antes que los colocados y `sequence`. Como los eventos se aplican en su instante real, los cambios en vivo posteriores se reevalúan sobre la cadena correcta y los minutos de cada jugador se recalculan solos.
+4. `deepFreeze` del resultado: reloj, periodos, convocados, jugadores en el campo, segundos y tramos (`{ in, out | null }`) por jugador, y `warnings`.
+
+**Errores y avisos.** `checkAppend(log, evento)` rechaza al añadir lo imposible, con errores de campo (`FieldError`): id vacío o repetido, instante no entero, ids de jugador vacíos o repetidos, `targetId` vacío, anulación de un id desconocido (`unknown-event`) o de un evento no anulable (`not-voidable`), deshacer un fin de periodo cuando ya empezó el siguiente (`next-period-started`) y una alineación después del primer inicio. La proyección nunca falla por eso: lo que ya esté guardado y no cumpla una regla se ignora o se aplica con un aviso (`reentry`, `max-substitutions`, `out-not-on-field`, `in-already-on-field`, `in-not-called-up`, `bench-player-on-field`, `too-many-on-field`, `starters-count`, `lineup-after-start`, `period-state`, `period-over-duration`, `period-count`, `void-ignored`). Un registro de solo añadir no debe quedar inservible porque un evento tardío, con un instante anterior, rompa una regla con retraso. Los avisos de las reglas de cambios nunca bloquean (D-10).
+
+**Puerto.** `MatchEventStore` solo tiene `append(matchId, evento)` y `list(matchId)`: no hay actualizar ni borrar, y una corrección es un evento nuevo (D-11). `append` es idempotente por id (D-12): el mismo id con el mismo contenido devuelve el registro ya guardado sin duplicarlo ni cambiar su `sequence`; el mismo id con otro contenido es un error de valor `duplicate`, nunca una excepción. `list` devuelve copias en orden de `sequence` y los partidos están aislados. `describeEventStoreContract` (en `src/application/match`) es la suite que debe pasar cada adaptador: hoy el de memoria y en la Fase 3 los de Supabase e IndexedDB.
+
+**Caso de uso.** `recordMatchEvent(almacén, matchId, evento)` lista el registro, devuelve el registro existente si llega el mismo evento otra vez (un reintento no es un duplicado), pasa `checkAppend` y solo entonces llama a `append`. Un evento rechazado no se guarda.
+
+**Capas.** El adaptador en memoria vive en `src/infrastructure/memory/` y no en `application` porque los adaptadores son infraestructura y la aplicación no puede importarla; el puerto y su contrato viven con la aplicación.
+
+### Goles y marcador (paso 1.4)
+
+Decisión: D-34. El marcador y la lista de goles se derivan de los eventos; nunca se guardan.
+
+- **Unión.** `goal-scored` (gol de nuestro equipo: `scorer` o `opponentOwnGoal: true`, exactamente uno) y `opponent-goal-scored` (gol en contra, sin goleador). Ambos llevan un `minute?: { period, minute }` manual opcional y son anulables (`VOIDABLE_TYPES`).
+- **Proyección.** `projectMatch` añade `score: { own, opponent }` y `goals: GoalEntry[]` (`{ eventId, side, scorer, opponentOwnGoal, period, minute, minuteSource }`, en orden canónico). Los goles se registran en la misma pasada del pliegue (`recordGoal`): primero avanza el reloj hasta el instante del gol, y de ahí salen el periodo y el minuto (`floor(msDelPeriodo / 60000) + 1`, sin tope). El minuto manual válido manda. El marcador se cuenta desde `goals` en `summarize`. Un gol anulado no aparece ni avisa.
+- **Errores al añadir (`checkAppend`).** `scorer/required`, `opponentOwnGoal/mutually-exclusive`, `opponentOwnGoal/not-boolean`, `minute/required`, `minute.period` y `minute.minute` con `not-integer` u `out-of-range` (`min: 1`), y `at/match-not-started` si no hay un `period-started` guardado en el mismo instante o antes. La forma se valida con `checkGoal` (en `goals.ts`), la misma definición que usa el pliegue.
+- **Avisos al proyectar.** `clock-not-running`, `scorer-not-on-field`, `manual-minute-period` (`{ period, currentPeriod, max }`), `manual-minute-ignored`, `goal-before-start` y `goal-ignored`. Un gol guardado antes del primer inicio o con la atribución rota se ignora (un solo aviso); un `minute` manual mal formado no lo ignora: se usa el minuto calculado. La proyección sigue siendo total (D-33).
+- **Goles con minuto manual (paso 1.9, D-34 enmendada).** Un gol con `minute` válido se coloca con `placeManualMinute` y se evalúa en ese instante: no emite `clock-not-running`, el goleador se comprueba con quienes estaban en el campo en ese minuto, un minuto que supera lo jugado se ajusta sin aviso y un periodo inerte deja el gol en su posición de registro con `manual-minute-period` (cuenta, sin comprobar al goleador). `GoalEntry` conserva el periodo y el minuto escritos y `goals` sale en orden de partido (el informe del paso 1.10 lo lee así). Un gol en vivo, sin minuto, se pliega como siempre.
+- **Límite.** El dominio no comprueba que el goleador sea del equipo o un invitado del partido: lo hace la aplicación (`participants.ts`, paso 1.8, D-38), que usa el paso 1.9 con los botones de gol (D-39).
+
+## Partido en vivo (paso 1.8)
+
+Decisión: D-38. El motor es el del paso 1.3; el partido es una secuencia de eventos que solo se añaden (D-11).
+
+1. El entrenador fija la convocatoria en `alineacion` (titulares, banquillo e invitados creados allí) y se guarda como un evento `lineup-set`.
+2. Inicio, pausa, reanudación y fin de periodo se guardan como eventos con su instante (generado en el cliente al pulsar).
+3. El reloj se calcula a partir de esos instantes en el cliente (`buildLiveView` con un `now` de `useNow`), así que sobrevive a recargas y al bloqueo de pantalla; un wake lock (`use-wake-lock`) intenta mantener la pantalla encendida, sin que la corrección dependa de él.
+4. Cambios, goles (desde el paso 1.9) y deshacer el fin de periodo son eventos. Una corrección es otro evento, nunca una edición.
+5. El dominio convierte los eventos en minutos por jugador y marcador. Las reglas de cambios generan avisos, no bloqueos (D-10).
+6. El informe PDF se genera en el cliente a partir de los mismos datos derivados (D-14); ver «Informe de minutos» más abajo.
+
+**Flujo de un evento.**
+
+    toque -> evento { id, at } -> useLiveLog (muestra el registro + evento)
+      -> recordLiveEventAction (directo/actions.ts, una acción por evento)
+      -> @/composition recordLiveEventAs
+      -> recordLiveEvent: miembro, partido activo, formato (parse-event), reintento idempotente,
+         lista de eventos (event-allowlist), participantes, checkAppend
+      -> MatchEventStore.append -> RPC append_match_event -> list -> { ok: true, log }
+    useNow -> buildLiveView(log, formato congelado, plantilla + invitados, now) -> LiveConsole
+
+**Goles y correcciones (paso 1.9).** Decisión: D-39. Sin tablas ni migración nuevas: `append_match_event` guarda los tipos nuevos. La lista de `event-allowlist.ts` admite `goal-scored`, `opponent-goal-scored` y `late-substitution`; una anulación se admite si su destino es el último fin de periodo deshacible, un evento efectivo de `CORRECTABLE_TYPES` o una anulación activa de uno de ellos (recuperar; si no, `undo-not-allowed`). Goles, cambios olvidados y anulaciones se admiten también después del final implícito mientras el partido no esté archivado; en la consola, el reloj y los cambios en vivo quedan desactivados tras el final, pero el servidor los sigue admitiendo. El goleador pasa por `participants.ts` (jugador del equipo o invitado del partido; la propia puerta del rival no lleva goleador).
+
+    toque en «Gol nuestro» -> ScorerPicker -> goal-scored { scorer | opponentOwnGoal } (sin minuto)
+    toque en «Gol del rival» -> opponent-goal-scored (sin minuto)
+    «Correcciones» -> formulario (periodo, minuto) -> previewEvent (avisos de un evento hipotético)
+      -> barra de confirmación -> late-substitution | goal-scored con minuto manual
+    «Anular» / «Recuperar» -> void de CorrectionList (destino: el evento, o la anulación activa)
+
+`buildLiveView` añade `corrections` (`CorrectionEntry[]`: `eventId`, tipo, jugadores, minuto, `voided` y `voidTargetId`), `canCorrect` y `LiveRosterEntry.guest`. `previewEvent` (`directo/_lib/substitution-preview.ts`) generaliza la vista previa de los avisos a cambios en vivo, cambios olvidados y goles. Las correcciones solo se hacen en línea, como el resto de la consola (D-38).
+
+**Datos (migración `20261213090000_live_match.sql`, aditiva; RLS activa).** `match_events` (`match_id`, `team_id`, `event_id`, `sequence`, `at`, `event jsonb`, `recorded_at`; clave `(match_id, event_id)`, `unique (match_id, sequence)`, clave foránea `(team_id, match_id)` y comprobación `event->>'id' = event_id`) y `match_guests` (`id`, `team_id`, `match_id`, `name`, `shirt_number`). Ambas con permisos `select` e `insert` y políticas para `app_rls.is_club_admin() or app_rls.is_team_member(team_id)`; nadie tiene `UPDATE` ni `DELETE`, y un disparador rechaza la edición y el borrado directo de `match_events`. `append_match_event(p_match_id, p_event)` es `security invoker`: bloquea el partido, asigna el siguiente `sequence` e inserta con `on conflict do nothing`, devolviendo la fila existente si el id ya estaba. El guardián de RLS (`rls-guard`) cubre las dos tablas.
+
+**Rutas.**
+
+| Ruta | Quién | Qué |
+|---|---|---|
+| `/equipos/[teamId]/partidos/[matchId]/alineacion` | Miembro o administrador | Convocatoria, titulares e invitados (solo antes del primer inicio; después redirige a `directo`) |
+| `/equipos/[teamId]/partidos/[matchId]/directo` | Miembro o administrador | Consola en vivo: reloj, marcador, campo, banquillo, minutos y avisos (sin alineación redirige a `alineacion`) |
+
+Desde el calendario, un partido activo enlaza a «Editar» y «Directo»; la página del partido tiene «Alineación y directo».
+
+**Pruebas.** pgTAP `13_live_match_schema`, `14_live_match_rls` y `15_append_rpc`; la suite de contrato del almacén de eventos (memoria y Supabase) y la de invitados; unitarias y de componentes de cada módulo (incluidos los hooks con temporizadores y `wakeLock` falsos); e2e `tests/e2e/live-match.spec.ts` (jornada completa, 360, 390 y 1440 px, tema claro y oscuro). Paso 1.9: `tests/e2e/match-corrections.spec.ts` (goles en vivo, propia puerta del rival, cambio y gol olvidados, anular y recuperar, controles tras el final, 360 y 390 px) y `tests/integration/match-corrections-store.test.ts` (ida y vuelta de los eventos nuevos por el adaptador de Supabase).
+
+**Pruebas de integración.** `pnpm test:integration` ejecuta `vitest.integration.config.ts` sobre `tests/integration/` contra la pila local de Supabase (hay que ejecutar antes `pnpm db:start`); no entra en `pnpm test` porque necesita Docker. El trabajo `db` de CI la ejecuta tras `pnpm test:db`.
+
+## Informe de minutos (paso 1.10)
+
+Decisión: D-40 (y D-14 enmendada: el informe lleva el resultado, no los goleadores). El PDF solo existe cuando el partido terminó, es decir, cuando se jugaron todos los periodos de su formato congelado (`isMatchOver`, exportada de `live-view.ts`).
+
+**Minutos por periodo.** `PlayerMinutes.periodSeconds` es un array de enteros (un valor por periodo empezado) con los segundos de reloj corriendo que el jugador estuvo en el campo en cada periodo. Se acumula en `advance()` junto a `seconds` y se reparte con el método del mayor resto (`apportionSeconds`, empates al periodo anterior), de modo que la suma de `periodSeconds` es siempre `seconds`. Es aditivo: los demás campos de la proyección no cambian, y las pausas, los cambios olvidados colocados en su minuto y las anulaciones se tratan igual que en `seconds`.
+
+**Constructor puro.** `buildMinutesReport({ log, format, roster, meta })` (`src/application/match/minutes-report.ts`, apto para el cliente) devuelve `{ kind: "ready", report }` o `{ kind: "not-ended" }` y no lee ningún reloj: usa el mayor `at` del registro, porque una vez terminado el partido la proyección no depende de `now`. `MinutesReport` ya trae todas las cadenas finales (título, marcador, fecha y hora de Madrid, competición y jornada, columnas, filas `mm:ss`, leyenda y nombre de archivo), de modo que el adaptador solo maqueta.
+
+**Puerto y adaptador.** `MinutesReportRenderer` (`report-renderer.ts`) es el puerto; `src/infrastructure/pdf/` lo implementa con `jspdf` y `jspdf-autotable` (A4 vertical, fuentes estándar del PDF). La librería se carga dentro de `renderMinutesReportPdf` con `await Promise.all([import("jspdf"), import("jspdf-autotable")])`.
+
+**Dos orígenes del informe, el mismo constructor.**
+
+    consola (cliente): log --useMemo--> buildMinutesReport --+  (solo si view.next === "ended")
+    página del partido (servidor): matchReportFor            |
+      -> getMatchReport (miembro, partido archivado o no,    |
+         registro, plantilla, archivados, invitados)  -------+
+                                                             v
+    ReportButton -> useReportFile (identidad por contenido) --import()--> jsPDF --> File
+      «Compartir informe» (solo si canShare({ files })) -> navigator.share({ files })
+      «Descargar PDF» (siempre)                         -> <a download> + revocación del URL
+
+**Compartir.** El `File` se genera antes del toque (y de nuevo cuando cambia el informe) para que `navigator.share()` se llame dentro del gesto del usuario: generar después de pulsar perdería la activación transitoria. `AbortError` (el usuario cierra la hoja) no es un error y no descarga; cualquier otro fallo de `share()` cae a la descarga. Un informe distinto en contenido (una corrección tras el final) se vuelve a generar; uno igual en un objeto nuevo no. La página del partido (`partidos/[matchId]/page.tsx`) ejecuta `matchReportFor` junto a `matchFor` y muestra el informe de los partidos terminados, archivados o no; uno archivado sin terminar o sin empezar no tiene informe.
+
+**Sin conexión.** El fragmento de la librería se pide al generar el informe; guardarlo en caché para uso sin red es del paso 3.1.
 
 ## Sin conexión y sincronización (planificado)
 
@@ -90,15 +278,62 @@ El spike del paso 0.6 crea el adaptador aislado (`src/infrastructure/rfaf/`); la
 | Servicio | Navegador | Código de servidor | Dominio |
 |---|---|---|---|
 | RFAF (`www.rfaf.es`) | No | Sí, solo en importar y actualizar | No |
-| Supabase Auth | A definir en el paso 1.5 | Sí | No |
-| Supabase (datos) | Según RLS, a definir en el paso 1.5 | Sí | No |
-| Web Share API | Sí (informe PDF) | No | No |
+| Supabase Auth | No (el navegador no tiene cliente de Supabase, D-35) | Sí: inicio y cierre de sesión con la publicable; `auth.admin.*` solo con la clave secreta, desde un único módulo y tras comprobar el rol de administrador | No |
+| Supabase (datos) | No (D-35) | Sí, con la sesión de quien llama y RLS; nunca con la clave secreta | No |
+| Web Share API | Sí (informe PDF, `navigator.share` con archivo; descarga como alternativa) | No | No |
 
-## Acceso y roles (planificado)
+## Acceso y roles (paso 1.5)
 
-- Administrador: da acceso a mano; sin registro público (D-05).
-- Entrenadores: gestionan sus equipos y partidos; RLS por equipo.
-- Familias: sin cuenta; enlace `/familias/<token>` de solo lectura por equipo, con token largo, aleatorio y regenerable (D-07).
+Decisiones: D-05, D-18, D-23 y D-35. Todo el acceso a Supabase es de servidor: el navegador no tiene cliente.
+
+**Roles.**
+- Administrador del club: está en `app_private.club_admins`. Da de alta entrenadores a mano (sin registro público, sin correo: pone la contraseña inicial, de al menos 10 caracteres), cambia contraseñas, desactiva y reactiva entrenadores, crea equipos (formatos F7, F8 o F11) y asigna o quita entrenadores. No borra cuentas, no se desactiva a sí mismo ni a otro administrador y no cambia la contraseña de otro administrador. Puede ser también entrenador (los roles son compatibles).
+- Entrenador: tiene una cuenta propia y una fila en `memberships` por equipo. Ve solo sus equipos y su propia fila de membresía y de perfil. No edita su perfil ni su contraseña en este paso.
+- Familias: sin cuenta; enlace `/familias/<token>` de solo lectura por equipo, con token largo, aleatorio y regenerable (D-07). Fuera del modelo de este paso.
+
+**Tablas y políticas (RLS activa, `anon` sin permisos).**
+
+| Tabla | Entrenador | Administrador |
+|---|---|---|
+| `teams` | Lee sus equipos | Lee todos; inserta y actualiza |
+| `memberships` | Lee su propia fila | Lee todas; inserta y borra |
+| `profiles` | Lee su propia fila | Lee todas |
+| `app_private.club_admins` | Sin acceso (esquema no expuesto) | Sin acceso directo; lo lee `app_rls.is_club_admin()` |
+
+Borrar una cuenta de Auth elimina sus membresías y su perfil; borrar un equipo con membresías está restringido. Un disparador (`handle_new_user`) crea el perfil de cada cuenta nueva.
+
+**Funciones de RLS.** Viven en el esquema `app_rls` (`is_active`, `is_club_admin`, `is_team_member`, `club_admin_ids`): `security definer`, `search_path` vacío, `usage` y `execute` solo para `authenticated`. Ninguna política consulta su propia tabla (sin recursión). Las funciones exigen además que la cuenta no esté bloqueada (`banned_until`), porque un token de acceso emitido antes del bloqueo vale hasta una hora. `public.is_club_admin()` y `public.club_admin_ids()` son envoltorios `security invoker` para que el servidor sepa qué es la persona que llama.
+
+**Flujo.**
+
+1. `src/proxy.ts` renueva la cookie de sesión con `getClaims()` y redirige de forma optimista: sin sesión en `/equipos` o `/admin` va a `/entrar?next=…` (solo rutas relativas del mismo origen); con sesión en `/entrar` va a `/equipos`. No decide permisos.
+2. Las páginas y las Server Actions llaman a `@/composition`, que construye por petición el cliente de sesión (cookies `HttpOnly`, `Secure` en producción) y verifica a la persona con `getUser()` (consulta al servidor de Auth y ve los bloqueos al instante). Si el servidor de Auth ya no acepta la sesión, la página redirige a `/entrar?sesion=caducada` y el Proxy deja pasar exactamente esa marca para evitar un bucle de redirecciones.
+3. Los casos de uso de administración comprueban el rol antes de tocar ningún puerto. Los datos se escriben con la sesión de quien llama (RLS). La clave secreta solo se usa en `src/infrastructure/supabase/admin.ts` para `auth.admin.*` (crear usuario confirmado, cambiar contraseña, bloquear y desbloquear, listar), y la composición la crea una sola vez y solo cuando un administrador llega a un adaptador de cuentas.
+4. La base de datos decide siempre con RLS, aunque falle una comprobación anterior.
+
+**Primer administrador (arranque, una sola vez).** No hay interfaz para crear administradores. Sin ningún administrador no se puede dar de alta a nadie, así que se crea a mano:
+
+1. En el panel de Supabase del proyecto alojado, `Authentication → Users → Add user`: correo y contraseña de al menos 10 caracteres, con el correo marcado como confirmado. El disparador crea su perfil.
+2. En el `SQL Editor` del mismo proyecto, con el correo de esa cuenta en lugar del marcador:
+
+```sql
+insert into app_private.club_admins (user_id)
+select id
+from auth.users
+where email = '<correo-del-administrador>'
+on conflict (user_id) do nothing;
+```
+
+3. Comprobar que `select count(*) from app_private.club_admins;` devuelve 1 y entrar en `/entrar`: debe aparecer la administración en `/admin`.
+
+En local y en los e2e se usa la misma sentencia con el id de la cuenta (`adminBootstrapSql` en `tests/e2e/support/admin-bootstrap.ts`), ejecutada con `docker exec` contra `supabase_db_gestiona-equipo`.
+
+**Pasos manuales en producción (los hace la persona).**
+
+1. Supabase alojado, `Authentication`: desactivar el registro público (`Allow new users to sign up`) y fijar la longitud mínima de contraseña en 10. `config.toml` solo configura el stack local.
+2. Vercel: definir `SUPABASE_SECRET_KEY` como variable de entorno solo de servidor (sin prefijo `NEXT_PUBLIC_`), igual que `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY`. `.env.example` ya lleva los tres nombres, sin valores.
+3. Aplicar las migraciones al proyecto alojado (el flujo `migrations.yml` lo hace al fusionar en `main`).
+4. Crear el primer administrador con el SQL anterior.
 
 ## Base de datos local (paso 0.3)
 
@@ -109,11 +344,12 @@ El spike del paso 0.6 crea el adaptador aislado (`src/infrastructure/rfaf/`); la
 
 ## Integración continua (paso 0.4)
 
-- Flujo: `.github/workflows/ci.yml`, estándar de CI compartido con otros proyectos del usuario (D-26). Dos trabajos paralelos, `checks` y `e2e`, sin dependencia entre sí. Se ejecuta en `pull_request` y `push` a `main` y en `workflow_dispatch`, con permisos `contents: read` y cancelación de ejecuciones superadas.
+- Flujo: `.github/workflows/ci.yml`, estándar de CI compartido con otros proyectos del usuario (D-26). Tres trabajos paralelos, `checks`, `e2e` y `db` (este desde el paso 1.5), sin dependencia entre sí. Se ejecuta en `pull_request` y `push` a `main` y en `workflow_dispatch`, con permisos `contents: read` y cancelación de ejecuciones superadas.
 - `checks`, en orden: `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`.
-- `e2e`: instala Chromium con `playwright install --with-deps chromium` (con caché de `~/.cache/ms-playwright`), ejecuta `pnpm test:e2e` y, si falla, sube `test-results/` como artefacto. `playwright.config.ts` activa `retries: 2` y `trace: "on-first-retry"` en CI.
+- `e2e`: instala Chromium con `playwright install --with-deps chromium` (con caché de `~/.cache/ms-playwright`), arranca Supabase local (`pnpm db:start`), exporta sus variables con `scripts/local-supabase-env.ts`, ejecuta `pnpm test:e2e` y, si falla, sube `test-results/` como artefacto.
+- `db`: `pnpm db:start`, `pnpm test:db` (pgTAP con el CLI fijado) y, desde el paso 1.8, `pnpm test:integration` (suites de contrato de los adaptadores contra la pila local). `playwright.config.ts` activa `retries: 2` y `trace: "on-first-retry"` en CI.
 - Versiones: Node sale de `.nvmrc` y pnpm de `packageManager` en `package.json`; el flujo no repite ninguna.
-- Fuera de la CI: Supabase y Docker, y cualquier secreto.
+- La CI usa solo la pila local de Supabase que levanta en el propio trabajo (con Docker del ejecutor); no usa ningún secreto.
 - Guardia: `tests/infra/ci-workflow.test.ts` (con `tests/infra/helpers/workflow.ts`) comprueba el contrato del flujo sin red.
 
 ## Despliegue (paso 0.5)
@@ -125,6 +361,28 @@ El spike del paso 0.6 crea el adaptador aislado (`src/infrastructure/rfaf/`); la
 - `playwright.config.ts` usa `BASE_URL` (no vacío) como destino remoto y entonces no arranca servidor local; sin `BASE_URL` conserva el servidor local de siempre. Un `BASE_URL` vacío falla (`tests/e2e/support/e2e-target.ts`).
 - Guardias: `tests/infra/vercel-config.test.ts`, `smoke-workflow.test.ts`, `migrations-workflow.test.ts`, `workflows-security.test.ts` (invariantes de todos los flujos) y `no-secrets.test.ts`.
 
+## Copias de seguridad (paso 1.11)
+
+- Decisión: D-41. Procedimientos, configuración manual, custodia de claves y ensayos de restauración: [`docs/BACKUPS.md`](BACKUPS.md).
+- Flujo: `.github/workflows/backup.yml` (diario y `workflow_dispatch`, Environment `production`) instala dependencias y `age` y ejecuta un único paso, `pnpm exec tsx scripts/backup/main.ts`, que es el único con secretos. El paso:
+  1. escribe una fila en `app_private.backup_heartbeat` (actividad; omitida solo con la entrada `skip_keepalive`);
+  2. ejecuta `supabase db dump --remote` tres veces (roles, esquema, datos) en un directorio temporal de `RUNNER_TEMP`;
+  3. comprueba los volcados (no vacíos, `CREATE TABLE`, `COPY auth.users` y, con la escritura de actividad, la tabla y la fila de actividad);
+  4. crea el `tar.gz`, lo cifra con `age -R scripts/backup/recipients.txt` y comprueba la cabecera de `age`;
+  5. sube con `aws s3 cp` a Backblaze B2 en la UE (`https://s3.<región>.backblazeb2.com`, con `<región>` = `eu-central-NNN`, validada por el código) y verifica el tamaño con `head-object`;
+  6. añade el nombre del objeto y la fecha UTC al resumen del trabajo y borra el directorio temporal (siempre, también al fallar).
+- Estructura: `scripts/backup/backup-core.ts` (lógica pura: entorno, nombre del objeto, plan de órdenes como listas de argumentos, comprobaciones, resumen y redacción de secretos), `run-backup.ts` (cableado con efectos inyectados; `spawnSync` sin shell) y `main.ts` (entrada fina). Nada de esto toca la aplicación: es infraestructura y no pasa por las capas de `src/`.
+- Cualquier fallo deja la ejecución en rojo y GitHub avisa por correo. El trabajo nunca borra objetos: la retención de 30 días es una regla de ciclo de vida de B2 configurada a mano.
+
+| Secreto del Environment `production` | Qué es |
+|---|---|
+| `SUPABASE_BACKUP_DB_URL` | Cadena de conexión del *session pooler* (puerto 5432), con la contraseña codificada |
+| `B2_REGION` | Región de B2 (`eu-central-NNN`, p. ej. `eu-central-003`); forma el punto de acceso y se rechaza cualquier valor que no sea de la UE |
+| `B2_BUCKET` | Nombre del bucket privado de B2 |
+| `B2_KEY_ID` y `B2_APPLICATION_KEY` | Clave de aplicación de B2 limitada al bucket (leer, listar y escribir; sin borrar) |
+
+- Guardias: `tests/infra/backup-workflow.test.ts` (contrato del flujo y de los scripts, con mutaciones), `backup-heartbeat-migration.test.ts`, `backup-recipients.test.ts` (exactamente dos claves públicas `age1...`, ninguna privada), `workflows-security.test.ts` (los secretos solo en `migrations.yml` y `backup.yml`), `no-secrets.test.ts` (escanea `scripts/backup/**` y rechaza `AGE-SECRET-KEY-`) y la prueba pgTAP `16_backup_heartbeat.test.sql`.
+
 ## Secretos y datos personales
 
 - Las claves solo existen en el entorno del servidor y nunca usan el prefijo `NEXT_PUBLIC_`.
@@ -133,11 +391,12 @@ El spike del paso 0.6 crea el adaptador aislado (`src/infrastructure/rfaf/`); la
 | Variable (nuestro nombre) | Qué es | Origen en local |
 |---|---|---|
 | `SUPABASE_URL` | URL de la API del proyecto | `API_URL` |
-| `SUPABASE_PUBLISHABLE_KEY` | Clave publicable (`sb_publishable_...`), solo servidor hasta cerrar el paso 1.5 | `PUBLISHABLE_KEY` |
-| `SUPABASE_SECRET_KEY` | Clave secreta (`sb_secret_...`), nunca sale del servidor | `SECRET_KEY` |
+| `SUPABASE_PUBLISHABLE_KEY` | Clave publicable (`sb_publishable_...`); solo servidor (el navegador no tiene cliente, D-35) | `PUBLISHABLE_KEY` |
+| `SUPABASE_SECRET_KEY` | Clave secreta (`sb_secret_...`), nunca sale del servidor; la lee solo `src/infrastructure/supabase/admin.ts` | `SECRET_KEY` |
 
 `pnpm exec supabase status -o env` (CLI 3.5.0) imprime estos nombres: `ANON_KEY`, `API_URL`, `DB_URL`, `FUNCTIONS_URL`, `GRAPHQL_URL`, `JWT_SECRET`, `MAILPIT_URL`, `MCP_URL`, `PUBLISHABLE_KEY`, `REST_URL`, `SECRET_KEY`, `SERVICE_ROLE_KEY` y `STUDIO_URL`. Solo se copian a mano los tres de la tabla a `.env.local`; los valores no se escriben en documentos ni en el repositorio.
-- Datos de menores: campos mínimos y alojamiento en la UE (Supabase y funciones de Vercel). Fotos y documentos, bloqueados hasta cerrar D-17.
+- Los secretos de las copias de seguridad (tabla de la sección anterior) existen solo en el Environment `production` de GitHub, nunca en `.env.local`, `.env.example` ni en Vercel. Las claves privadas de `age` solo están en los gestores de contraseñas de los dos custodios.
+- Datos de menores: campos mínimos y alojamiento en la UE (Supabase y funciones de Vercel; las copias, en Backblaze B2 región UE, cifradas). Fotos y documentos, bloqueados hasta cerrar D-17.
 
 ## Abierto
 
@@ -145,11 +404,8 @@ Nada de esto está decidido. No se adelanta en ningún documento.
 
 | Tema | Se decide en |
 |---|---|
-| Acceso del navegador a Supabase (RLS, cliente o solo servidor) y cuentas de entrenadores (D-18) | Paso 1.5 |
 | Librería de PDF | Paso 1.10 |
 | Estrategia de caché del service worker | Paso 3.1 |
-| Raíz de composición (D-23): dónde `src/app/` ensambla los adaptadores sin importar `@/infrastructure` | Paso 1.5 |
 | Cache Components de Next.js (D-22, desactivado de momento) | Fase de familias |
-| Si limitar la UI a tipos del dominio es demasiado estricto para ayudas de formato (D-24) | Paso 1.6 |
 
 Ver también `docs/DECISIONS.md`.

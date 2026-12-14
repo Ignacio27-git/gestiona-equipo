@@ -97,4 +97,23 @@ describe("Magnet", () => {
 
     expect(onPress).toHaveBeenCalledTimes(1);
   });
+
+  test("a guest or player without a shirt number shows a dash and reads «sin dorsal»", () => {
+    render(<Magnet {...base} number={null} />);
+    expect(screen.getByText("–")).toHaveClass("type-magnet-number");
+    expect(screen.getByRole("button")).toHaveAccessibleName("Álex P., sin dorsal, 12 minutos, le faltan 4, en el campo");
+  });
+
+  test("a shirt number of 0 is a real dorsal, not a missing one", () => {
+    render(<Magnet {...base} number={0} />);
+    expect(screen.getByText("0")).toHaveClass("type-magnet-number");
+    expect(screen.getByRole("button")).toHaveAccessibleName(/dorsal 0/);
+  });
+
+  test("playerId is exposed as a data attribute so a drag can find the magnet under the pointer", () => {
+    const { rerender } = render(<Magnet {...base} playerId="p-1" />);
+    expect(screen.getByRole("button")).toHaveAttribute("data-player-id", "p-1");
+    rerender(<Magnet {...base} />);
+    expect(screen.getByRole("button")).not.toHaveAttribute("data-player-id");
+  });
 });

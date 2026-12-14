@@ -11,6 +11,7 @@ describe("secret detector (non-vacuous)", () => {
     ["publishable key", "key = sb_publishable_FAKEfixtureValueForTests_0000"],
     ["JWT", "token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.payload.sig"],
     ["non-empty key assignment", "SUPABASE_PUBLISHABLE_KEY=something"],
+    ["age private key", "AGE-SECRET-KEY-1QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ"],
   ])("flags a %s", (_name, text) => {
     expect(findSecretLeaks(text)).not.toEqual([]);
   });
@@ -18,6 +19,7 @@ describe("secret detector (non-vacuous)", () => {
   test.each([
     ["empty key assignment", "SUPABASE_SECRET_KEY="],
     ["prefix mention only", "the sb_publishable_ prefix"],
+    ["age public recipient", "age1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"],
     ["plain config", 'project_id = "gestiona-equipo"'],
   ])("does not flag %s", (_name, text) => {
     expect(findSecretLeaks(text)).toEqual([]);
@@ -35,7 +37,8 @@ describe("secret detector (non-vacuous)", () => {
 
 function scannedFiles(): string[] {
   const supabaseFiles = listRepoFiles("supabase").filter((file) => !file.startsWith("supabase/.temp/"));
-  return [".env.example", "package.json", "vercel.json", ...listWorkflows(), ...supabaseFiles];
+  const backupFiles = listRepoFiles("scripts/backup");
+  return [".env.example", "package.json", "vercel.json", ...listWorkflows(), ...supabaseFiles, ...backupFiles];
 }
 
 describe("tracked infra files carry no secrets", () => {

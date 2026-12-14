@@ -1,0 +1,45 @@
+name: Backup
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      skip_keepalive:
+        description: "Spike or first run only: skip the keep-alive write and the heartbeat checks"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Never cancel a running backup: overlapping runs queue instead.
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # GitHub Environment limited to main: the secrets below are not readable from other branches.
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: sudo apt-get update && sudo apt-get install -y age
+      # Secrets are scoped to this one step, never to install (third-party postinstall). All logic lives in scripts/backup.
+      - name: Run backup
+        env:
+          SUPABASE_BACKUP_DB_URL: ${{ secrets.SUPABASE_BACKUP_DB_URL }}
+          B2_REGION: ${{ secrets.B2_REGION }}
+          B2_BUCKET: ${{ secrets.B2_BUCKET }}
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
+          SKIP_KEEPALIVE: ${{ inputs.skip_keepalive }}
+        run: pnpm exec tsx scripts/backup/main.ts

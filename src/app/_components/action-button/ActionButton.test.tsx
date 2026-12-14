@@ -24,6 +24,16 @@ describe("ActionButton", () => {
     expect(button).toHaveClass("min-h-16", "min-w-16");
   });
 
+  test("keeps its label clear of the outline when sized to its text (hug): 12px of side padding", () => {
+    render(<ActionButton tone="outline" label="Recuperar" hug />);
+    expect(screen.getByRole("button", { name: "Recuperar" })).toHaveClass("px-3");
+  });
+
+  test("keeps the tight side padding of the thumb bar unless it hugs its text, so Gol rival fits on one line", () => {
+    render(<ActionButton tone="outline" label="Gol rival" />);
+    expect(screen.getByRole("button", { name: "Gol rival" })).not.toHaveClass("px-3");
+  });
+
   test("renders an optional icon before the label, hidden from assistive tech", () => {
     const { container } = render(<ActionButton tone="magnet" label="Gol" icon="ball" />);
     const svg = container.querySelector("svg");
@@ -58,5 +68,23 @@ describe("ActionButton", () => {
   test("is a plain button that never submits a form", () => {
     render(<ActionButton tone="outline" label="Gol rival" />);
     expect(screen.getByRole("button")).toHaveAttribute("type", "button");
+  });
+
+  test("is a plain button by default and a submit button inside a form when asked", () => {
+    const { rerender } = render(<ActionButton tone="primary" label="Enviar" />);
+    expect(screen.getByRole("button", { name: "Enviar" })).toHaveAttribute("type", "button");
+
+    rerender(
+      <form aria-label="Formulario">
+        <ActionButton tone="primary" label="Enviar" submit />
+      </form>,
+    );
+    expect(screen.getByRole("button", { name: "Enviar" })).toHaveAttribute("type", "submit");
+  });
+
+  test("can be named for assistive technology beyond its visible label, e.g. one Recuperar per player", () => {
+    render(<ActionButton tone="outline" label="Recuperar" ariaLabel="Recuperar a Paula" />);
+    expect(screen.getByRole("button", { name: "Recuperar a Paula" })).toHaveTextContent("Recuperar");
+    expect(screen.queryByRole("button", { name: "Recuperar" })).toBeNull();
   });
 });

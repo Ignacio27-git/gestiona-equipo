@@ -1,0 +1,72 @@
+export type FieldPath =
+  | "id"
+  | "name"
+  | "format"
+  | "playersOnField"
+  | "periods"
+  | "periodMinutes"
+  | "substitutions.reentry"
+  | "substitutions.maxSubstitutions"
+  | "kits"
+  | "kits.id"
+  | "kits.name"
+  | "kitId"
+  | "teamId"
+  | "matchId"
+  | "shirtNumber"
+  | "position"
+  | "eventId"
+  | "at"
+  | "targetId"
+  | "playerId"
+  | "scorer"
+  | "opponentOwnGoal"
+  | "minute"
+  | "minute.period"
+  | "minute.minute"
+  | "now"
+  | "opponent"
+  | "date"
+  | "time"
+  | "round"
+  | "competition"
+  | "isHome"
+  | "event"
+  | "type"
+  | "starters"
+  | "bench";
+
+export type ErrorCode =
+  | "required"
+  | "not-integer"
+  | "out-of-range"
+  | "not-boolean"
+  | "unknown-kind"
+  | "unknown-kit"
+  | "duplicate"
+  | "mismatch"
+  | "unknown-event"
+  | "not-voidable"
+  | "next-period-started"
+  | "mutually-exclusive"
+  | "match-not-started"
+  | "invalid-date"
+  | "invalid-time"
+  | "nonexistent-time"
+  | "unknown-player";
+
+/**
+ * A single validation failure; `min`/`max` are set for `out-of-range`.
+ * `kitId` says which kit a per-kit error is about; `index` is the position of
+ * a kit in the `createTeam` kits input. `eventId` names the match event an
+ * error is about (offending or referenced event).
+ */
+export interface FieldError {
+  readonly field: FieldPath;
+  readonly code: ErrorCode;
+  readonly min?: number;
+  readonly max?: number;
+  readonly kitId?: string;
+  readonly index?: number;
+  readonly eventId?: string;
+}

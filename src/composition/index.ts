@@ -1,0 +1,81 @@
+import "server-only";
+
+import { listMyTeams } from "@/application/access/list-my-teams";
+import { login, logout } from "@/application/access/login";
+import type { SignInError } from "@/application/access/ports";
+import type { TeamSummary } from "@/application/access/team-summary";
+import type { Viewer } from "@/application/access/viewer";
+import type { Result } from "@/domain/shared/result";
+
+import { createRequestAccess } from "./session";
+
+export type { SignInError, TeamSummary, Viewer };
+
+/** Who is making this request, verified with the Auth server; `null` means nobody. */
+export async function currentViewer(): Promise<Viewer | null> {
+  return (await createRequestAccess()).viewers.current();
+}
+
+/** The signed-in user's teams (memberships only, admins included); `unauthenticated` without a session. */
+export async function myTeams(): Promise<Result<TeamSummary[], "unauthenticated">> {
+  const access = await createRequestAccess();
+  return listMyTeams({ directory: access.directory }, await access.viewers.current());
+}
+
+export async function signInWithPassword(input: {
+  email: unknown;
+  password: unknown;
+}): Promise<Result<void, SignInError>> {
+  return login({ authenticator: (await createRequestAccess()).authenticator }, input);
+}
+
+export async function signOutCurrentUser(): Promise<void> {
+  await logout({ authenticator: (await createRequestAccess()).authenticator });
+}
+
+export {
+  assignCoachToTeam,
+  createCoachAccount,
+  createTeamFromPreset,
+  deactivateCoachAccount,
+  listAllTeams,
+  listCoachAccounts,
+  reactivateCoachAccount,
+  removeCoachFromTeam,
+  resetCoachAccountPassword,
+  teamAssignmentsFor,
+} from "./admin";
+
+export {
+  addKitToTeam,
+  archiveKitOfTeam,
+  archivePlayerOfSquad,
+  listTeamArchivedPlayers,
+  listTeamSquad,
+  movePlayerInSquad,
+  renameKitOfTeam,
+  restoreKitOfTeam,
+  restorePlayerOfSquad,
+  savePlayerToSquad,
+  saveTeamSettingsAs,
+  squadPlayerFor,
+  teamDetailsFor,
+} from "./team";
+export {
+  addGuestAs,
+  archiveMatchOf,
+  calendarFor,
+  liveMatchFor,
+  matchFor,
+  matchReportFor,
+  recordLiveEventAs,
+  restoreMatchOf,
+  saveMatchAs,
+} from "./match";
+export type { LiveMatchData } from "@/application/match/live-match";
+export type { LiveFailure, LiveResult } from "@/application/match/live-ports";
+export type { MinutesReport, MinutesReportResult } from "@/application/match/minutes-report";
+export type { CalendarView } from "@/application/match/list-calendar";
+export type { MatchView } from "@/application/match/get-match";
+export type { Squad, NumberClash, SavedPlayer } from "@/application/team/squad";
+export type { TeamDetails, TeamFailure, TeamResult } from "@/application/team/ports";

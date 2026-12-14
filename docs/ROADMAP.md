@@ -392,7 +392,7 @@ Al terminar esta fase un entrenador puede gestionar su equipo, registrar un part
 con conexión y compartir el informe de minutos. Antes de cargar datos reales de menores en
 producción tienen que estar hechos el acceso con RLS (1.5) y las copias de seguridad (1.11).
 
-## [ ] 1.1 · Equipo, formato y reglas de cambios
+## [x] 1.1 · Equipo, formato y reglas de cambios
 
 **Objetivo.** Modelo puro del equipo con su formato de partido y sus reglas de cambios
 (D-09, D-10).
@@ -400,15 +400,17 @@ producción tienen que estar hechos el acceso con RLS (1.5) y las copias de segu
 **Cambio SDD.** `team-domain`
 
 **Entregables.**
-- Formato (jugadores en el campo, periodos, duración) con sugerencias F7 y F11.
-- Reglas de cambios (reentrada, máximo) con sus valores por defecto.
+- Formato (jugadores en el campo, periodos, duración) con sugerencias F7, F8 y F11, validado con límites (1–11 jugadores, 1–4 periodos, 1–60 minutos).
+- Reglas de cambios (reentrada, máximo) con sus valores por defecto; el límite puede ser ilimitado, un máximo o «sin fijar».
+- Equipo con nombre (máximo 60 caracteres) y formato explícito, sin formato por defecto; renombrar y cambiar el formato devuelven un equipo nuevo.
+- `resolveMatchFormat`: instantánea del formato de un partido (formato del equipo más cambios puntuales) para que el paso 1.7 la guarde.
 - Tests unitarios del dominio.
 
 **Depende de.** 0.2.
 
 **Revisar.**
 - Ejecutar `pnpm test` y ver en verde los tests del dominio del equipo.
-- Leer los nombres de los tests y confirmar los valores por defecto de F7 y F11.
+- Leer los nombres de los tests y confirmar los valores por defecto de F7, F8 y F11.
 - Comprobar que `src/domain/` no importa React, Next.js ni Supabase.
 
 **Prompt de arranque.**
@@ -419,18 +421,24 @@ Paso 1.1 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de
 Es el primer paso de la Fase 1: trabaja en una rama nueva de fase, feature-1-core.
 Objetivo: modelo puro del equipo con su formato de partido y sus reglas de cambios (D-09, D-10).
 Entregables: formato configurable (jugadores en el campo, periodos, duración) con sugerencias
-F7 = 7 jugadores 2×30' y F11 = 11 jugadores 2×45', modificable por partido; reglas de cambios
-(reentrada sí/no, máximo o ilimitado) con valores por defecto F7 (reentrada, ilimitados) y F11
-(sin reentrada, límite del entrenador). Dominio en TypeScript puro, sin dependencias externas.
+F7 = 7 jugadores 2×30', F8 = 8 jugadores 2×30' y F11 = 11 jugadores 2×45', modificable por partido
+(instantánea con resolveMatchFormat); reglas de cambios (reentrada sí/no, máximo o ilimitado) con
+valores por defecto F7 y F8 (reentrada, ilimitados) y F11 (sin reentrada, límite del entrenador sin
+fijar). Dominio en TypeScript puro, sin dependencias externas.
 Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
 ```
 
 **Notas:**
+- Cambio SDD `team-domain` implementado en `src/domain/team/` y `src/domain/shared/` (`Result` y `deepFreeze`). Los errores del dominio son valores (`Result`), nunca excepciones.
+- El formato del equipo es obligatorio al crearlo (lo elige el administrador del club); no hay formato por defecto. Los presets F7, F8 y F11 son solo sugerencias congeladas.
+- F8 se añadió a los presets además de los F7 y F11 del plan original (ver D-31).
+- `resolveMatchFormat` devuelve una instantánea congelada; guardarla con el partido es trabajo del paso 1.7.
+- Cambio SDD `team-domain` archivado. Verificación: PASS WITH WARNINGS, 0 críticos, 38/38 escenarios conformes y 116 tests del dominio en verde. Seguimiento en un cambio aparte: añadir `.gitattributes` con `eol=lf` para `DESIGN.md`, porque el test `src/app/globals.contrast.test.ts` falla en Windows cuando `core.autocrlf` deja ese archivo con CRLF (fallo previo y ambiental, reproducido en `main`).
 
 ---
 
-## [ ] 1.2 · Jugadores, dorsales e invitados
+## [x] 1.2 · Jugadores, dorsales e invitados
 
 **Objetivo.** Modelo puro del jugador con dorsal por equipación e invitados por partido
 (D-08).
@@ -438,8 +446,9 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 **Cambio SDD.** `player-domain`
 
 **Entregables.**
-- Jugador con nombre obligatorio y dorsal por equipación; sin posiciones.
-- Invitado ligado a un único partido.
+- Equipaciones en el equipo (al menos una; añadir, renombrar y quitar), con dorsales que se podan al quitar una.
+- Jugador con nombre obligatorio y dorsal opcional (1–99) por equipación; sin posiciones.
+- Invitado ligado a un único partido, sin equipo.
 
 **Depende de.** 1.1.
 
@@ -454,18 +463,25 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 /gentle-sdd-new player-domain
 Paso 1.2 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
 Objetivo: modelo puro del jugador con dorsal por equipación e invitados por partido (D-08).
-Entregables: jugador con nombre obligatorio y un dorsal por cada equipación del equipo, sin
-posiciones; jugador invitado (de otro equipo) ligado a un único partido. Sin foto ni ficha
+Entregables: equipaciones en el equipo (al menos una; `createTeam` las exige); jugador con nombre
+obligatorio y un dorsal opcional por cada equipación del equipo, sin posiciones; jugador invitado
+(de otro equipo) ligado a un único partido. Sin foto ni ficha
 federativa (D-17 abierta). Datos de menores: solo los campos imprescindibles.
 Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
 ```
 
 **Notas:**
+- Cambio SDD `player-domain` implementado en `src/domain/player/` y `src/domain/team/kit.ts`, en la rama `feature-1-core` (7 commits por unidad de trabajo). Decisión: D-32.
+- Entregables del dominio: equipaciones en el equipo (`Team.kits`, `addKit`, `renameKit`, `removeKit`), jugador con dorsal opcional por equipación (1–99, no único), poda atómica de dorsales al quitar una equipación (`removeKitAndPrune`) e invitados de un solo partido sin equipo.
+- `createTeam` ahora exige `kits` (cambio incompatible respecto al 1.1; sin consumidores externos). El modelo de errores pasó a `src/domain/shared/field-error.ts` y los ayudantes de texto a `src/domain/shared/text-fields.ts`.
+- Tests: 266 del dominio en verde (771 en total con `pnpm test`); `pnpm lint`, `pnpm typecheck` y `pnpm build` en verde. Cada operación se probó antes de escribirse (Strict TDD).
+- Los nombres de equipación son únicos en el equipo sin distinguir mayúsculas (decisión del usuario tras el diseño; ver D-32).
+- Cambio SDD `player-domain` archivado. Verificación: PASS WITH WARNINGS, 0 críticos, 266 tests del dominio en verde (771 en total). Avisos: los nombres de algunas funciones difieren del texto del spec (se siguió el diseño).
 
 ---
 
-## [ ] 1.3 · Motor de minutos basado en eventos
+## [x] 1.3 · Motor de minutos basado en eventos
 
 **Objetivo.** Derivar reloj, intervalos y minutos a partir de los eventos del partido
 (D-11).
@@ -503,10 +519,20 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 ```
 
 **Notas:**
+- Cambio SDD `match-events` implementado en `src/domain/match/`, `src/application/match/` y `src/infrastructure/memory/`, en la rama `feature-1-core` (9 commits de código por unidad de trabajo y 3 de documentación, sin subir). Decisión: D-33.
+- Entregables: eventos que solo se añaden con anulaciones (`void`), orden canónico y reloj por periodo calculado desde instantes recibidos como datos, con deshacer fin de periodo; minutos por jugador solo con el reloj en marcha, orden de menos a más tiempo y reparto equitativo (`fairShareSeconds`); avisos de las reglas de cambios que nunca bloquean; `checkAppend` y `projectMatch`; puerto `MatchEventStore` con su suite de contrato y el caso de uso `recordMatchEvent` (que entra en este paso y no en el 1.7).
+- El dominio solo devuelve errores al añadir un evento imposible (`checkAppend`); la proyección nunca falla con un registro estructuralmente válido y convierte lo que ya esté guardado y no cumpla una regla en avisos (`void-ignored`, `lineup-after-start`).
+- El adaptador en memoria vive en `src/infrastructure/memory/` y no en `application` (ver el registro de desviaciones). Una excepción acotada de ESLint deja que los tests de `src/application/**` lo importen.
+- Interpretaciones del diseño que se fijaron al aplicar: el aviso `reentry` solo salta cuando el formato tiene `reentry === false`; un jugador quitado de la convocatoria que ya jugó conserva sus minutos; el aviso `period-over-duration` usa el id del evento `period-started` de ese periodo.
+- Los avisos `max-substitutions` solo existen en modo `limited` (D-31). Con 0 convocados el reparto equitativo es 0.
+- Tests: 935 en total con `pnpm test`; `pnpm lint` y `pnpm typecheck` en verde. Cada comportamiento se probó antes de escribirse (Strict TDD) con al menos dos casos; el partido completo (dos periodos, una pausa y tres cambios) se comprueba contra segundos calculados a mano.
+- Cambio SDD `match-events` archivado. Verificación: PASS WITH WARNINGS, 0 críticos; 74 ficheros y 935 tests en verde, y `pnpm lint`, `pnpm typecheck` y `pnpm build` con código de salida 0 en `e381a71`.
+- Remediación tras la primera verificación (commit `e381a71`, solo tests): los tests de las tareas 1.1 y 8.3 pasan a demostrar que fallan con mutaciones del código. La primera verificación se dio por fallida por un error de proceso (el informe tenía valores de muestra; el código estaba bien); con autorización del usuario se reinició su registro y se repitió sobre `e381a71`. La especificación se reformateó con encabezados `### Requirement:` y `#### Scenario:` sin cambiar su contenido.
+- Aviso que queda abierto: la evidencia RED de las demás tareas la declaró la aplicación y no se volvió a observar en la verificación.
 
 ---
 
-## [ ] 1.4 · Goles y marcador
+## [x] 1.4 · Goles y marcador
 
 **Objetivo.** Goles propios y del rival y marcador derivado (D-13).
 
@@ -534,10 +560,18 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 ```
 
 **Notas:**
+- Cambio SDD `goals` implementado en `src/domain/match/` (con una prueba nueva en `src/application/match/`), en la rama `feature-1-core`: 4 commits de código por unidad de trabajo y 3 de documentación, sin subir. Decisión: D-34.
+- Entregables: eventos `goal-scored` (goleador, también invitados, o gol en propia puerta del rival) y `opponent-goal-scored` (solo minuto), ambos anulables; `projectMatch` devuelve `score` y `goals` derivados de los eventos, nunca guardados, sin asistencias ni cuenta por jugador. Minuto calculado sin tope (reloj parado en 25:00 da 26) o manual, que manda sin avisar si difiere.
+- `checkAppend` rechaza la atribución rota, el `minute` mal formado y el gol anterior al inicio del partido (`match-not-started`); la proyección avisa de lo demás (`clock-not-running`, `scorer-not-on-field`, `manual-minute-period`) y es total con registros guardados rotos (`goal-before-start` y `goal-ignored` ignoran el gol; `manual-minute-ignored` lo cuenta con el minuto calculado).
+- Interpretaciones del diseño que se fijaron al aplicar: el aviso `scorer-not-on-field` solo lleva el `eventId` (el diseño, que prevalece sobre la especificación, lo deja sin carga); un indicador `opponentOwnGoal` guardado que no sea booleano se trata como atribución rota; los goles se ordenan por instante y, en empate, por `sequence`.
+- Tests: 1001 en total con `pnpm test` (66 nuevos); `pnpm lint` y `pnpm typecheck` en verde. Cada comportamiento se probó antes de escribirse (Strict TDD). Los casos de gol guardado inválido se construyen directamente en el registro, porque `checkAppend` los hace inalcanzables.
+- Cambio SDD `goals` archivado. Verificación: PASS WITH WARNINGS, 0 críticos; 1001 tests en verde (935 antes del cambio), y `pnpm lint`, `pnpm typecheck` y `pnpm build` con código de salida 0 en `38a2d7e`. Las especificaciones principales quedan en Engram como `sdd/specs/match-events` y `sdd/specs/match-goals`, con la reconciliación del diseño aplicada.
+- Avisos que quedan abiertos (no son defectos): el escenario G2 (`at` no entero en un gol) solo lo cubre la validación común, sin prueba propia con un gol; y las pruebas de proyección de las tareas 3.5, 3.6 y 4.1 pasaron al llegar, sin fase RED observada.
+- Pendiente (resuelto en el paso 1.8): el marcador no valida que el goleador sea del equipo o un invitado del partido; el validador existe desde el 1.8 en `src/application/match/participants.ts` (D-38) y lo usará el paso 1.9.
 
 ---
 
-## [ ] 1.5 · Acceso, roles y multiequipo
+## [x] 1.5 · Acceso, roles y multiequipo
 
 **Objetivo.** Auth de Supabase sin registro público, roles y aislamiento por equipo
 (D-05).
@@ -571,10 +605,26 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 ```
 
 **Notas:**
+- Cambio SDD `auth-teams` implementado en `feature-1-core` (un PR con `size:exception`, tres grupos de commits por rebanada, sin subir). Rebanadas 1 (esquema, RLS, pgTAP y CI), 2 (cliente de servidor, composición, Proxy, inicio de sesión y mis equipos) y 3 (administración) y fase 4 (documentación y verificación final) aplicadas. Decisiones: D-35 (acceso, roles y aislamiento por equipo), D-23 (raíz de composición, cerrada) y enmienda de D-26 (la CI pasa a `checks`, `e2e` y `db`); D-18 ya estaba cerrada.
+- Verificaciones de la fase 0 (2026-12-10, contra la pila local de Supabase y la documentación instalada): (0.1) `@supabase/ssr` 0.12 usa `createServerClient` con `cookies: { getAll, setAll(cookiesToSet, headers) }` y su README refresca la sesión con `getClaims()` antes de adjuntar las cookies a la respuesta; el Proxy de Next 16 usa el entorno Node.js por defecto y la documentación recomienda `server-only` en los módulos de servidor, así que el import en el bundle del Proxy se comprobará al implementar la tarea 2.4. (0.2) `auth.admin.updateUserById` con `ban_duration: '876000h'` bloquea el inicio de sesión (`user_banned`) y el refresco de un token existente; con `'none'` se reactiva (`banned_until` vuelve a vacío); cambiar la contraseña por el endpoint de administración revoca los refresh tokens existentes (`refresh_token_not_found`), así que no hace falta `auth.admin.signOut` y no hay desviación. El access token ya emitido sigue siendo válido hasta 1 h, por eso las funciones auxiliares de RLS comprueban además `banned_until`. (0.3) `supabase test db` (CLI 3.5) ejecuta pgTAP 1.3.3 contra la pila local; el contenedor de la base es `supabase_db_gestiona-equipo`.
+- Desviación del diseño de la propuesta: las funciones auxiliares de RLS viven en un esquema nuevo `app_rls` (no en `app_private`), con `usage` y `execute` solo para `authenticated`, para mantener D-25 intacto (`app_private` sigue sin ningún grant a roles de la API; lo comprueba un test estático sobre todas las migraciones).
+- Rebanada 1: migración `20261210160000_auth_teams.sql` (tablas `teams`, `memberships`, `profiles`, `app_private.club_admins`, disparador `handle_new_user`, políticas por equipo; borrar un equipo con membresías está restringido y borrar un usuario de Auth elimina en cascada membresías y perfil), 6 archivos pgTAP en `supabase/tests/database/` (97 aserciones), `pnpm test:db`, trabajo `db` en CI (D-26 ampliado: `checks`, `e2e`, `db`; el trabajo `e2e` pasa a 25 min y arranca Supabase local), `scripts/local-supabase-env.ts` y `minimum_password_length = 10` en `supabase/config.toml`.
+- Rebanada 2 (2026-12-10): clientes de Supabase solo de servidor (`src/infrastructure/supabase/*`, todos con `import "server-only"`), raíz de composición `src/composition/` (cierra D-23 en código; la decisión se registra en la fase 4), casos de uso de acceso en `src/application/access/` con adaptador en memoria, `src/proxy.ts`, pantallas `/entrar` (inicio y cierre de sesión) y `/equipos` (mis equipos con estado vacío) y `tests/e2e/auth.spec.ts`. Resultado de la verificación pendiente de la fase 0: `server-only` se importa sin problema en el bundle del Proxy (`pnpm build` compila y el e2e ejecuta el Proxy real).
+- Desviaciones de la rebanada 2: (a) el `matcher` del Proxy es estrecho (`/entrar`, `/equipos/:path*`, `/admin/:path*`) en lugar de «todo menos estáticos»: `/` y `/muestrario` quedan fuera del Proxy y la prueba de humo desplegada no depende de Supabase; (b) las cookies de sesión van `HttpOnly` (y `Secure` en producción) porque el navegador no tiene cliente de Supabase; (c) la verificación de sesión en páginas usa `getUser()` y no `getClaims()`, para ver los bloqueos al instante; el Proxy sí usa `getClaims()`; (d) `signOut` es de ámbito `local` (cerrar sesión en un móvil no la cierra en el resto); (e) `ActionButton` gana la propiedad `submit` y se añade `TextField` como componente de formulario.
+- Los e2e con autenticación crean y banean cuentas ficticias con la clave secreta, así que `tests/e2e/support/supabase-env.ts` se niega a ejecutarse contra un proyecto que no sea local; en local, `playwright.config.ts` pasa al servidor las tres variables de la pila local (no las de `.env.local`). La comprobación visual de `/entrar` y `/equipos` se hizo con capturas de Playwright a 390 px en tema claro y oscuro (el MCP de Playwright no estaba disponible en la sesión de implementación).
+- Rebanada 3 (2026-12-10): administración del club. Casos de uso en `src/application/access/{coach-accounts,team-admin,admin-guard,admin-ports,format-options}.ts` (cada uno comprueba el rol antes de tocar un puerto y convierte cualquier error del backend en `unavailable`, sin texto del proveedor), adaptadores `src/infrastructure/supabase/{admin,coach-accounts,memberships,team-catalog}.ts` (`admin.ts` es el único módulo que lee `SUPABASE_SECRET_KEY`; lo comprueba `tests/architecture/secret-key.test.ts`), cableado en `src/composition/admin.ts` (el cliente de clave secreta se crea una sola vez y solo cuando una petición de un administrador llega al adaptador de cuentas) y pantallas bajo `/admin`: `/admin/entrenadores` (lista con las cuentas desactivadas marcadas), `/admin/entrenadores/nuevo`, `/admin/entrenadores/[userId]` (cambiar contraseña, desactivar o reactivar), `/admin/equipos`, `/admin/equipos/nuevo` (formato F7, F8 o F11 validado con `validateMatchFormat`) y `/admin/equipos/[teamId]` (asignar y quitar entrenadores). `tests/e2e/admin.spec.ts` cubre S-CA-5, 6, 9, 10 y 16 contra la pila local; `globalSetup` crea el administrador ficticio y lo promueve con el SQL de arranque documentado a través de `docker exec`.
+- Desviaciones de la rebanada 3: (a) nueva migración `20261210180000_admin_directory.sql` con `app_rls.club_admin_ids()` y su envoltorio `public.club_admin_ids()` (`security invoker`, solo `authenticated`; devuelve los administradores únicamente a un administrador activo): sin ella el servidor no podía saber si otra cuenta es administrador y, por tanto, no podía impedir desactivarla; `04_anon` pasa de tres a cuatro funciones en `app_rls` y se añade `07_admin_directory.test.sql`; (b) el administrador tampoco puede cambiar la contraseña de otra cuenta de administrador (el diseño solo hablaba de desactivar): evita que un administrador tome la cuenta de otro; (c) la lista de `/admin/entrenadores` incluye también las cuentas de administrador (marcadas), no solo las de entrenadores; (d) tras un error o un aviso, las acciones simples (desactivar, reactivar, asignar, quitar) redirigen con un código corto en la URL (`?aviso=`, `?error=`) que solo se traduce a texto si está en una lista cerrada; (e) las páginas de datos se apoyan en la comprobación del propio caso de uso y las que no leen datos (`/nuevo`) y el layout llaman a `requireAdmin()`, porque un layout no se vuelve a ejecutar en la navegación del cliente.
+- Fallo encontrado por el e2e y corregido en esta rebanada: con la sesión de un entrenador revocada (cambio de contraseña o desactivación) el Proxy, que solo verifica el access token en local, seguía viendo al visitante como autenticado y la página, que consulta al servidor de Auth, lo mandaba a `/entrar`: bucle de redirecciones hasta que caducaba el token (hasta 1 h). Ahora las páginas redirigen a `/entrar?sesion=caducada`, el Proxy deja ver el inicio de sesión con esa marca exacta y la pantalla explica que la sesión ha caducado.
+- Cada inicio de sesión cuenta para el límite de GoTrue (30 por 5 minutos por IP): `admin.spec.ts` hace 8 y reutiliza contextos de navegador para no agotarlo.
+- Cierre del paso (fase 4, 2026-12-10). Documentos actualizados: `docs/DECISIONS.md` (D-35, D-23 pasa a «Tomadas», enmienda de D-26), `docs/ARCHITECTURE.md` (acceso y roles, capas, mapa de carpetas, SQL del primer administrador, CI y tabla «Abierto») y `docs/DESIGN-ROADMAP.md` (componentes nuevos). `.env.example` ya lleva los tres nombres de variables (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`) y no cambia.
+- Revisión visual con el MCP de Playwright (hecha por el orquestador) a 390 px en tema claro y oscuro sobre todas las pantallas de administración: `AdminNav` desbordaba la pantalla y se corrigió en `1f9de15`.
+- Cuestiones menores abiertas (no bloquean el paso): falta `favicon.ico` (el 404 ya existía antes de este paso); el e2e deja cuentas bloqueadas `baja-*` en la base local en cada ejecución; Chrome muestra un aviso detallado por no haber un campo de usuario en el formulario de cambio de contraseña.
+- **Pasos manuales en producción (los hace la persona, antes de usar la administración desplegada):** (1) en el panel de Supabase alojado, `Authentication`: desactivar el registro público y fijar la longitud mínima de contraseña en 10 (`config.toml` solo vale en local); (2) en Vercel, añadir `SUPABASE_SECRET_KEY` como variable de entorno solo de servidor; (3) aplicar las migraciones (`migrations.yml` lo hace al fusionar en `main`); (4) crear el primer administrador con el SQL de `docs/ARCHITECTURE.md` (sección «Acceso y roles»). Añadir también el comprobante `db` a las reglas de protección de `main` (D-26).
+- Verificación final de la fase 4 (2026-12-10): `pnpm lint`, `pnpm typecheck` y `pnpm build` con código de salida 0; `pnpm test` 127 archivos y 1323 tests en verde; `pnpm test:db` 7 archivos y 108 aserciones pgTAP en verde; `pnpm test:e2e` 35 de 35 en verde contra la pila local de Supabase.
 
 ---
 
-## [ ] 1.6 · Gestión de equipos y plantilla
+## [x] 1.6 · Gestión de equipos y plantilla
 
 **Objetivo.** Primera interfaz: crear equipos, configurar formato y reglas y gestionar
 jugadores.
@@ -583,6 +633,7 @@ jugadores.
 
 **Entregables.**
 - Pantallas de equipo y plantilla con persistencia en Supabase.
+- Equipaciones (añadir, renombrar, archivar y recuperar), posición opcional del jugador, orden de la plantilla (manual, por posición o por dorsal, recordado en el dispositivo) y archivo con recuperación (D-36; amplía D-08).
 - Comprobación visual con el MCP de Playwright.
 
 **Depende de.** 1.2, 1.5, D.1, D.2.
@@ -600,18 +651,32 @@ Paso 1.6 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de
 Antes de nada, comprueba que D.1 y D.2 están hechos en docs/DESIGN-ROADMAP.md; si no, para y avísame.
 Objetivo: primera interfaz para crear equipos, configurar formato y reglas de cambios y
 gestionar la plantilla (D-08, D-09, D-10).
-Entregables: pantallas de equipo y plantilla (dorsal por equipación) con persistencia en
-Supabase y RLS de 1.5. La interfaz usa el sistema de diseño de D.2, primero el móvil, y se
-comprueba con el MCP de Playwright en tema claro y oscuro y en anchos de móvil y escritorio.
+Entregables: pantallas de equipo y plantilla (dorsal por equipación, posición opcional, orden
+recordado en el dispositivo, archivo y recuperación de jugadores y equipaciones) con
+persistencia en Supabase y RLS de 1.5. La interfaz usa el sistema de diseño de D.2, primero el
+móvil, y se comprueba con el MCP de Playwright en tema claro y oscuro y en anchos de móvil y
+escritorio.
 Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
 ```
 
 **Notas:**
+- Cambio SDD `team-management` implementado en `feature-1-core` (un PR con `size:exception`, tres grupos de commits por unidad de trabajo, sin subir). El paso **sigue en `[ ]`**: pasa a `[x]` cuando el cambio esté archivado. Decisiones: D-36 (datos, permisos, archivo, recuperación y orden recordado), enmienda de D-08 (posición opcional), cierre de D-24 (la interfaz recibe los valores del dominio por `src/application/team/presentation.ts`) y enmienda de D-32 (desaparece la poda de dorsales).
+- Respuestas del usuario durante el diseño (2026-12-10): el administrador edita las plantillas de todos los equipos; archivar es reversible y la pantalla de recuperación entra en este paso; posiciones PT, DEF, MED y DEL; orden manual por defecto y el último orden elegido se recuerda por dispositivo (cookie `squad-sort`, sin guardarlo en la cuenta); el dorsal repetido avisa y no bloquea; el equipo nace con su primera equipación y un equipo anterior sin equipaciones recibe un aviso permanente.
+- Unidad 1 (`e630a47`..`e5c8cd5`, 8 commits): migración `20261211090000_team_squad.sql` (tablas `kits`, `players` y `player_kit_numbers` con RLS, cuatro funciones `security invoker`), pgTAP 08, 09 y 10, dominio (posición, `sortSquad`, `moveInOrder`, `numberClashes`, `archiveKit`), capa `src/application/team/`, almacenes de Supabase y en memoria, y cableado en `src/composition/team.ts`.
+- Unidad 2 (`67b3ba3`..`39ea7b6`, 4 commits): campos de formulario compartidos, alta de equipo con la primera equipación, página del equipo con sus equipaciones, pantalla `/formato` solo para administradores y «Archivados» con «Recuperar» para equipaciones.
+- Unidad 3 (`ddeef63`..`fc4e672` y el commit de documentación): plantilla (`/equipos/[teamId]/plantilla`, `nuevo` y `[playerId]`) con orden recordado, «Subir» y «Bajar», aviso de dorsal repetido y «Archivados» con «Recuperar» para jugadores; `tests/e2e/team-management.spec.ts` (8 pruebas: flujo del entrenador, orden recordado tras recargar, archivar y recuperar, `/formato` denegado a un entrenador, 404 de otro equipo, y tamaño de objetivos y desbordamiento en 390 y 1440 px, claro y oscuro).
+- Desviaciones y detalles de la unidad 2: (a) se añade el renombrado de equipaciones, que la lista de tareas no pedía de forma explícita; (b) `PresetField` pasa a `ChoiceField` en `src/app/_components/` y `FormMessage` se promueve a componente compartido; (c) las pantallas del equipo usan formularios de componente de servidor con redirección tras el envío (sin `useActionState`): un único código cerrado en `?error=` (el primer error) y valores no conservados tras un rechazo (la página recarga los guardados); los códigos viven en `src/app/equipos/[teamId]/_messages.ts`; (d) un entrenador que abre `/formato` no llega a leer nada: vuelve al equipo con `?error=sin-permiso`, un identificador mal formado da 404; (e) la confirmación de archivar una equipación vive en la URL (`?confirmar=archivar&equipacion=<id>`) y solo se ofrece si hay más de una activa (con una sola, el texto «Es la única equipación activa: no se puede archivar.»); (f) la nota de `/formato` es fija: «Los partidos ya creados conservan el formato con el que se crearon.»; (g) la página `/admin/equipos/[teamId]` gana enlaces a Plantilla, Formato y reglas y Equipaciones, y cada equipo de `TeamList` enlaza a `/equipos/{id}`; (h) el muestrario gana la sección «Campos de formulario».
+- Desviaciones y detalles de la unidad 3: (a) `ActionButton` gana `ariaLabel` para que cada «Recuperar» de una lista tenga nombre propio; (b) los códigos nuevos son `jugador-nombre-obligatorio`, `jugador-nombre-largo`, `posicion-invalida`, `dorsal-invalido` y el aviso `dorsal-repetido` (`failureCode` recibe el sujeto: equipo o jugador, porque el campo `name` vale para los dos); (c) archivar un jugador es directo (sin confirmación) porque es reversible; (d) los botones de la plantilla miden 56 px; (e) el e2e de la plantilla se escribió después de las pantallas (las páginas ya tenían pruebas unitarias en rojo antes de implementarlas): no hay RED del e2e, que pasó a la primera.
+- Tarea 3.8 (comprobación visual con el MCP de Playwright, 390 y 1440 px, claro y oscuro, de `NumberField`, el selector de límite, `SquadRow` y las cuatro pantallas): hecha por el orquestador el 2026-12-10. Encontró cuatro defectos visuales menores (margen lateral de los botones ajustados al texto, columna de dorsal de ancho variable, grupos de orden sin título visible y sangría de la pista del interruptor), corregidos en `b5b997a` con la opción `hug` de `ActionButton`, el ancho fijo del dorsal y leyendas visibles; las capturas se repitieron y los resultados están en `docs/DESIGN-ROADMAP.md` (commit `6a81b81`). La parte automática (desbordamiento y tamaño de objetivos) está en el e2e.
+- Verificación final (2026-12-10, `sdd-verify`: PASS con avisos, sin críticos): `pnpm lint` y `pnpm typecheck` limpios; `pnpm test` 157 archivos y 1564 tests en verde; `pnpm test:e2e` 43 de 43 en verde contra la pila local; `pnpm test:db` 10 archivos y 167 aserciones pgTAP en verde. Una ejecución completa previa de `pnpm test` falló una vez en `layer-boundaries.test.ts` («domain cannot import react») y pasó al repetirla: inestable con carga.
+- Tamaño: el cambio entero (unidades 1 a 3 y las correcciones visuales) añade unas 6200 líneas y borra unas 170 en 118 archivos, casi todo pruebas, pgTAP y especificaciones. Ver el registro de desviaciones.
+- Documentos actualizados en la unidad 3: `docs/ROADMAP.md` (esta nota, el alcance y el prompt del paso, y el registro de desviaciones), `docs/DECISIONS.md` (D-08 enmendada, D-24 cerrada, D-32 enmendada, D-36 nueva e índice), `docs/ARCHITECTURE.md` (capa `application/team`, almacenes, funciones, rutas y mapa de carpetas) y `docs/DESIGN-ROADMAP.md` (componentes nuevos, desviaciones y resultados de la revisión visual con el MCP de Playwright).
+- Cambio SDD `team-management` archivado el 2026-12-10.
 
 ---
 
-## [ ] 1.7 · Partidos y calendario manual
+## [x] 1.7 · Partidos y calendario manual
 
 **Objetivo.** Crear partidos a mano (rival, fecha, local/visitante, equipación) y ver el
 calendario.
@@ -621,6 +686,7 @@ calendario.
 **Entregables.**
 - Calendario del equipo con partidos próximos y jugados.
 - Formato del partido heredado del equipo y modificable.
+- Hora de inicio opcional en hora de Madrid, equipación opcional, jornada y competición opcionales, y archivo con recuperación (D-37).
 
 **Depende de.** 1.6.
 
@@ -636,7 +702,8 @@ calendario.
 Paso 1.7 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
 Objetivo: crear partidos a mano y ver el calendario del equipo.
 Entregables: partido con rival, fecha, local o visitante y equipación; formato heredado del
-equipo y modificable en el partido (D-09); calendario con partidos próximos y jugados. El
+equipo y modificable en el partido (D-09); calendario con partidos próximos y jugados; hora
+opcional en hora de Madrid, jornada y competición opcionales, y archivo con recuperación. El
 modelo no depende de la RFAF: el importador (Fase 2) solo será otra fuente (D-04).
 Comprobación visual con el MCP de Playwright en móvil y escritorio.
 Pregunta antes de decidir cualquier cosa abierta.
@@ -644,19 +711,33 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 ```
 
 **Notas:**
+- Cambio SDD `match-calendar` implementado en `feature-1-core` (un PR con `size:exception`, 10 commits de código por unidad de trabajo más los de documentación, sin subir). El paso **sigue en `[ ]`**: pasa a `[x]` cuando el cambio esté archivado. Decisión: D-37 (modelo del partido, hora de Madrid, formato congelado, equipación, archivo y permisos).
+- Respuestas del usuario (2026-12-10): equipación opcional (preseleccionada si hay exactamente una activa; se admiten equipos sin equipaciones); hora opcional en hora de Madrid; próximos y jugados por día de Madrid frente a un `now` inyectado, y los partidos de hoy siguen en «Próximos» hasta la medianoche; editar, archivar y recuperar, sin borrar, y un partido archivado no se edita hasta recuperarlo; jornada (1 a 99) y competición opcionales; una página `/equipos/[teamId]/partidos` con secciones; solo Supabase; por partido solo se cambian los campos de D-09, con instantánea congelada; cualquier miembro del equipo gestiona los partidos; la hora inexistente por el cambio de hora se rechaza y la ambigua toma la primera aparición; guardar `match_date` más `kickoff_at` nulo con comprobación de coherencia.
+- Dominio y aplicación (`12425fd`, `ec99d7c`): `Match`, `createMatch` y `splitCalendar` en `src/domain/match/` (`MatchId` se mueve desde `domain/player`); en `src/application/match/`, `madrid-time.ts` (conversión con `Intl`), el puerto `MatchStore` con su suite de contrato, `Clock` y los casos de uso `listCalendar`, `getMatch`, `saveMatch`, `archiveMatch` y `restoreMatch`; prueba de arquitectura `tests/architecture/match-source-independence.test.ts`.
+- Persistencia y composición (`9d8802f`, `64c7a9d`, `3efc787`, `190149b`): adaptador de Supabase y en memoria, migración `20261212090000_matches.sql` (tabla `matches` con RLS, sin `DELETE`), pgTAP 11 y 12, y cableado en `src/composition/match.ts` con el reloj del sistema. `190149b` corrige `archived_at`, que ahora pone la hora de la base de datos y no la del cliente.
+- Interfaz y e2e (`2b66fc0`, `3874169`, `a01282a`, `2aea512`): calendario `/equipos/[teamId]/partidos` con «Próximos», «Jugados» y «Archivados», alta en `/nuevo`, edición en `/[matchId]` (solo lectura con «Recuperar partido» si está archivado), enlace «Partidos» en la página del equipo, campos de fecha y hora en `TextField` y códigos nuevos en `_messages.ts`; `tests/e2e/match-calendar.spec.ts` (8 pruebas: estados vacíos, partido futuro y pasado, hora por confirmar, hora inexistente del 2027-03-28 a las 02:30, cambio de duración que conserva el formato del equipo, archivar, «Ver» y «Recuperar», tamaño de objetivos y desbordamiento en 390 y 1440 px, y 404 de otro equipo).
+- Desviaciones y detalles: (a) `MatchStore.find` devuelve `{ match, archived }` en lugar de `Match | null`, porque el dominio no tiene marca de archivado; (b) editar un partido archivado responde como no encontrado, sin código propio; (c) los límites de la interfaz (`ROUND_BOUNDS`, `COMPETITION_MAX_LENGTH`) llegan por `src/application/team/presentation.ts`, como en D-24; (d) tras un guardado rechazado el formulario vuelve vacío con `?error=` (igual que `PlayerForm` en 1.6); (e) el e2e no lleva `@smoke` porque la ejecución de humo no tiene base de datos; (f) el adaptador de Supabase se prueba con un cliente falso y la semántica SQL con pgTAP, no con la suite de contrato contra una base real; (g) la validación del goleador pendiente de D-34 pasa al paso 1.8. Ver el registro de desviaciones.
+- Comprobación visual con el MCP de Playwright (2026-12-11, 375×812 y 1280×800): hecha por el orquestador. Encontró un defecto (el botón «Recuperar partido» de la página de un partido archivado no tenía margen lateral ni se estiraba), corregido en `2aea512`. Resultados en `docs/DESIGN-ROADMAP.md`.
+- Pruebas (2026-12-11): `pnpm lint` y `pnpm typecheck` limpios; `pnpm test` 176 archivos y 1839 tests en verde; `pnpm test:e2e` 51 de 51 en verde contra la pila local (8 nuevas); `pnpm test:db` 12 archivos y 211 aserciones pgTAP en verde; `pnpm build` correcto. Cada comportamiento se probó antes de escribirse (Strict TDD); las tablas del cambio de hora se ejecutaron también con `TZ=UTC` y otras zonas del proceso.
+- Tamaño: unas 4200 líneas cambiadas en 66 archivos frente al presupuesto de 800, casi todo pruebas y pgTAP. Ver el registro de desviaciones.
+- Documentos actualizados: `docs/ROADMAP.md` (esta nota, el alcance y el prompt del paso, el prompt del 1.8, la nota pendiente del 1.4 y el registro de desviaciones), `docs/DECISIONS.md` (D-37 nueva e índice), `docs/ARCHITECTURE.md` y `docs/DESIGN-ROADMAP.md`.
+- Verificación final (2026-12-11, `sdd-verify`: PASS con avisos, sin críticos). El aviso sobre el formato de los encabezados de la especificación se resolvió antes de archivar; quedan como seguimiento la suite de contrato de `MatchStore` contra una base real y el `on delete cascade` de `matches.team_id`.
+- Cambio SDD `match-calendar` archivado el 2026-12-11.
 
 ---
 
-## [ ] 1.8 · Alineación y partido en vivo
+## [x] 1.8 · Alineación y partido en vivo
 
 **Objetivo.** Registrar un partido en directo (D-11).
 
 **Cambio SDD.** `live-match`
 
 **Entregables.**
-- Alineación inicial, reloj con pausa y fin de periodo, cambios en vivo.
-- Tiempo de cada jugador con colores para los que menos llevan; wake lock.
+- Alineación inicial con invitados (solo antes del saque), reloj con pausa y fin de periodo con confirmación y deshacer, cambios en vivo por dos toques o arrastre.
+- Tiempo de cada jugador con marca de «necesita minutos» (contorno discontinuo y texto, no solo color); wake lock.
 - El reloj sobrevive a recargas y al bloqueo de pantalla.
+- Persistencia en Supabase con eventos que solo se añaden (D-38).
+- Validación del goleador en la aplicación: debe ser del equipo o un invitado del partido (pendiente de D-34, aplazada desde el 1.7). Sin botones de gol: llegan en el 1.9.
 
 **Depende de.** 1.3, 1.7.
 
@@ -671,20 +752,33 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 /gentle-sdd-new live-match
 Paso 1.8 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
 Objetivo: registrar un partido en directo con el motor de eventos de 1.3 (D-11).
-Entregables: alineación inicial; reloj con pausa y reanudación manuales, fin de periodo y
-deshacer fin de periodo; cambios en vivo; tiempo acumulado de cada jugador con color para los
-que menos llevan (no solo por color); wake lock; el reloj sobrevive a recargas y al bloqueo de
-pantalla porque se calcula desde instantes guardados. Las reglas de cambios avisan, no
-bloquean (D-10). Comprobación con el MCP de Playwright en ancho de móvil.
+Entregables: alineación inicial con invitados creados antes del saque; reloj con pausa y
+reanudación manuales, fin de periodo y deshacer fin de periodo; cambios en vivo; tiempo
+acumulado de cada jugador con marca de «necesita minutos» (no solo por color); wake lock; el
+reloj sobrevive a recargas y al bloqueo de pantalla porque se calcula desde instantes guardados. Las reglas de cambios avisan, no
+bloquean (D-10). El partido usa su formato congelado (D-37), no el del equipo. La aplicación
+valida que el goleador sea del equipo o un invitado del partido (pendiente de D-34, aplazado
+desde 1.7). Comprobación con el MCP de Playwright en ancho de móvil.
 Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
 ```
 
 **Notas:**
 
+- Hecho (2026-12-11, cambio SDD `live-match`, 11 commits en `feature-1-core`): persistencia de eventos e invitados en Supabase (`3e7a7a6`: `match_events` y `match_guests` solo con `SELECT` e `INSERT`, disparador de solo añadir, RPC `append_match_event`, pgTAP 13 a 15), adaptadores y `pnpm test:integration` con su paso en CI (`e0c7748`), invitados (`3b73a9a`), `isOwed` y `OWED_RULE` en el dominio (`8947c74`), núcleo de aplicación en vivo (`dd43841`: `parse-event`, `event-allowlist`, `participants`, `live-match`, `live-view`, mensajes), cableado y rutas `alineacion` y `directo` con Server Actions (`4e34cf0`), consola, editor de alineación, formulario de invitado y hooks (`43944a0`), e2e con capturas (`97fb138`) y documentación. Decisión: D-38.
+- Respuestas del usuario: invitados y convocatoria fijos en la alineación (sin editar ni quitar y sin añadir al banquillo tras el saque); regla de «necesita minutos» como el prototipo `reference.html` (provisional: 40 % del reparto, mínimo 2'); el texto «necesita minutos» queda solo para lectores de pantalla con una leyenda visible en la tabla de minutos; sin protección entre varios dispositivos hasta el paso 3.3.
+- Desviaciones y detalles: (a) el análisis del evento reutiliza `TeamFailure.invalid` en lugar del `invalid-event` del diseño; (b) el reintento idempotente se comprueba antes de la lista de eventos admitidos, para que reenviar una alineación o una anulación ya guardadas no se rechace; (c) `MatchClock` solo gana `disabled`: la confirmación de fin de periodo y «Deshacer» viven en `PeriodControls`; (d) el e2e usa un partido sembrado con eventos a los 12:30 en lugar de `page.clock`, porque prueba mejor que el reloj sale de los instantes guardados; (e) las capturas se guardan solo con `E2E_EVIDENCE=1`; (f) el MCP de Playwright no conectó (ver el registro de desviaciones). Ver el registro de desviaciones.
+- Comprobación visual: el MCP de Playwright falló al conectar en las tres sesiones del cambio, así que se revisaron a mano las capturas del e2e (360, 390 y 1440 px, claro y oscuro) y no se encontraron defectos. Antes del cierre, como el MCP siguió sin conectar, la comprobación interactiva (teclado, toques, arrastre y consola del navegador a 360 y 390 px, claro y oscuro) se hizo con Playwright directo; encontró un error de hidratación en `directo`, corregido en `b4a807c`. Resultados en `docs/DESIGN-ROADMAP.md`.
+- Pruebas (2026-12-11): `pnpm lint` y `pnpm typecheck` limpios; `pnpm test` 203 archivos y 2165 tests en verde; `pnpm test:e2e` 69 de 69 en verde contra la pila local (18 nuevas); `pnpm test:db` 15 archivos y 302 aserciones pgTAP en verde; `pnpm test:integration` 2 archivos y 23 tests en verde; `pnpm build` correcto. Cada comportamiento se probó antes de escribirse (Strict TDD).
+- Tamaño: unas 6400 líneas añadidas en 112 archivos frente al presupuesto de 800, casi todo pruebas, pgTAP y capturas; un único PR con commits por unidad de trabajo (`size:exception` autorizada de antemano). Ver el registro de desviaciones.
+- Documentos actualizados: `docs/ROADMAP.md` (esta nota, el alcance y el prompt del 1.8, el prompt del 1.9, la nota pendiente del 1.4 y el registro de desviaciones), `docs/DECISIONS.md` (D-38 nueva, índice y avisos en D-33 y D-34), `docs/ARCHITECTURE.md` y `docs/DESIGN-ROADMAP.md`.
+- Correcciones tras la verificación: la leyenda de la tabla de minutos ya no nombra el texto solo para lectores de pantalla (`b3529ee`) y el estado del wake lock es el mismo en el servidor y en la hidratación (`b4a807c`). Pruebas tras ellas: `pnpm test` 2166 tests y `pnpm test:e2e` 69 de 69 en verde.
+- Verificación final (2026-12-11, `sdd-verify`: PASS con avisos, sin críticos; 35 de 35 requisitos y 38 de 38 escenarios). El primer intento de archivo se bloqueó porque la especificación escribía los requisitos como viñetas y el contador nativo veía cero; se reescribió con encabezados, sin cambiar su contenido, y se repitió la verificación. Quedan como seguimiento: el registro de progreso no guarda la tabla de TDD por tarea, el e2e siembra el partido en lugar de usar `page.clock` y el wake lock solo tiene pruebas unitarias. Riesgo para más adelante: dar permiso de `DELETE` sobre partidos o equipos abriría el borrado de eventos por la cascada que permite el disparador; añadir antes una prueba pgTAP.
+- Cambio SDD `live-match` archivado el 2026-12-11.
+
 ---
 
-## [ ] 1.9 · Goles en vivo y correcciones manuales
+## [x] 1.9 · Goles en vivo y correcciones manuales
 
 **Objetivo.** Apuntar goles y corregir cambios olvidados con un minuto manual.
 
@@ -692,6 +786,9 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 **Entregables.**
 - Goles en vivo y marcador; correcciones como eventos nuevos.
+- Los goles y los cambios manuales entran en la lista de eventos admitidos de `recordLiveEvent` (hoy los rechaza con `event-not-allowed`) y el goleador se valida con `participants.ts` del paso 1.8 (equipo o invitado de este partido, que ya existen fijos desde la alineación).
+- Los cambios olvidados y los goles con minuto manual se colocan en el tiempo jugado de su periodo (D-39): los minutos y los avisos se recalculan como si el evento hubiera ocurrido entonces.
+- Anular y recuperar goles y cambios, también después del final implícito del partido mientras no esté archivado.
 
 **Depende de.** 1.4, 1.8.
 
@@ -699,6 +796,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - Abrir la app en el móvil y apuntar un gol propio (de un invitado) y uno del rival.
 - Añadir después del partido un cambio olvidado con su minuto y comprobar los minutos recalculados.
 - Comprobar que una corrección fuera de las reglas avisa pero se guarda.
+- Anular un gol y un cambio de la lista de correcciones y recuperarlos.
 
 **Prompt de arranque.**
 
@@ -706,8 +804,9 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 /gentle-sdd-new match-corrections
 Paso 1.9 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
 Objetivo: apuntar goles en vivo y corregir cambios olvidados con un minuto manual (D-11, D-13).
-Entregables: botones de gol propio (goleador, también invitados) y gol rival; marcador en
-vivo; cambios añadidos después con su minuto; toda corrección es un evento nuevo, nunca una
+Entregables: botones de gol propio (goleador, también invitados, validado con el validador de
+`src/application/match/participants.ts` del paso 1.8) y gol rival; admitir los goles y los
+cambios manuales en la lista de eventos de `recordLiveEvent` (D-38); marcador en vivo; cambios y goles añadidos después con su minuto, colocados en el tiempo jugado de su periodo (D-39); anular y recuperar; toda corrección es un evento nuevo, nunca una
 edición ni un borrado. Las reglas de cambios avisan, nunca bloquean las correcciones (D-10).
 Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
@@ -715,25 +814,38 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 **Notas:**
 
+- Hecho (2026-12-11, cambio SDD `match-corrections`, 7 commits de código en `feature-1-core`): evento `late-substitution` con sus avisos (`f0f4166`), colocación en el tiempo jugado y pliegue en dos pasadas (`f21de99`), goles con minuto manual evaluados en su minuto (`692b3fd`), aplicación: goles, cambios olvidados y anulación ampliada en la lista de eventos, validación del goleador y `corrections` en la vista (`9a7a07f`), componentes de goles, correcciones y anulación (`da512e8`), cableado en la consola (`ffd69ce`) y pruebas de integración y e2e (`c03a9b7`). Decisión: D-39, con enmiendas a D-33, D-34 y D-38.
+- Respuestas del usuario (12 decisiones previas al diseño): cambio olvidado como evento propio con minuto manual en tiempo jugado y en cualquier periodo con aviso; minuto que supera lo jugado se ajusta con aviso; correcciones también tras el final implícito mientras el partido no esté archivado; anulación ampliada a goles y cambios, con recuperar; los goles con minuto manual se evalúan en su minuto (decisión 12, enmienda de D-34); las correcciones solo en línea.
+- Desviaciones y detalles: (a) el dominio devuelve un error tipado para un destino de anulación desconocido o no anulable y la lista de eventos admitidos responde `undo-not-allowed`; se probaron las dos capas; (b) se añadió al cambio olvidado la regla de tiempo `at/match-not-started` (como en los goles), que la especificación no mencionaba; (c) `live-match.ts` no necesitó cambios: una prueba confirma que el reintento idempotente funciona con un cambio olvidado; (d) `manual-minute-period` pasa a significar periodo inerte, así que cambiaron las pruebas de D-34 que lo cubrían; (e) tras el final implícito, el reloj y los cambios en vivo se desactivan solo en la consola y el servidor los sigue admitiendo; (f) `placeManualMinute` vive en su propio archivo y se añadieron `WhenFields`, `correction-label` y `scorer-groups` fuera de la lista del diseño; (g) el MCP de Playwright no conectó (ver el registro de desviaciones).
+- Comprobación visual: Playwright directo con las capturas del e2e a 360 y 390 px (claro y oscuro la lista). Encontró un defecto real: la etiqueta de «Anular» y «Recuperar» se recortaba a 360 px cuando la descripción ocupaba dos líneas; corregido con un contenedor `shrink-0` en `CorrectionList`, con una comprobación en el e2e que estaba en rojo antes y en verde después. Resultados en `docs/DESIGN-ROADMAP.md`.
+- Pruebas (2026-12-11): `pnpm lint` y `pnpm typecheck` limpios; `pnpm test` 215 archivos y 2375 tests en verde; `pnpm test:integration` 25 tests en verde (2 nuevos); `pnpm test:e2e` 84 de 84 en verde (15 nuevas); no hay migración, así que no cambia `pnpm test:db`.
+- Tamaño: unas 3800 líneas cambiadas (3773 añadidas y 124 eliminadas en el código, las pruebas y las capturas, sin contar esta documentación) frente al presupuesto de 800; un único PR con commits por unidad de trabajo (`size:exception` autorizada de antemano). Ver el registro de desviaciones.
+- Documentos actualizados: `docs/ROADMAP.md` (esta nota, el alcance y el prompt del 1.9, el alcance y el prompt del 1.10 y el registro de desviaciones), `docs/DECISIONS.md` (D-39 nueva, índice y enmiendas a D-33, D-34 y D-38), `docs/ARCHITECTURE.md` y `docs/DESIGN-ROADMAP.md`.
+- Verificación final (2026-12-11, `sdd-verify` sobre `84a11c8`: PASS con avisos, sin críticos; 20 de 20 requisitos y 56 de 56 escenarios; `pnpm test` 2375, `pnpm test:integration` 25 y `pnpm test:e2e` 84, todo en verde). Avisos pendientes, no bloqueantes: falta una tabla de evidencia TDD por tarea y ocho escenarios (MC6.2, MC6.5, MC8.2, LM1.1, LM2.2, MG1.3, MG2.1 y MG3.4) están cubiertos por pruebas que no citan su identificador. `84a11c8` corrige en D-39 que solo las pruebas de diseño del e2e se ejecutan a 360 y 390 px.
+- Cambio SDD `match-corrections` archivado el 2026-12-11.
+
 ---
 
-## [ ] 1.10 · Informe de minutos en PDF
+## [x] 1.10 · Informe de minutos en PDF
 
 **Objetivo.** Generar el informe en el cliente y compartirlo (D-14).
 
 **Cambio SDD.** `minutes-report`
 
 **Entregables.**
-- PDF con resultado, goleadores y minutos por jugador.
-- Compartir con la Web Share API; descarga como alternativa.
-- Elección de la librería de PDF registrada en `docs/DECISIONS.md`.
+- PDF con el resultado y los minutos por jugador y por periodo (`mm:ss` y total). No lleva goleadores (decisión del usuario, 2026-12-14; enmienda de D-14).
+- Los minutos por periodo salen de `periodSeconds` de la proyección (suman siempre `seconds`) y ya incluyen las correcciones del paso 1.9.
+- Dos acciones: «Compartir informe» con la Web Share API (solo si el navegador puede compartir archivos) y «Descargar PDF» siempre.
+- El botón aparece en la consola al terminar el partido y en la página del partido terminado, archivado o no.
+- Elección de la librería de PDF registrada en `docs/DECISIONS.md` (D-40).
 
 **Depende de.** 1.9.
 
 **Revisar.**
 - Abrir la app en el móvil, terminar un partido y compartir el PDF por WhatsApp.
-- Abrir el PDF y comprobar resultado, goleadores y minutos.
-- En el ordenador, comprobar que el PDF se descarga.
+- Abrir el PDF y comprobar el resultado y los minutos por jugador y periodo (los tiempos de cada fila suman el total).
+- En el ordenador, comprobar que «Descargar PDF» descarga el archivo.
+- Hacer una corrección después del final y comprobar que el siguiente PDF refleja el cambio.
 
 **Prompt de arranque.**
 
@@ -743,13 +855,23 @@ Paso 1.10 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» d
 Objetivo: informe de minutos del partido en PDF, generado en el cliente y compartible (D-14).
 Antes de nada, propónme dos o tres librerías de PDF para el cliente con sus pros y contras y
 registra la elegida en docs/DECISIONS.md solo cuando yo la confirme.
-Entregables: PDF con resultado, goleadores y minutos por jugador, generado sin conexión;
-compartir con la Web Share API con archivo (WhatsApp) y descarga como alternativa.
+Entregables: PDF con el resultado y los minutos por jugador y periodo (`periodSeconds` de la proyección, en `mm:ss`; sin goleadores, decisión del 2026-12-14), generado en el cliente;
+«Compartir informe» con la Web Share API con archivo (WhatsApp, solo si el navegador puede) y «Descargar PDF» siempre.
 Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
 ```
 
 **Notas:**
+
+- Hecho (2026-12-14, cambio SDD `minutes-report`, en `feature-1-core`; sin commitear al cierre de la aplicación): `periodSeconds` en la proyección con reparto por mayor resto (`apportionSeconds`), `buildMinutesReport` puro y `getMatchReport` (caso de uso, composición `matchReportFor`), adaptador `src/infrastructure/pdf/` con `jspdf` y `jspdf-autotable` cargados con `import()`, ayudantes de compartir y descargar (`share-file`, `use-report-file`), `ReportButton` en la consola y en la página del partido, excepción acotada de capas en ESLint y su prueba de arquitectura, y e2e. Decisión: D-40, con enmienda a D-14.
+- Respuestas del usuario: la librería (D-40); el PDF y la consola muestran los tiempos en `mm:ss` desde segundos exactos y por periodo; el informe no lleva goleadores; dos acciones separadas («Compartir informe» solo con `canShare({ files })`, «Descargar PDF» siempre); formato A4 vertical con título «Informe de minutos» y leyenda `POR = portero · INV = invitado`; el informe solo existe cuando se jugaron todos los periodos, también en partidos archivados.
+- Desviaciones y detalles: (a) la fecha del ejemplo de la especificación («sábado, 13 de diciembre de 2026») no existe: el 13 de diciembre de 2026 es domingo, y el día de la semana sale de `Intl` en `es-ES`; (b) la fecha impresa y la del nombre de archivo salen del instante de inicio en hora de Madrid cuando se conoce y, si no, de la fecha del partido; (c) `pnpm add jspdf` obligó a poner `core-js: false` en `allowBuilds` de `pnpm-workspace.yaml`: `jspdf` arrastra `core-js`, cuyo `postinstall` es solo un aviso, y pnpm 11 bloqueaba todos los comandos hasta decidirlo; (d) la identidad del informe en `useReportFile` es por contenido (JSON), para que un registro nuevo con el mismo contenido no vuelva a generar el PDF; (e) un identificador de jugador que la plantilla no conoce se muestra como «Jugador», igual que en la consola.
+- Comprobación visual: Playwright directo con las pruebas de diseño del e2e a 360 y 390 px y sus capturas (`docs/design/evidence/report-*.png`); el MCP de Playwright no estuvo disponible para la ejecución del agente, así que el orquestador lo usó después: revisó las cuatro capturas y dibujó un PDF de muestra con pdf.js (`docs/design/evidence/report-pdf-a4.png`; acentos, ñ, ª y raya correctos). Falta abrir el PDF real en el móvil y compartirlo por WhatsApp, que depende del dispositivo.
+- Pruebas (2026-12-14): `pnpm lint` y `pnpm typecheck` limpios; `pnpm test` 2481 tests en verde; `pnpm test:e2e` 92 de 92 en verde (8 nuevas en `tests/e2e/minutes-report.spec.ts`); `pnpm build` correcto y los fragmentos de `jspdf` (unos 420 kB) y `jspdf-autotable` no están en los fragmentos iniciales de la consola ni de la página del partido, solo detrás del `import()`; no hay migración.
+- Tamaño: unas 2000 líneas cambiadas entre código, pruebas, e2e y documentación (sin contar `pnpm-lock.yaml` ni las capturas), frente al presupuesto de 800; un único PR (`size:exception` autorizada de antemano). Ver el registro de desviaciones.
+- Documentos actualizados: `docs/ROADMAP.md` (esta nota, el alcance, «Revisar» y el prompt del 1.10 y el registro de desviaciones), `docs/DECISIONS.md` (D-40 nueva, enmienda a D-14 y el índice), `docs/ARCHITECTURE.md` y `docs/DESIGN-ROADMAP.md`.
+- Verificación final (2026-12-14, `sdd-verify` sobre el cambio `minutes-report`): PASS con avisos, sin críticos; `pnpm test` 2481 en verde, `pnpm lint` y `pnpm typecheck` limpios y `pnpm test:e2e` 92 de 92. Avisos no bloqueantes: los ciclos TDD de 1.3, 2.7, 4.3 y 7.1 no tuvieron rojo separado (registro de desviaciones); la comprobación visual con Playwright se completó después, desde el orquestador (nota anterior), y la prueba en el móvil con WhatsApp queda para la revisión del usuario.
+- Cambio SDD `minutes-report` archivado el 2026-12-14.
 
 ---
 
@@ -783,6 +905,11 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 ```
 
 **Notas:**
+
+- Mecanismo elegido (D-41, 2026-12-14): copia propia cifrada con `age` para dos custodios, subida diaria a Backblaze B2 (región UE Central, sin tarjeta) desde `.github/workflows/backup.yml`; sin pasar a Supabase Pro (enmienda a D-27; D-17 sigue abierta). Guía y ensayos: `docs/BACKUPS.md`.
+- Implementado por el agente (lote 1 del cambio `backups`): migración `20261214090000_backup_heartbeat.sql` y pgTAP 16; `scripts/backup/` (`backup-core.ts`, `run-backup.ts`, `main.ts`, con sus pruebas con ejecutor falso); `backup.yml`; contratos en `tests/infra/` (`backup-workflow`, `backup-heartbeat-migration`, `backup-recipients`, lista de secretos ampliada a dos flujos, `AGE-SECRET-KEY-` y `scripts/backup/**` en el escaneo de secretos).
+- **Pendiente del usuario antes de fusionar:** (1) los dos custodios generan sus claves `age` y se pegan las dos claves públicas en `scripts/backup/recipients.txt` (hasta entonces `tests/infra/backup-recipients.test.ts` falla a propósito); (2) cuenta de Backblaze B2 con región UE Central, bucket privado, regla de ciclo de vida (ocultar a los 30 días, borrar al día siguiente), clave de aplicación limitada al bucket y los cinco secretos en el Environment `production`; (3) el ensayo inicial (spike) descrito en el registro de desviaciones; (4) ensayos de restauración (a) local y (b) en proyecto temporal de la UE, según `docs/BACKUPS.md`; (5) tras fusionar, ejecutar la copia en `main` y comprobar la escritura de actividad.
+- Documentos actualizados en el lote 1: `docs/BACKUPS.md` (nuevo), `docs/DECISIONS.md` (D-41 y enmienda a D-27), `docs/ARCHITECTURE.md` y `docs/ROADMAP.md` (estas notas y el registro de desviaciones). El paso sigue sin cerrar: no se marca `[x]` hasta archivar el cambio y registrar los ensayos.
 
 ---
 
@@ -1112,3 +1239,56 @@ completa, incluidos Revisar y Prompt de arranque.
 | 2026-12-09 | 0.6 | El anonimizador sustituye también correo, teléfonos y domicilio de correspondencia de la página del equipo, además de los nombres de jugadores, técnicos y delegados. | La página real los trae y son datos de personas (regla 11). Se conservan los nombres de clubes y equipos (decisión del usuario). |
 | 2026-12-09 | 0.6 | El detector de captcha por defecto deja de buscar la palabra «captcha» suelta y busca solo marcadores de widget o de desafío. | Afinado contra las páginas reales: evita falsos positivos con texto que mencione la palabra y mantiene la detección de los widgets habituales. |
 | 2026-12-09 | 0.6 | `pnpm-workspace.yaml` añade `allowBuilds` con `esbuild: false`, y `vitest.config.mts` añade `scripts/**/*.test.ts` a `include`; `node-html-parser` entra como dependencia y `tsx` como dependencia de desarrollo. | `tsx` arrastra `esbuild` y `pnpm install` fallaba con `ERR_PNPM_IGNORED_BUILDS` (el binario llega como dependencia opcional, sin necesitar el script de instalación). Las pruebas del script viven en `scripts/`. |
+| 2026-12-09 | 1.1 | El PR supera el umbral de 400 líneas y el presupuesto de 800 (unas 880 añadidas en total, de ellas unas 840 de código y tests) y se entrega como un único PR por fases de commits. Además se añadió el preset F8 y el nombre del equipo se limita a 60 caracteres. | Excepción de tamaño autorizada de antemano por el usuario (`size:exception`): el dominio con sus tests es una unidad cohesiva. F8 y el límite del nombre se acordaron durante el diseño.
+| 2026-12-10 | 1.2 | El PR supera el umbral de 400 líneas y el presupuesto de 800 (unas 1190 añadidas y 80 borradas en código y tests, unas 390 de código y 800 de tests) y se entrega como un único PR de 7 commits, uno por unidad de trabajo. La estimación del diseño era de unas 900. | Excepción de tamaño (`size:exception`) autorizada de antemano por D-01; un PR por fase. El dominio con sus tests es una unidad cohesiva y la mayor parte son tablas de casos. |
+| 2026-12-10 | 1.2 | Tras el diseño, los nombres de equipación pasan a ser únicos en el equipo (sin distinguir mayúsculas ni espacios de los extremos) y el código de repetido es `duplicate` para ids y nombres, no `duplicate-id` como decía la especificación. | Decisión del usuario sobre los nombres y reconciliación del orquestador entre especificación y diseño; ver D-32. |
+| 2026-12-10 | 1.3 | El PR supera el umbral de 400 líneas y el presupuesto de 800 (unas 2380 líneas añadidas entre código, tests y configuración, con unas 820 de código y unas 1560 de tests, más unas 120 de documentación) y se entrega como un único PR de 12 commits, uno por unidad de trabajo o parte de ella. La estimación del diseño era de 2300 a 2900. | Excepción de tamaño (`size:exception`) autorizada de antemano por D-01; un PR por fase. El motor con sus tests es una unidad cohesiva y la mayor parte son tablas de casos calculadas a mano. |
+| 2026-12-10 | 1.3 | El adaptador en memoria del almacén de eventos vive en `src/infrastructure/memory/` y no en `src/application/`, como decía la lista de archivos de la propuesta; el puerto y la suite de contrato siguen en `src/application/match/`. Además, `eslint.config.mjs` permite que los `*.test.ts` de `src/application/**` importen `@/infrastructure/memory` (nada más de infraestructura). | Las capas mandan: los adaptadores son infraestructura y la aplicación no puede importarla. El caso de uso `recordMatchEvent` se prueba con el adaptador en memoria, así que sus tests necesitan esa excepción acotada. Decisión del usuario tras el diseño; ver D-33. |
+| 2026-12-10 | 1.3 | `recordMatchEvent` se implementa en este paso, no en el 1.7, y `MatchEventStore.append` devuelve `Result` (error de valor `duplicate` para el mismo id con otro contenido) en lugar de una excepción. | Decisión del usuario tras el diseño; el almacén no lanza excepciones por entrada inválida, igual que el dominio (D-04). |
+| 2026-12-10 | 1.3 | Interpretaciones fijadas al aplicar: `reentry` avisa solo si el formato tiene `reentry === false`; un jugador quitado del banquillo que ya jugó conserva sus minutos; `period-over-duration` usa el id del `period-started` del periodo; al añadir, una alineación se rechaza si ya hay un `period-started` en su mismo instante o antes. | El texto de la especificación no lo fijaba. Cubierto por tests unitarios; ver D-33. |
+| 2026-12-10 | 1.4 | `sameEventContent` ordena ahora las claves de los objetos anidados en cualquier profundidad (los arreglos conservan el orden). Es un cambio en `events.ts`, de un paso anterior (1.3), y va en su propio commit (`fix(match)`). | Con el `minute` anidado de un gol, un reintento con otro orden de claves se habría tomado por otro contenido y habría dado un `duplicate` falso (D-12). Aprobado por el usuario durante el diseño; ver D-34. |
+| 2026-12-10 | 1.4 | El gol en propia puerta del rival (`opponentOwnGoal: true`, sin goleador) cuenta en nuestro marcador. D-13 solo hablaba de goleador y minuto en el gol propio y de solo minuto en el rival. | Decisión del usuario durante el diseño: es una situación real en fútbol base y no tiene goleador del equipo. Amplía D-13 sin añadir goleadores del rival; ver D-34. |
+| 2026-12-10 | 1.4 | El PR supera el umbral de 400 líneas y el presupuesto de 800 (unas 905 añadidas y 14 borradas entre código, tests y documentación: unas 229 de código, 638 de tests y 38 de documentación) y se entrega como un único PR de 7 commits, uno por unidad de trabajo o parte de ella. La estimación del diseño era de 1000 a 1300. | Excepción de tamaño (`size:exception`) autorizada de antemano por D-01; un PR por fase. El modelo de goles con sus tests es una unidad cohesiva y la mayor parte son tablas de casos. |
+| 2026-12-10 | 1.5 | Las funciones auxiliares de RLS viven en un esquema nuevo `app_rls` y no en `app_private`, como decía la propuesta. | Mantiene D-25 intacto: `app_private` sigue sin ningún permiso para los roles de la API (lo comprueba una prueba estática sobre todas las migraciones). Ver D-35. |
+| 2026-12-10 | 1.5 | El PR supera el umbral de 400 líneas y el presupuesto de 800: las rebanadas suman 921, unas 2364 y unas 4154 líneas añadidas en cada rebanada, casi todo pruebas y especificaciones, y se entrega como un único PR por rebanadas. El usuario autorizó restablecer el presupuesto de intentos. | Excepción de tamaño (`size:exception`) autorizada de antemano por D-01; el modelo de acceso, sus pruebas pgTAP y los e2e forman una unidad cohesiva. |
+| 2026-12-10 | 1.5 | Migración adicional `20261210180000_admin_directory.sql` (`app_rls.club_admin_ids()` y su envoltorio `public.club_admin_ids()`). | Sin ella el servidor no podía saber si una cuenta es administrador y no podía impedir desactivarla. Ver D-35. |
+| 2026-12-10 | 1.5 | Corrección de un bucle de redirecciones: con una sesión revocada pero con el token de acceso aún válido, el Proxy (`getClaims()`) y la página (`getUser()`) se enviaban uno a otro. Ahora las páginas redirigen a `/entrar?sesion=caducada` y el Proxy deja pasar esa marca exacta. | Fallo encontrado por el e2e; se corrigió en una rebanada posterior a la que introdujo el Proxy. |
+| 2026-12-10 | 1.5 | El `matcher` del Proxy es estrecho (`/entrar`, `/equipos/:path*`, `/admin/:path*`) en lugar de «todo menos estáticos». | `/` y `/muestrario` quedan fuera y la prueba de humo desplegada no depende de Supabase. |
+| 2026-12-10 | 1.5 | El administrador no puede cambiar la contraseña de otra cuenta de administrador, y la lista de entrenadores incluye también las cuentas de administrador (marcadas). | Regla confirmada por el usuario tras implementar: evita que un administrador tome la cuenta de otro. Ver D-35. |
+| 2026-12-10 | 1.5 | Fallos del ciclo Strict TDD en la rebanada 2: no se ejecutó la fase RED de las opciones de cookies (`cookie-options`), y el e2e se escribió después de las pantallas (las páginas ya tenían pruebas unitarias). | Reconocido como incumplimiento del método; el comportamiento quedó cubierto por pruebas unitarias y e2e antes de cerrar la rebanada. |
+| 2026-12-10 | 1.6 | El PR supera el umbral de 400 líneas y el presupuesto de 800: unas 6200 líneas añadidas y 170 borradas en 118 archivos (unidad 1: 3006 añadidas; unidad 2: 1483; unidad 3 con correcciones visuales y documentos: el resto), casi todo pruebas, pgTAP y especificaciones, y se entrega como un único PR de commits por unidad de trabajo. El tope de líneas cambiadas del intento nativo (2000) se superó en la unidad 1 y el usuario autorizó restablecerlo y fijarlo en 5000 el 2026-12-10. | Excepción de tamaño (`size:exception`) autorizada de antemano por D-01; un PR por fase. El modelo de datos, la aplicación, las pantallas y sus pruebas forman una unidad cohesiva. |
+| 2026-12-10 | 1.6 | El alcance crece respecto al enunciado del paso: posición opcional (enmienda de D-08), orden de la plantilla recordado por dispositivo, archivo y recuperación de jugadores y equipaciones (D-36), renombrado de equipaciones y pantalla `/formato` solo para administradores. | Decisiones del usuario durante el diseño (2026-12-10). La lista de entregables y el prompt de arranque del paso se actualizan en el mismo commit (regla 13). |
+| 2026-12-10 | 1.6 | `removeKit`, `removeKitAndPrune` y `pruneKitNumbers` desaparecen del dominio (D-32 enmendada): se archiva y no se borran dorsales. La propuesta hablaba de una migración «hacia atrás»; las migraciones son solo hacia delante (D-25) y el retroceso es revertir el PR más una migración compensatoria. | Un archivo reversible conserva el historial que usarán los partidos y los informes. |
+| 2026-12-10 | 1.6 | El e2e de la plantilla (`team-management.spec.ts`) se escribió después de las pantallas y no tuvo fase RED; el resto del ciclo (acciones, componentes y páginas) sí empezó en rojo. | Reconocido como incumplimiento parcial de Strict TDD en el e2e; el comportamiento ya estaba cubierto por pruebas unitarias y de componente en rojo antes de implementarlo. |
+| 2026-12-10 | 1.6 | La comprobación visual con el MCP de Playwright (tarea 3.8) no la hizo el agente de implementación (sin acceso al MCP) sino el orquestador. | El MCP no estaba disponible en la sesión de implementación; el e2e cubre el desbordamiento y el tamaño de objetivos. |
+| 2026-12-11 | 1.7 | El PR supera el umbral de 400 líneas y el presupuesto de 800: unas 4200 líneas cambiadas en 66 archivos (dominio, aplicación, adaptadores, migración, pantallas y sus pruebas, casi todo pruebas y pgTAP), entregado como un único PR de commits por unidad de trabajo. | Excepción de tamaño (`size:exception`) autorizada de antemano por el usuario; un PR por fase. |
+| 2026-12-11 | 1.7 | La validación del goleador (pendiente de D-34; la nota del paso 1.4 decía «lo hará la aplicación en el paso 1.7») pasa al paso 1.8. | Necesita la alineación y los invitados del partido, que llegan en el 1.8. Decisión del usuario antes de la propuesta; la nota del 1.4 y el prompt del 1.8 se actualizan en el mismo commit (regla 13). |
+| 2026-12-11 | 1.7 | `MatchStore.find` devuelve `{ match, archived }` y no `Match \| null` como decía el diseño. | El `Match` del dominio no tiene marca de archivado (D-37, como D-36); editar, archivar y recuperar necesitan conocer el estado de archivo. |
+| 2026-12-11 | 1.7 | Editar un partido archivado responde como no encontrado (`not-found`), sin un código cerrado propio. | La página de un partido archivado es de solo lectura, así que la edición solo llega con una petición manipulada; no compensa un mensaje nuevo. |
+| 2026-12-11 | 1.8 | El PR supera el umbral de 400 líneas y el presupuesto de 800: unas 6400 líneas añadidas en 112 archivos (migración, adaptadores, aplicación, pantallas y sus pruebas, pgTAP, e2e y capturas), entregado como un único PR de commits por unidad de trabajo. | Excepción de tamaño (`size:exception`) autorizada de antemano por el usuario; un PR por fase. |
+| 2026-12-11 | 1.8 | El MCP de Playwright no conectó (tiempo de espera agotado) en las sesiones del cambio. La comprobación visual se hizo con capturas del e2e guardadas en `docs/design/evidence/` y revisadas a mano; antes del cierre, la comprobación interactiva se hizo con Playwright directo porque el MCP siguió sin conectar (encontró un error de hidratación, corregido en `b4a807c`). | Herramienta externa fuera del control del cambio; las capturas cubren 360, 390 y 1440 px en claro y oscuro. |
+| 2026-12-11 | 1.8 | El análisis de un evento reutiliza `TeamFailure.invalid` con `FieldError`, en lugar del código nuevo `invalid-event` del diseño. | Ya existía un error cerrado con sus mensajes; añadir otro duplicaba el mapa de mensajes. |
+| 2026-12-11 | 1.8 | `recordLiveEvent` comprueba el reintento idempotente antes de la lista de eventos admitidos. | Reenviar una alineación o una anulación ya guardadas habría fallado con `match-started` o `undo-not-allowed`, y el reintento debe ser siempre seguro (D-12). |
+| 2026-12-11 | 1.8 | El e2e prueba el reloj tras recargar con un partido sembrado a los 12:30 y no con `page.clock`. | Prueba mejor que el reloj sale de los instantes guardados, sin depender de un reloj falso del navegador. |
+| 2026-12-11 | 1.9 | El PR supera el umbral de 400 líneas y el presupuesto de 800: unas 3800 líneas cambiadas (3773 añadidas y 124 eliminadas en 67 archivos: dominio, aplicación, componentes, pruebas, e2e y capturas), entregado como un único PR de commits por unidad de trabajo. | Excepción de tamaño (`size:exception`) autorizada de antemano por el usuario; un PR por fase. |
+| 2026-12-11 | 1.9 | En el lote 3 (goles con minuto manual) el código se escribió antes que sus pruebas y el rojo se comprobó después, guardando el código en el cajón y viendo fallar las pruebas. | Fallo de orden del Strict TDD, detectado y anotado en el cambio; el rojo se verificó antes de dar por buena cada prueba. |
+| 2026-12-11 | 1.9 | En el lote 5 (componentes) no se leyeron las skills de diseño antes de escribirlos (regla 14), y se corrigió en el lote 6 al cablear la consola. | Omisión del agente; las pantallas se revisaron contra esas skills antes del cierre. |
+| 2026-12-11 | 1.9 | `tests/e2e/live-match.spec.ts` cambió: el botón «Cambio» se busca con `exact: true`. | El botón nuevo «Añadir cambio olvidado» coincidía con la búsqueda por subcadena. |
+| 2026-12-11 | 1.9 | En el e2e hay que esperar a que los eventos estén guardados (sondeando la base de datos) antes de recargar. | La consola es optimista: muestra el evento antes de que el servidor lo guarde y una recarga inmediata lo perdería. |
+| 2026-12-11 | 1.9 | El MCP de Playwright no conectó; la comprobación visual se hizo con Playwright directo, y encontró y corrigió el recorte de «Anular» y «Recuperar» a 360 px. | Herramienta externa fuera del control del cambio (como en el paso 1.8). Ver `docs/DESIGN-ROADMAP.md`. |
+| 2026-12-11 | 1.9 | `manual-minute-period` (D-34) pasa a significar «periodo inerte» y los goles con minuto manual se colocan en el tiempo jugado; `goals` sale en orden de partido. | Decisión 12 del usuario (enmienda de D-34 recogida en D-39); cambiaron las pruebas de D-34 afectadas. |
+| 2026-12-14 | 1.10 | El informe no lleva goleadores: el entregable pasa de «resultado, goleadores y minutos por jugador» a «resultado y minutos por jugador y periodo». Se actualizaron los entregables, «Revisar» y el prompt de arranque en la misma edición (regla 13). | Decisión del usuario (2026-12-14): el PDF trata solo de minutos. Enmienda de D-14. |
+| 2026-12-14 | 1.10 | El PR supera el umbral de 400 líneas y el presupuesto de 800: unas 2000 líneas cambiadas sin contar el `pnpm-lock.yaml` ni las capturas, entregado como un único PR. | Excepción de tamaño (`size:exception`) autorizada de antemano por el usuario. |
+| 2026-12-14 | 1.10 | `pnpm-workspace.yaml` añade `core-js: false` a `allowBuilds`. | `jspdf` arrastra `core-js` y pnpm 11 bloquea los comandos hasta decidir su script de instalación (solo un aviso). |
+| 2026-12-14 | 1.10 | La comprobación visual con el MCP de Playwright no se hizo durante la implementación (no disponible para la ejecución del agente), sino después, desde el orquestador: capturas del e2e a 360 y 390 px y el PDF dibujado con pdf.js. Ver `docs/DESIGN-ROADMAP.md`. | Herramienta externa fuera del control del cambio (como en los pasos 1.8 y 1.9). |
+| 2026-12-14 | 1.10 | Varias tareas del ciclo Strict TDD no tuvieron una ejecución en rojo separada: la extracción de `apportionSeconds` (refactor de código ya en verde), el cableado de `matchReportFor` y las pruebas del hook `useReportFile`, que se escribieron junto a su código. | Fallo de orden anotado en el cambio; las pruebas se ejecutaron en verde y se comprobó que cubren el comportamiento. |
+| 2026-12-14 | 1.11 | El PR supera el umbral de 400 líneas y el presupuesto de 800 (previstas unas 1400–1800 entre pruebas, scripts, documentación, flujo y migración): un único PR. | Excepción de tamaño (`size:exception`) autorizada de antemano por el usuario (D-01). |
+| 2026-12-14 | 1.11 | El ensayo inicial (spike, BK-12) se hace **tras fusionar el PR de la Fase 1 en `main`**, no antes desde `feature-1-core` como se planeó: el usuario lanza `workflow_dispatch` en `main` con la escritura de actividad incluida y comprueba el resumen, `COPY auth.users` en el volcado y el objeto en B2. Si falla, se corrige en el PR `-closeout` con prueba en rojo primero y se anota aquí. Queda pendiente (tareas manuales 3.5 y 5.5, ahora unidas). | GitHub solo permite `workflow_dispatch` si el flujo existe en la rama por defecto, y `backup.yml` aún no está en `main`. 1.11 es el último paso de la Fase 1, así que la fusión llega enseguida. `skip_keepalive` se mantiene para diagnóstico, pero ya no hace falta para el ensayo. |
+| 2026-12-14 | 1.11 | Se añade la entrada `skip_keepalive` (booleana, `false` por defecto) a `backup.yml`: solo para el ensayo inicial; omite la escritura de actividad y las comprobaciones de la tabla de actividad. Se pasa por el `env` del paso (`SKIP_KEEPALIVE`), nunca dentro de un `run`; la ejecución programada siempre escribe. | Decisión posterior al diseño, confirmada por el usuario (2026-12-14). |
+| 2026-12-14 | 1.11 | Se sustituye la exigencia de Supabase Pro de D-27 por la copia cifrada de D-41 más una restauración probada. | Decisión del usuario (opción C); ver D-41 y la enmienda a D-27. |
+| 2026-12-14 | 1.11 | El punto de entrada es `scripts/backup/main.ts` (entrada fina) y `run-backup.ts` solo exporta funciones; el diseño decía que el flujo ejecutaba `run-backup.ts`. Los nombres de objeto siguen el diseño (`daily/backup-AAAA-MM-DDTHHMMSSZ.tar.gz.age`). | Importar `run-backup.ts` desde las pruebas no debe lanzar la copia; mismo patrón que `rfaf-spike.ts`. |
+| 2026-12-14 | 1.11 | `scripts/backup/recipients.txt` se creó cuando el usuario aportó las dos claves públicas (tarea manual 1.5); hasta entonces `tests/infra/backup-recipients.test.ts` estuvo en rojo a propósito. No se inventaron claves. | Las claves las generan las personas; el agente no puede ni debe generarlas. |
+| 2026-12-14 | 1.11 | Las dos claves `age` son de un único custodio, el administrador, en lugar de dos personas: la principal (en su gestor de contraseñas) se reutiliza de otro proyecto y la de respaldo se guarda fuera de línea. | De momento hay un solo administrador. Dos claves evitan perder las copias si se pierde una. Riesgo aceptado: una filtración de la principal expone también el otro proyecto. Un segundo administrador sustituirá la clave de respaldo. |
+| 2026-12-14 | 1.11 | Varias pruebas del ciclo Strict TDD no tuvieron un rojo separado: el contrato `backup-heartbeat-migration.test.ts` (la migración ya existía, tras el rojo del pgTAP 16) y los casos de `workflows-security.test.ts` (se editaron la lista y las pruebas a la vez). | Fallo de orden; el comportamiento queda cubierto por pruebas con mutaciones. |
+| 2026-12-14 | 1.11 | El destino de las copias pasa de Cloudflare R2 a **Backblaze B2** (región UE Central, API compatible con S3). Cambian los cuatro secretos de almacenamiento (`B2_REGION`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APPLICATION_KEY`), el punto de acceso (`https://s3.<región>.backblazeb2.com`, el código solo acepta `eu-central-NNN`), la guía `docs/BACKUPS.md`, D-41 y `docs/ARCHITECTURE.md`. | R2 exige tarjeta de crédito y cobra automáticamente por encima del nivel gratuito sin tope de gasto; el proyecto debe ser totalmente gratuito. B2 no pide tarjeta y da 10 GB gratis, así que no se puede generar ningún cargo. |
+| 2026-12-14 | 1.11 | Corrección fuera del alcance de las copias: la CI fallaba en `pnpm build` al prerenderizar `/admin` («Missing server environment variable SUPABASE_URL»). Las cuatro composiciones de `src/composition/` leían las variables antes de `await cookies()`; ahora leen primero las cookies, que marcan la ruta como dinámica. Prueba nueva `src/composition/request-order.test.ts` (rojo antes del arreglo). | Fallo introducido con las pantallas de administración (`9bbd1aa`), visible al subir la rama: la CI compila sin variables de Supabase. |

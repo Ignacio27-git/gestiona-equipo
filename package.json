@@ -19,13 +19,20 @@
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
     "db:status": "supabase status",
+    "test:db": "supabase test db",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
     "rfaf:spike": "tsx scripts/rfaf-spike.ts"
   },
   "dependencies": {
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.0",
+    "jspdf": "4.2.1",
+    "jspdf-autotable": "5.0.9",
     "next": "16.5.0",
     "node-html-parser": "^9.0.16",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",

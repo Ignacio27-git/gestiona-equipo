@@ -1,7 +1,8 @@
 import { formatDelta } from "@/app/_components/delta-badge/DeltaBadge";
 
 type PlayerRowProps = {
-  number: number;
+  /** Shirt number; null shows a dash. */
+  number: number | null;
   name: string;
   place: "pitch" | "bench";
   /** Whole minutes played. */
@@ -18,7 +19,7 @@ export function PlayerRow({ number, name, place, minutes, delta, owed, goalkeepe
 
   return (
     <tr className="h-11 border-b border-line" data-owed={owed ? "" : undefined}>
-      <td className="type-magnet-number w-9 px-1 text-right [--magnet-number-size:19px]">{number}</td>
+      <td className="type-magnet-number w-9 px-1 text-right [--magnet-number-size:19px]">{number ?? "–"}</td>
       <td className="type-body max-w-0 w-full px-1">
         <div className="flex items-baseline gap-2">
           <span className="truncate">{name}</span>

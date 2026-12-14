@@ -21,6 +21,11 @@ describe("supabase/config.toml", () => {
     expect(readTomlValue(config(), "auth", "enable_signup")).toBe(false);
   });
 
+  test("S-AS-1 keeps anonymous sign-ins off and requires passwords of at least 10 characters", () => {
+    expect(readTomlValue(config(), "auth", "enable_anonymous_sign_ins")).toBe(false);
+    expect(readTomlValue(config(), "auth", "minimum_password_length")).toBeGreaterThanOrEqual(10);
+  });
+
   test("S5.4 disables analytics and storage", () => {
     expect(readTomlValue(config(), "analytics", "enabled")).toBe(false);
     expect(readTomlValue(config(), "storage", "enabled")).toBe(false);

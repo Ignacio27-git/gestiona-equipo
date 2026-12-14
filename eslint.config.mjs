@@ -17,6 +17,14 @@ const STORAGE_SDKS = {
   message: "Storage SDKs belong to src/infrastructure.",
 };
 
+// jsPDF is heavy: only the pdf adapter touches it, and only through import() so it stays out of the initial bundle.
+const PDF_LIBRARIES = ["jspdf", "jspdf/*", "jspdf-autotable", "jspdf-autotable/*"];
+
+const PDF_LIBRARY_BAN = {
+  group: PDF_LIBRARIES,
+  message: "jsPDF belongs to src/infrastructure/pdf; the other layers reach it through its public entry.",
+};
+
 const layer = (name, message) => ({
   group: [`@/${name}`, `@/${name}/**`],
   message,
@@ -37,7 +45,28 @@ const RFAF_INTERNALS = {
   message: 'Use the public entry "@/infrastructure/rfaf"; the adapter internals stay private (D-06).',
 };
 
+const COMPOSITION_ONLY_FOR_UI = "Only the app layer and the proxy reach composition.";
+
+const GET_SESSION_MESSAGE =
+  "getSession() is not trusted on the server (cookies can be forged): use getClaims() or getUser() (D-25).";
+
+const GET_SESSION_RULE = {
+  selector: "CallExpression[callee.property.name='getSession']",
+  message: GET_SESSION_MESSAGE,
+};
+
 const CLOCK_MESSAGE = "The domain has no clock: receive instants as data (D-04, D-11).";
+
+const INFRASTRUCTURE_PATTERNS = [
+  NO_PARENT_RELATIVE,
+  {
+    group: ["react", "react/*", "react-dom", "react-dom/*"],
+    message: "Infrastructure has no UI.",
+  },
+  layer("app", "Infrastructure must not depend on the UI layer."),
+  layer("composition", COMPOSITION_ONLY_FOR_UI),
+  RFAF_INTERNALS,
+];
 
 const eslintConfig = defineConfig([
   ...nextVitals,
@@ -51,8 +80,14 @@ const eslintConfig = defineConfig([
       layer("application", "The domain depends on nothing else."),
       layer("infrastructure", "The domain depends on nothing else."),
       layer("app", "The domain depends on nothing else."),
+      layer("composition", "The domain depends on nothing else."),
+      PDF_LIBRARY_BAN,
     ],
   ),
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    rules: { "no-restricted-syntax": ["error", GET_SESSION_RULE] },
+  },
   {
     files: ["src/domain/**"],
     rules: {
@@ -66,6 +101,7 @@ const eslintConfig = defineConfig([
           selector: "NewExpression[callee.name='Date'][arguments.length=0]",
           message: CLOCK_MESSAGE,
         },
+        GET_SESSION_RULE,
       ],
     },
   },
@@ -77,26 +113,67 @@ const eslintConfig = defineConfig([
       STORAGE_SDKS,
       layer("infrastructure", "Application reaches adapters through ports."),
       layer("app", "Application must not depend on the UI layer."),
+      layer("composition", COMPOSITION_ONLY_FOR_UI),
+      PDF_LIBRARY_BAN,
     ],
   ),
+  // Tests may wire the in-memory adapter to exercise use cases (D-33); real adapters stay off limits.
   restrictImports(
-    ["src/infrastructure/**"],
+    ["src/application/**/*.test.ts"],
+    [
+      NO_PARENT_RELATIVE,
+      UI_LIBRARIES,
+      STORAGE_SDKS,
+      {
+        regex: "^@/infrastructure(?!/memory(/|$))",
+        message: "Application tests may only use the in-memory adapter.",
+      },
+      layer("app", "Application must not depend on the UI layer."),
+      layer("composition", COMPOSITION_ONLY_FOR_UI),
+      PDF_LIBRARY_BAN,
+    ],
+  ),
+  restrictImports(["src/infrastructure/**"], [...INFRASTRUCTURE_PATTERNS, PDF_LIBRARY_BAN]),
+  // The pdf adapter may name the library's types but loads its code with import() only (no static value import).
+  restrictImports(
+    ["src/infrastructure/pdf/**"],
+    [
+      ...INFRASTRUCTURE_PATTERNS,
+      {
+        group: PDF_LIBRARIES,
+        message: "Load jsPDF on demand with import() so it stays out of the initial bundle; only its types may be imported.",
+        allowTypeImports: true,
+      },
+    ],
+  ),
+  // Composition wires adapters into use cases for the app layer; it may use next/headers but no UI and no SDKs.
+  restrictImports(
+    ["src/composition/**"],
     [
       NO_PARENT_RELATIVE,
       {
         group: ["react", "react/*", "react-dom", "react-dom/*"],
-        message: "Infrastructure has no UI.",
+        message: "Composition has no UI.",
       },
-      layer("app", "Infrastructure must not depend on the UI layer."),
+      STORAGE_SDKS,
+      layer("app", "Composition must not depend on the UI layer."),
       RFAF_INTERNALS,
+      PDF_LIBRARY_BAN,
     ],
   ),
   restrictImports(["scripts/**"], [UI_LIBRARIES, RFAF_INTERNALS]),
+  // The proxy is routing code: same boundaries as the UI layer (optimistic redirects only, AS-4).
   restrictImports(
-    ["src/app/**"],
+    ["src/app/**", "src/proxy.ts"],
     [
       NO_PARENT_RELATIVE,
-      layer("infrastructure", "Composition goes through application, not adapters."),
+      STORAGE_SDKS,
+      // The one adapter the browser may reach is the pdf one, through its public entry (D-40): it renders on the client.
+      {
+        regex: "^@/infrastructure(?!/pdf$)",
+        message: "Composition goes through application, not adapters.",
+      },
+      PDF_LIBRARY_BAN,
       { ...layer("domain", "The UI uses domain types only."), allowTypeImports: true },
     ],
   ),

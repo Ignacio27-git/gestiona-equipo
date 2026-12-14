@@ -86,3 +86,29 @@ export function findPublicTablesWithoutRls(sql: string): string[] {
   }
   return created.filter((name) => !secured.has(name));
 }
+
+const POLICY_HEAD = new RegExp(String.raw`^create policy (${IDENT}) on (${QUALIFIED})`);
+
+/** Policies (as "<policy> on <table>") whose own statement reads the table they protect (recursion). */
+export function findRecursivePolicies(sql: string): string[] {
+  const found: string[] = [];
+  for (const statement of stripSqlNoise(sql).split(";")) {
+    const head = POLICY_HEAD.exec(statement.trim());
+    if (!head) continue;
+    const table = (head[2] as string).split(/\s*\.\s*/).pop()?.replace(/"/g, "") as string;
+    const reads = new RegExp(String.raw`\b(?:from|join)\s+(?:"?public"?\s*\.\s*)?"?${table}"?(?![\w.])`);
+    if (reads.test(statement.slice(head[0].length))) found.push(`${head[1]} on ${table}`);
+  }
+  return found;
+}
+
+/** Statements that grant anything on (or by default in) app_private, which must stay ungranted (D-25). */
+export function findAppPrivateGrants(sql: string): string[] {
+  return stripSqlNoise(sql)
+    .split(";")
+    .map((statement) => statement.trim())
+    .filter((statement) => {
+      const grants = /^grant\b/.test(statement) || (/^alter default privileges\b/.test(statement) && /\bgrant\b/.test(statement));
+      return grants && statement.includes("app_private");
+    });
+}

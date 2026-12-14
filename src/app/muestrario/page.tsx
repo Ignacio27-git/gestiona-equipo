@@ -1,13 +1,19 @@
 import type { Metadata } from "next";
 
 import { ActionButton } from "@/app/_components/action-button/ActionButton";
+import { ChoiceField } from "@/app/_components/choice-field/ChoiceField";
 import { DeltaBadge } from "@/app/_components/delta-badge/DeltaBadge";
+import { FormMessage } from "@/app/_components/form-message/FormMessage";
 import { Icon, type IconName } from "@/app/_components/icon/Icon";
+import { LimitField } from "@/app/_components/limit-field/LimitField";
 import { Magnet } from "@/app/_components/magnet/Magnet";
 import { MatchClock } from "@/app/_components/match-clock/MatchClock";
+import { NumberField } from "@/app/_components/number-field/NumberField";
 import { PlayerRow } from "@/app/_components/player-row/PlayerRow";
 import { Scoreboard } from "@/app/_components/scoreboard/Scoreboard";
 import { SubstituteButton } from "@/app/_components/substitute-button/SubstituteButton";
+import { SwitchField } from "@/app/_components/switch-field/SwitchField";
+import { TextField } from "@/app/_components/text-field/TextField";
 import { ThemeScope } from "@/app/muestrario/_components/ThemeScope";
 import { BENCH, LONG_NAME, MATCH, PITCH_LINES } from "@/app/muestrario/_fixtures";
 import { parseTheme } from "@/app/muestrario/_lib/theme";
@@ -116,6 +122,31 @@ export default async function ShowcasePage({ searchParams }: PageProps<"/muestra
               <PlayerRow number={13} name={LONG_NAME} place="bench" minutes={6} delta={-1} owed={false} />
             </tbody>
           </table>
+        </Section>
+
+        <Section title="Campos de formulario">
+          <div className="flex max-w-[560px] flex-col gap-4">
+            <TextField label="Nombre de la equipación" name="kit" defaultValue="Primera equipación" />
+            <div className="grid grid-cols-3 gap-2">
+              <NumberField label="Dorsal" name="number" defaultValue="7" />
+              <NumberField label="Periodos" name="periods" defaultValue="2" />
+              <NumberField label="Minutos" name="minutes" defaultValue="30" />
+            </div>
+            <SwitchField label="Se puede volver a entrar" name="reentry" defaultChecked hint="Quien sale del campo puede volver a jugar." />
+            <SwitchField label="Aviso sonoro" name="sound" />
+            <LimitField legend="Límite de cambios" name="limit" maxName="limitMax" defaultKind="limited" defaultMax="5" />
+            <ChoiceField
+              name="position"
+              legend="Posición"
+              options={[
+                { id: "", label: "Sin posición" },
+                { id: "GK", label: "Portero" },
+                { id: "DEF", label: "Defensa" },
+              ]}
+            />
+            <FormMessage error="Escribe el nombre de la equipación." />
+            <FormMessage notice="Guardado." />
+          </div>
         </Section>
 
         <Section title="Iconos">

@@ -11,15 +11,19 @@ type Case = {
   code: string;
   /** Rule id that must report an error; null means the file must be clean. */
   expectedRule: string | null;
+  /** Message the expected rule must report, pinning which layer pattern fired. */
+  expectedMessage?: string;
 };
 
 const eslint = new ESLint();
 
-async function errorRuleIds(filePath: string, code: string): Promise<string[]> {
+async function errors(filePath: string, code: string) {
   const [result] = await eslint.lintText(code, { filePath });
-  return (result?.messages ?? [])
-    .filter((message) => message.severity === 2)
-    .map((message) => message.ruleId ?? "parse-error");
+  return (result?.messages ?? []).filter((message) => message.severity === 2);
+}
+
+async function errorRuleIds(filePath: string, code: string): Promise<string[]> {
+  return (await errors(filePath, code)).map((message) => message.ruleId ?? "parse-error");
 }
 
 const forbidden: Case[] = [
@@ -167,6 +171,227 @@ const forbidden: Case[] = [
     code: 'import { cookies } from "next/headers";\nexport const v = cookies;\n',
     expectedRule: IMPORT_RULE,
   },
+  {
+    name: "domain/match cannot import application",
+    filePath: "src/domain/match/x.ts",
+    code: 'import { y } from "@/application/match/y";\nexport const v = y;\n',
+    expectedRule: IMPORT_RULE,
+    expectedMessage: "The domain depends on nothing else.",
+  },
+  {
+    name: "domain/match cannot import the in-memory adapter",
+    filePath: "src/domain/match/x.ts",
+    code: 'import { y } from "@/infrastructure/memory/x";\nexport const v = y;\n',
+    expectedRule: IMPORT_RULE,
+    expectedMessage: "The domain depends on nothing else.",
+  },
+  {
+    name: "application/match cannot import infrastructure",
+    filePath: "src/application/match/x.ts",
+    code: 'import { y } from "@/infrastructure/rfaf";\nexport const v = y;\n',
+    expectedRule: IMPORT_RULE,
+    expectedMessage: "Application reaches adapters through ports.",
+  },
+  {
+    name: "application source cannot import the in-memory adapter",
+    filePath: "src/application/match/x.ts",
+    code: 'import { y } from "@/infrastructure/memory/x";\nexport const v = y;\n',
+    expectedRule: IMPORT_RULE,
+    expectedMessage: "Application reaches adapters through ports.",
+  },
+  {
+    name: "application tests cannot import adapters other than the in-memory one",
+    filePath: "src/application/match/x.test.ts",
+    code: 'import { y } from "@/infrastructure/rfaf";\nexport const v = y;\n',
+    expectedRule: IMPORT_RULE,
+    expectedMessage: "Application tests may only use the in-memory adapter.",
+  },
+  {
+    name: "app cannot import supabase SDKs",
+    filePath: "src/app/x.tsx",
+    code: 'import { createServerClient } from "@supabase/ssr";\nexport const v = createServerClient;\n',
+    expectedRule: IMPORT_RULE,
+    expectedMessage: "Storage SDKs belong to src/infrastructure.",
+  },
+  {
+    name: "proxy cannot import infrastructure",
+    filePath: "src/proxy.ts",
+    code: 'import { y } from "@/infrastructure/supabase/proxy-session";\nexport const v = y;\n',
+    expectedRule: IMPORT_RULE,
+    expectedMessage: "Composition goes through application, not adapters.",
+  },
+  {
+    name: "proxy cannot import supabase SDKs",
+    filePath: "src/proxy.ts",
+    code: 'import { createServerClient } from "@supabase/ssr";\nexport const v = createServerClient;\n',
+    expectedRule: IMPORT_RULE,
+    expectedMessage: "Storage SDKs belong to src/infrastructure.",
+  },
+  {
+    name: "composition cannot import the app layer",
+    filePath: "src/composition/x.ts",
+    code: 'import { y } from "@/app/y";\nexport const v = y;\n',
+    expectedRule: IMPORT_RULE,
+    expectedMessage: "Composition must not depend on the UI layer.",
+  },
+  {
+    name: "composition cannot import react",
+    filePath: "src/composition/x.ts",
+    code: 'import React from "react";\nexport const v = React;\n',
+    expectedRule: IMPORT_RULE,
+  },
+  {
+    name: "composition cannot import supabase SDKs directly",
+    filePath: "src/composition/x.ts",
+    code: 'import { createServerClient } from "@supabase/ssr";\nexport const v = createServerClient;\n',
+    expectedRule: IMPORT_RULE,
+    expectedMessage: "Storage SDKs belong to src/infrastructure.",
+  },
+  {
+    name: "composition cannot deep-import the rfaf adapter internals",
+    filePath: "src/composition/x.ts",
+    code: 'import { y } from "@/infrastructure/rfaf/client";\nexport const v = y;\n',
+    expectedRule: IMPORT_RULE,
+  },
+  {
+    name: "application cannot import composition",
+    filePath: "src/application/access/x.ts",
+    code: 'import { y } from "@/composition";\nexport const v = y;\n',
+    expectedRule: IMPORT_RULE,
+    expectedMessage: "Only the app layer and the proxy reach composition.",
+  },
+  {
+    name: "domain cannot import composition",
+    filePath: "src/domain/x.ts",
+    code: 'import { y } from "@/composition";\nexport const v = y;\n',
+    expectedRule: IMPORT_RULE,
+  },
+  {
+    name: "infrastructure cannot import composition",
+    filePath: "src/infrastructure/supabase/x.ts",
+    code: 'import { y } from "@/composition/session";\nexport const v = y;\n',
+    expectedRule: IMPORT_RULE,
+    expectedMessage: "Only the app layer and the proxy reach composition.",
+  },
+  {
+    name: "infrastructure cannot call getSession for trust",
+    filePath: "src/infrastructure/supabase/x.ts",
+    code: "export const v = (client: { auth: { getSession(): unknown } }) => client.auth.getSession();\n",
+    expectedRule: SYNTAX_RULE,
+    expectedMessage: "getSession()",
+  },
+  {
+    name: "app cannot call getSession",
+    filePath: "src/app/x.tsx",
+    code: "export const v = (client: { auth: { getSession(): unknown } }) => client.auth.getSession();\n",
+    expectedRule: SYNTAX_RULE,
+    expectedMessage: "getSession()",
+  },
+  {
+    name: "proxy cannot call getSession",
+    filePath: "src/proxy.ts",
+    code: "export const v = (client: { auth: { getSession(): unknown } }) => client.auth.getSession();\n",
+    expectedRule: SYNTAX_RULE,
+    expectedMessage: "getSession()",
+  },
+  {
+    name: "domain keeps the clock rule and also bans getSession",
+    filePath: "src/domain/x.ts",
+    code: "export const v = (client: { auth: { getSession(): unknown } }) => client.auth.getSession();\n",
+    expectedRule: SYNTAX_RULE,
+    expectedMessage: "getSession()",
+  },
+  {
+    name: "app cannot deep-import the pdf adapter internals",
+    filePath: "src/app/x.tsx",
+    code: 'import { y } from "@/infrastructure/pdf/render-minutes-report";\nexport const v = y;\n',
+    expectedRule: IMPORT_RULE,
+    expectedMessage: "Composition goes through application, not adapters.",
+  },
+  {
+    name: "app cannot import any other adapter next to the pdf one",
+    filePath: "src/app/x.tsx",
+    code: 'import { y } from "@/infrastructure/supabase/server-client";\nexport const v = y;\n',
+    expectedRule: IMPORT_RULE,
+    expectedMessage: "Composition goes through application, not adapters.",
+  },
+  {
+    name: "app cannot import a sibling that only starts with pdf",
+    filePath: "src/app/x.tsx",
+    code: 'import { y } from "@/infrastructure/pdf-extra";\nexport const v = y;\n',
+    expectedRule: IMPORT_RULE,
+    expectedMessage: "Composition goes through application, not adapters.",
+  },
+  {
+    name: "app cannot import jspdf",
+    filePath: "src/app/x.tsx",
+    code: 'import { jsPDF } from "jspdf";\nexport const v = jsPDF;\n',
+    expectedRule: IMPORT_RULE,
+    expectedMessage: "jsPDF belongs to src/infrastructure/pdf",
+  },
+  {
+    name: "app cannot import jspdf-autotable",
+    filePath: "src/app/x.tsx",
+    code: 'import { autoTable } from "jspdf-autotable";\nexport const v = autoTable;\n',
+    expectedRule: IMPORT_RULE,
+    expectedMessage: "jsPDF belongs to src/infrastructure/pdf",
+  },
+  {
+    name: "application cannot import the pdf adapter",
+    filePath: "src/application/match/x.ts",
+    code: 'import { y } from "@/infrastructure/pdf";\nexport const v = y;\n',
+    expectedRule: IMPORT_RULE,
+    expectedMessage: "Application reaches adapters through ports.",
+  },
+  {
+    name: "domain cannot import the pdf adapter",
+    filePath: "src/domain/match/x.ts",
+    code: 'import { y } from "@/infrastructure/pdf";\nexport const v = y;\n',
+    expectedRule: IMPORT_RULE,
+    expectedMessage: "The domain depends on nothing else.",
+  },
+  {
+    name: "application cannot import jspdf",
+    filePath: "src/application/match/x.ts",
+    code: 'import { jsPDF } from "jspdf";\nexport const v = jsPDF;\n',
+    expectedRule: IMPORT_RULE,
+    expectedMessage: "jsPDF belongs to src/infrastructure/pdf",
+  },
+  {
+    name: "another adapter cannot import jspdf",
+    filePath: "src/infrastructure/supabase/x.ts",
+    code: 'import { jsPDF } from "jspdf";\nexport const v = jsPDF;\n',
+    expectedRule: IMPORT_RULE,
+    expectedMessage: "jsPDF belongs to src/infrastructure/pdf",
+  },
+  {
+    name: "composition cannot import jspdf",
+    filePath: "src/composition/x.ts",
+    code: 'import { jsPDF } from "jspdf";\nexport const v = jsPDF;\n',
+    expectedRule: IMPORT_RULE,
+    expectedMessage: "jsPDF belongs to src/infrastructure/pdf",
+  },
+  {
+    name: "the pdf adapter cannot load jspdf statically",
+    filePath: "src/infrastructure/pdf/x.ts",
+    code: 'import { jsPDF } from "jspdf";\nexport const v = jsPDF;\n',
+    expectedRule: IMPORT_RULE,
+    expectedMessage: "on demand with import()",
+  },
+  {
+    name: "the pdf adapter cannot load jspdf-autotable statically",
+    filePath: "src/infrastructure/pdf/x.ts",
+    code: 'import { autoTable } from "jspdf-autotable";\nexport const v = autoTable;\n',
+    expectedRule: IMPORT_RULE,
+    expectedMessage: "on demand with import()",
+  },
+  {
+    name: "the pdf adapter keeps the infrastructure rules",
+    filePath: "src/infrastructure/pdf/x.ts",
+    code: 'import { y } from "@/app/y";\nexport const v = y;\n',
+    expectedRule: IMPORT_RULE,
+    expectedMessage: "Infrastructure must not depend on the UI layer.",
+  },
 ];
 
 const allowed: Case[] = [
@@ -230,6 +455,18 @@ const allowed: Case[] = [
     expectedRule: null,
   },
   {
+    name: "application tests can import the in-memory adapter",
+    filePath: "src/application/match/x.test.ts",
+    code: 'import { y } from "@/infrastructure/memory/x";\nexport const v = y;\n',
+    expectedRule: null,
+  },
+  {
+    name: "infrastructure/memory can import application ports",
+    filePath: "src/infrastructure/memory/x.ts",
+    code: 'import type { Y } from "@/application/match/y";\nexport type V = Y;\n',
+    expectedRule: null,
+  },
+  {
     name: "application can import a sibling in the same folder",
     filePath: "src/application/x.ts",
     code: 'import { y } from "./y";\nexport const v = y;\n',
@@ -258,11 +495,82 @@ const allowed: Case[] = [
     code: "export const at = (instant: number) => new Date(instant);\n",
     expectedRule: null,
   },
+  {
+    name: "app can import composition",
+    filePath: "src/app/entrar/actions.ts",
+    code: 'import { signIn } from "@/composition";\nexport const v = signIn;\n',
+    expectedRule: null,
+  },
+  {
+    name: "proxy can import composition and next/server",
+    filePath: "src/proxy.ts",
+    code: [
+      'import { NextResponse } from "next/server";',
+      'import { refreshSession } from "@/composition/proxy";',
+      "export const v = [NextResponse, refreshSession];",
+      "",
+    ].join("\n"),
+    expectedRule: null,
+  },
+  {
+    name: "composition can wire infrastructure, application, domain and next/headers",
+    filePath: "src/composition/session.ts",
+    code: [
+      'import "server-only";',
+      'import { cookies } from "next/headers";',
+      'import { listMyTeams } from "@/application/access/list-my-teams";',
+      'import { createServerSupabase } from "@/infrastructure/supabase/server-client";',
+      'import type { MatchFormat } from "@/domain/team";',
+      "export const v = [cookies, listMyTeams, createServerSupabase];",
+      "export type F = MatchFormat;",
+      "",
+    ].join("\n"),
+    expectedRule: null,
+  },
+  {
+    name: "infrastructure/supabase can import the supabase SDKs and next/headers",
+    filePath: "src/infrastructure/supabase/server-client.ts",
+    code: [
+      'import { createServerClient } from "@supabase/ssr";',
+      'import { cookies } from "next/headers";',
+      "export const v = [createServerClient, cookies];",
+      "",
+    ].join("\n"),
+    expectedRule: null,
+  },
+  {
+    name: "supabase getClaims and getUser are allowed",
+    filePath: "src/infrastructure/supabase/viewer.ts",
+    code: "export const v = (client: { auth: { getClaims(): unknown; getUser(): unknown } }) => [client.auth.getClaims(), client.auth.getUser()];\n",
+    expectedRule: null,
+  },
+  {
+    name: "app can import the pdf adapter public entry",
+    filePath: "src/app/x.tsx",
+    code: 'import { renderMinutesReportPdf } from "@/infrastructure/pdf";\nexport const v = renderMinutesReportPdf;\n',
+    expectedRule: null,
+  },
+  {
+    name: "the pdf adapter can only name jspdf types and load it with import()",
+    filePath: "src/infrastructure/pdf/x.ts",
+    code: [
+      'import type { jsPDF } from "jspdf";',
+      "export const load = async (): Promise<typeof jsPDF> => (await import(\"jspdf\")).jsPDF;",
+      "",
+    ].join("\n"),
+    expectedRule: null,
+  },
 ];
 
 describe("layer boundaries (ESLint)", () => {
-  test.each(forbidden)("$name", async ({ filePath, code, expectedRule }) => {
-    expect(await errorRuleIds(filePath, code)).toContain(expectedRule);
+  test.each(forbidden)("$name", async ({ filePath, code, expectedRule, expectedMessage }) => {
+    const reported = await errors(filePath, code);
+    expect(reported.map((message) => message.ruleId)).toContain(expectedRule);
+    if (expectedMessage !== undefined) {
+      expect(reported).toContainEqual(
+        expect.objectContaining({ ruleId: expectedRule, message: expect.stringContaining(expectedMessage) }),
+      );
+    }
   });
 
   test.each(allowed)("$name", async ({ filePath, code }) => {

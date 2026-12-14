@@ -6,6 +6,8 @@ type MatchClockProps = {
   period: string;
   periodLength: string;
   running: boolean;
+  /** The toggle is not available (before kickoff, between periods, after the end, or a save is pending). */
+  disabled?: boolean;
   onToggle?: () => void;
 };
 
@@ -18,7 +20,7 @@ export function formatClock(seconds: number): string {
 }
 
 /** Pure view of the clock: it never starts a timer; the paused state is the magnet fill. */
-export function MatchClock({ seconds, period, periodLength, running, onToggle }: MatchClockProps) {
+export function MatchClock({ seconds, period, periodLength, running, disabled = false, onToggle }: MatchClockProps) {
   const total = Math.max(0, Math.floor(seconds));
   const tone = running ? "bg-primary text-on-primary" : "bg-magnet text-on-magnet";
 
@@ -36,8 +38,9 @@ export function MatchClock({ seconds, period, periodLength, running, onToggle }:
       <button
         type="button"
         aria-label={running ? "Pausar el reloj" : "Reanudar el reloj"}
-        className={`grid size-16 shrink-0 place-items-center rounded-full shadow-rest ${tone}`}
-        onClick={onToggle}
+        className={`grid size-16 shrink-0 place-items-center rounded-full shadow-rest ${tone} disabled:opacity-45`}
+        disabled={disabled}
+        onClick={disabled ? undefined : onToggle}
       >
         <Icon name={running ? "pause" : "play"} size={30} />
       </button>
