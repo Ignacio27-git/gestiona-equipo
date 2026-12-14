@@ -361,6 +361,28 @@ En local y en los e2e se usa la misma sentencia con el id de la cuenta (`adminBo
 - `playwright.config.ts` usa `BASE_URL` (no vacío) como destino remoto y entonces no arranca servidor local; sin `BASE_URL` conserva el servidor local de siempre. Un `BASE_URL` vacío falla (`tests/e2e/support/e2e-target.ts`).
 - Guardias: `tests/infra/vercel-config.test.ts`, `smoke-workflow.test.ts`, `migrations-workflow.test.ts`, `workflows-security.test.ts` (invariantes de todos los flujos) y `no-secrets.test.ts`.
 
+## Copias de seguridad (paso 1.11)
+
+- Decisión: D-41. Procedimientos, configuración manual, custodia de claves y ensayos de restauración: [`docs/BACKUPS.md`](BACKUPS.md).
+- Flujo: `.github/workflows/backup.yml` (diario y `workflow_dispatch`, Environment `production`) instala dependencias y `age` y ejecuta un único paso, `pnpm exec tsx scripts/backup/main.ts`, que es el único con secretos. El paso:
+  1. escribe una fila en `app_private.backup_heartbeat` (actividad; omitida solo con la entrada `skip_keepalive`);
+  2. ejecuta `supabase db dump --remote` tres veces (roles, esquema, datos) en un directorio temporal de `RUNNER_TEMP`;
+  3. comprueba los volcados (no vacíos, `CREATE TABLE`, `COPY auth.users` y, con la escritura de actividad, la tabla y la fila de actividad);
+  4. crea el `tar.gz`, lo cifra con `age -R scripts/backup/recipients.txt` y comprueba la cabecera de `age`;
+  5. sube con `aws s3 cp` a R2 (`<cuenta>.eu.r2.cloudflarestorage.com`) y verifica el tamaño con `head-object`;
+  6. añade el nombre del objeto y la fecha UTC al resumen del trabajo y borra el directorio temporal (siempre, también al fallar).
+- Estructura: `scripts/backup/backup-core.ts` (lógica pura: entorno, nombre del objeto, plan de órdenes como listas de argumentos, comprobaciones, resumen y redacción de secretos), `run-backup.ts` (cableado con efectos inyectados; `spawnSync` sin shell) y `main.ts` (entrada fina). Nada de esto toca la aplicación: es infraestructura y no pasa por las capas de `src/`.
+- Cualquier fallo deja la ejecución en rojo y GitHub avisa por correo. El trabajo nunca borra objetos: la retención de 30 días es una regla de R2 configurada a mano.
+
+| Secreto del Environment `production` | Qué es |
+|---|---|
+| `SUPABASE_BACKUP_DB_URL` | Cadena de conexión del *session pooler* (puerto 5432), con la contraseña codificada |
+| `R2_ACCOUNT_ID` | Cuenta de Cloudflare (forma el punto de acceso de la UE) |
+| `R2_BUCKET` | Nombre del bucket de R2 (jurisdicción `eu`) |
+| `R2_ACCESS_KEY_ID` y `R2_SECRET_ACCESS_KEY` | Token de R2 «Object Read & Write» limitado al bucket |
+
+- Guardias: `tests/infra/backup-workflow.test.ts` (contrato del flujo y de los scripts, con mutaciones), `backup-heartbeat-migration.test.ts`, `backup-recipients.test.ts` (exactamente dos claves públicas `age1...`, ninguna privada), `workflows-security.test.ts` (los secretos solo en `migrations.yml` y `backup.yml`), `no-secrets.test.ts` (escanea `scripts/backup/**` y rechaza `AGE-SECRET-KEY-`) y la prueba pgTAP `16_backup_heartbeat.test.sql`.
+
 ## Secretos y datos personales
 
 - Las claves solo existen en el entorno del servidor y nunca usan el prefijo `NEXT_PUBLIC_`.
@@ -373,7 +395,8 @@ En local y en los e2e se usa la misma sentencia con el id de la cuenta (`adminBo
 | `SUPABASE_SECRET_KEY` | Clave secreta (`sb_secret_...`), nunca sale del servidor; la lee solo `src/infrastructure/supabase/admin.ts` | `SECRET_KEY` |
 
 `pnpm exec supabase status -o env` (CLI 3.5.0) imprime estos nombres: `ANON_KEY`, `API_URL`, `DB_URL`, `FUNCTIONS_URL`, `GRAPHQL_URL`, `JWT_SECRET`, `MAILPIT_URL`, `MCP_URL`, `PUBLISHABLE_KEY`, `REST_URL`, `SECRET_KEY`, `SERVICE_ROLE_KEY` y `STUDIO_URL`. Solo se copian a mano los tres de la tabla a `.env.local`; los valores no se escriben en documentos ni en el repositorio.
-- Datos de menores: campos mínimos y alojamiento en la UE (Supabase y funciones de Vercel). Fotos y documentos, bloqueados hasta cerrar D-17.
+- Los secretos de las copias de seguridad (tabla de la sección anterior) existen solo en el Environment `production` de GitHub, nunca en `.env.local`, `.env.example` ni en Vercel. Las claves privadas de `age` solo están en los gestores de contraseñas de los dos custodios.
+- Datos de menores: campos mínimos y alojamiento en la UE (Supabase y funciones de Vercel; las copias, en R2 jurisdicción `eu`, cifradas). Fotos y documentos, bloqueados hasta cerrar D-17.
 
 ## Abierto
 
