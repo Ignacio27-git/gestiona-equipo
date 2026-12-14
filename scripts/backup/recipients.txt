@@ -1,0 +1,5 @@
+# Public age recipients for the daily backup (BK-6). Public keys only; private keys never enter the repository.
+# custodian: admin (primary key, password manager; shared with another project)
+age1k4535pf0q8yyaq9j4732tl5hwsesf89hmjye20q8w7nhcds8n32sl6rcpx
+# custodian: admin (offline recovery key, stored apart from the primary)
+age10zvhpa3ffulshum2pu537xmeer9gcrp3eg40fy8j8gy2whau2pzq35zs74

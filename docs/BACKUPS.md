@@ -63,6 +63,7 @@ Salen `roles.sql`, `schema.sql` y `data.sql`. Trabajar en una carpeta fuera del 
 ## 6. Custodia, pérdida y rotación de claves
 
 - Las claves privadas viven solo en el gestor de contraseñas de cada custodio. Nunca en el repositorio, en la CI, en el cliente ni en un chat.
+- **Custodia actual (2026-12-14):** hay un único administrador y las dos claves son suyas. La principal está en su gestor de contraseñas y se comparte con otro proyecto; la de respaldo está guardada fuera de línea, en un lugar distinto de la principal. Cuando haya un segundo administrador, este genera su propia clave y sustituye a la de respaldo (rotación, abajo). Al reutilizar la clave principal, una filtración suya expone también las copias del otro proyecto: si se filtra, rotarla en los dos.
 - Basta una de las dos para descifrar. Si un custodio pierde la suya, la otra sigue descifrando las copias existentes; hay que rotar cuanto antes.
 - Rotación: el custodio genera una clave nueva, se sustituye su línea en `scripts/backup/recipients.txt` mediante un PR y se descifra una copia nueva como prueba. Las copias anteriores siguen cifradas para la clave antigua y para la del otro custodio: tras la rotación, las abre la clave del otro custodio hasta que caduquen a los 30 días.
 - Si se pierden las dos claves privadas, las copias existentes no se pueden recuperar. Rotar ambas el mismo día.
