@@ -11,7 +11,7 @@ import {
   usesRefs,
 } from "./helpers/workflow";
 
-const SECRETS_ALLOWED_IN = `${WORKFLOWS_DIR}/migrations.yml`;
+const SECRETS_ALLOWED_IN = [`${WORKFLOWS_DIR}/migrations.yml`, `${WORKFLOWS_DIR}/backup.yml`];
 
 /** Invariants every workflow must keep, present and future (violations; empty = conforming). */
 function violations(path: string, raw: string): string[] {
@@ -24,7 +24,7 @@ function violations(path: string, raw: string): string[] {
   if (runCommands(text).some((cmd) => cmd.includes("${{"))) found.push("expression inside run");
   if (/^\s*(?:-\s+)?run:\s*[|>]/m.test(text)) found.push("block-scalar run");
   if (/NEXT_PUBLIC_/.test(text)) found.push("NEXT_PUBLIC_ variable present");
-  if (path !== SECRETS_ALLOWED_IN && /\bsecrets\./.test(text)) found.push("secrets outside migrations.yml");
+  if (!SECRETS_ALLOWED_IN.includes(path) && /\bsecrets\./.test(text)) found.push("secrets outside the allow-listed workflows");
   return found;
 }
 
@@ -32,7 +32,7 @@ describe("cross-workflow security invariants", () => {
   test("A10 every workflow conforms", () => {
     const files = listWorkflows();
     expect(files).toEqual(
-      expect.arrayContaining([`${WORKFLOWS_DIR}/ci.yml`, `${WORKFLOWS_DIR}/smoke.yml`, SECRETS_ALLOWED_IN]),
+      expect.arrayContaining([`${WORKFLOWS_DIR}/ci.yml`, `${WORKFLOWS_DIR}/smoke.yml`, `${WORKFLOWS_DIR}/migrations.yml`]),
     );
     for (const file of files) {
       expect(violations(file, readWorkflow(file)), file).toEqual([]);
@@ -58,7 +58,12 @@ describe("cross-workflow security invariants", () => {
     expect(violations(`${WORKFLOWS_DIR}/x.yml`, mutated).join("|")).toContain(expected);
   });
 
-  test("secrets are accepted in migrations.yml", () => {
-    expect(violations(SECRETS_ALLOWED_IN, `${good}    env:\n      A: \${{ secrets.A }}\n`)).toEqual([]);
+  const withSecret = `${good}    env:\n      A: \${{ secrets.A }}\n`;
+  test.each(SECRETS_ALLOWED_IN)("secrets are accepted in %s", (file) => {
+    expect(violations(file, withSecret)).toEqual([]);
+  });
+
+  test.each([`${WORKFLOWS_DIR}/ci.yml`, `${WORKFLOWS_DIR}/smoke.yml`])("secrets are rejected in %s", (file) => {
+    expect(violations(file, withSecret).join("|")).toContain("secrets outside");
   });
 });

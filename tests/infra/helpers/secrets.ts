@@ -2,6 +2,7 @@ const SECRET_PATTERNS: Array<{ name: string; pattern: RegExp }> = [
   { name: "sb_secret_ key", pattern: /sb_secret_/ },
   { name: "sb_publishable_ key", pattern: /sb_publishable_[A-Za-z0-9_-]{10,}/ },
   { name: "JWT", pattern: /eyJ[A-Za-z0-9_-]{10,}/ },
+  { name: "age private key", pattern: /AGE-SECRET-KEY-/ },
   { name: "non-empty SUPABASE_*_KEY assignment", pattern: /^[ \t]*SUPABASE_[A-Z0-9_]*KEY[ \t]*=[ \t]*\S/m },
 ];
 
