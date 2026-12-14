@@ -1,3 +1,4 @@
+import { apportionSeconds } from "@/domain/match/apportion-seconds";
 import { assertNever } from "@/domain/match/events";
 import {
   checkGoalAttribution,
@@ -37,6 +38,11 @@ export interface Stint {
 export interface PlayerMinutes {
   readonly playerId: PlayerId;
   readonly seconds: number;
+  /**
+   * Whole running seconds on the field per period, one entry per period started (zeros included). The entries
+   * add up to `seconds` exactly: sub-second remainders go to the largest fractions, ties to the earlier period.
+   */
+  readonly periodSeconds: readonly number[];
   readonly stints: readonly Stint[];
 }
 
@@ -62,6 +68,8 @@ interface ClosedPeriod {
 
 interface RosterEntry {
   ms: number;
+  /** Running ms on the field per period, index = period number - 1 (shorter than the periods started when unplayed). */
+  readonly periodMs: number[];
   calledUp: boolean;
   readonly stints: { in: number; out: number | null }[];
 }
@@ -103,7 +111,10 @@ function advance(state: FoldState, t: number): void {
   if (delta > 0) state.recorder?.segments.push({ period: state.period, from, to: state.lastTick });
   for (const playerId of state.onField) {
     const entry = state.roster.get(playerId);
-    if (entry) entry.ms += delta;
+    if (!entry) continue;
+    entry.ms += delta;
+    const index = state.period - 1;
+    entry.periodMs[index] = (entry.periodMs[index] ?? 0) + delta;
   }
 }
 
@@ -130,7 +141,7 @@ function isOpen(state: FoldState): boolean {
 }
 
 function newEntry(): RosterEntry {
-  return { ms: 0, calledUp: true, stints: [] };
+  return { ms: 0, periodMs: [], calledUp: true, stints: [] };
 }
 
 function setLineup(state: FoldState, event: { id: string; starters: readonly PlayerId[]; bench: readonly PlayerId[] }): void {
@@ -412,6 +423,7 @@ function summarizePlayers(state: FoldState): Pick<FoldResult, "calledUp" | "onFi
       .map(([playerId, entry]) => ({
         playerId,
         seconds: floorSeconds(entry.ms),
+        periodSeconds: apportionSeconds(Array.from({ length: state.period }, (_, index) => entry.periodMs[index] ?? 0)),
         stints: entry.stints.map((stint) => ({ ...stint })),
       })),
   };

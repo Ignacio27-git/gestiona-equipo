@@ -717,3 +717,137 @@ describe("foldMatch score and goals", () => {
     expect(result.goals.map((goal) => goal.eventId)).toEqual(["early", "tie1", "tie2", "late"]);
   });
 });
+
+const lateSub = (
+  id: string,
+  at: number,
+  outPlayerId: string,
+  inPlayerId: string,
+  period: number,
+  minute: number,
+): MatchEvent => ({ id, at, type: "late-substitution", outPlayerId, inPlayerId, minute: { period, minute } });
+
+const periodSecondsOf = (result: ReturnType<typeof run>, playerId: string) =>
+  result.players.find((player) => player.playerId === playerId)?.periodSeconds;
+
+describe("foldMatch periodSeconds", () => {
+  it("S1.2a splits a starter's running time per period and reconciles with seconds", () => {
+    const result = run([lineup("l"), start("s1", 0), end("e1", 630_000), start("s2", 2_000_000), end("e2", 2_630_000)], 9_000_000);
+    expect(periodSecondsOf(result, "p1")).toEqual([630, 630]);
+    expect(secondsOf(result).p1).toBe(1260);
+  });
+
+  it("S1.3a excludes paused time", () => {
+    const result = run(
+      [lineup("l"), start("s1", 0), pause("p", 300_000), resume("r", 480_000), end("e1", 810_000)],
+      9_000_000,
+    );
+    expect(periodSecondsOf(result, "p1")).toEqual([630]);
+  });
+
+  it("S1.4a splits a mid-period substitution between outgoing and incoming player", () => {
+    const result = run(
+      [lineup("l"), start("s1", 0), end("e1", 1_000_000), start("s2", 2_000_000), sub("S", 2_300_000, "p1", "b1"), end("e2", 2_630_000)],
+      9_000_000,
+    );
+    expect(periodSecondsOf(result, "p1")).toEqual([1000, 300]);
+    expect(periodSecondsOf(result, "b1")).toEqual([0, 330]);
+  });
+
+  it("S1.4b places a late substitution at its manual-minute instant", () => {
+    const result = run([lineup("l"), start("s1", 0), end("e1", 600_000), lateSub("L", 900_000, "p1", "b1", 1, 8)], 9_000_000);
+    expect(periodSecondsOf(result, "p1")).toEqual([420]);
+    expect(periodSecondsOf(result, "b1")).toEqual([180]);
+  });
+
+  it("S1.4c keeps the invariant for a clamped late substitution", () => {
+    const result = run([lineup("l"), start("s1", 0), end("e1", 600_000), lateSub("L", 900_000, "p1", "b1", 1, 30)], 9_000_000);
+    expect(periodSecondsOf(result, "p1")).toEqual([600]);
+    expect(periodSecondsOf(result, "b1")).toEqual([0]);
+    expect(secondsOf(result).p1).toBe(600);
+  });
+
+  it("S1.4d an inert late substitution changes nobody's periodSeconds", () => {
+    const base = run([lineup("l"), start("s1", 0), end("e1", 600_000)], 9_000_000);
+    const result = run([lineup("l"), start("s1", 0), end("e1", 600_000), lateSub("L", 900_000, "p1", "b1", 2, 5)], 9_000_000);
+    expect(result.players.map((player) => player.periodSeconds)).toEqual(base.players.map((player) => player.periodSeconds));
+  });
+
+  it("S1.5a ignores a voided substitution", () => {
+    const events = [lineup("l"), start("s1", 0), sub("S", 100_000, "p1", "b1"), end("e1", 600_000)];
+    const voided = run([...events, voidOf("v", "S", 700_000)], 9_000_000);
+    const without = run([lineup("l"), start("s1", 0), end("e1", 600_000)], 9_000_000);
+    expect(periodSecondsOf(voided, "p1")).toEqual([600]);
+    expect(periodSecondsOf(voided, "b1")).toEqual([0]);
+    expect(voided.players.map((player) => player.periodSeconds)).toEqual(without.players.map((player) => player.periodSeconds));
+  });
+
+  it("S1.6a includes the open period up to now", () => {
+    const result = run([lineup("l"), start("s1", 0)], 250_000);
+    expect(periodSecondsOf(result, "p1")).toEqual([250]);
+    expect(secondsOf(result).p1).toBe(250);
+  });
+
+  it("S1.7 keeps periodSeconds for a removed player who already played", () => {
+    const result = run([lineup("l"), start("s1", 0), sub("S", 100_000, "p1", "b1"), benchRemove("r", 150_000, "p1"), end("e1", 600_000)], 9_000_000);
+    expect(periodSecondsOf(result, "p1")).toEqual([100]);
+  });
+
+  it("S1.2c gives a called-up player who never played zeros for every started period", () => {
+    const result = run([lineup("l"), start("s1", 0), end("e1", 600_000), start("s2", 700_000), end("e2", 1_300_000)], 9_000_000);
+    expect(periodSecondsOf(result, "b3")).toEqual([0, 0]);
+    expect(secondsOf(result).b3).toBe(0);
+  });
+
+  it("has no entries before any period started", () => {
+    const result = run([lineup("l")], 9_000_000);
+    expect(periodSecondsOf(result, "p1")).toEqual([]);
+  });
+
+  it("S1.2b apportions sub-second remainders so the periods add up to seconds (ties: earlier period)", () => {
+    const result = run([lineup("l"), start("s1", 0), end("e1", 600_600), start("s2", 1_000_000), end("e2", 1_600_600)], 9_000_000);
+    expect(secondsOf(result).p1).toBe(1201);
+    expect(periodSecondsOf(result, "p1")).toEqual([601, 600]);
+  });
+
+  it("covers an extra period beyond the format", () => {
+    const result = run(
+      [lineup("l"), start("s1", 0), end("e1", 600_000), start("s2", 700_000), end("e2", 1_300_000), start("s3", 1_400_000), end("e3", 1_700_000)],
+      9_000_000,
+    );
+    expect(periodSecondsOf(result, "p1")).toEqual([600, 600, 300]);
+  });
+
+  it("counts a reopened period again only after the explicit resume", () => {
+    const result = run(
+      [lineup("l"), start("s1", 0), end("e1", 600_000), voidOf("v", "e1", 700_000), resume("r", 800_000), end("e2", 1_000_000)],
+      9_000_000,
+    );
+    expect(periodSecondsOf(result, "p1")).toEqual([800]);
+  });
+
+  it("reconciles sum(periodSeconds) === seconds with non-negative integers over many shapes", () => {
+    for (let seed = 1; seed <= 60; seed += 1) {
+      const a = (seed * 7919) % 1000;
+      const b = (seed * 104_729) % 1000;
+      const result = run(
+        [
+          lineup("l"),
+          start("s1", 0),
+          sub("S", 100_000 + a, "p1", "b1"),
+          end("e1", 600_000 + a * 3),
+          start("s2", 700_000),
+          pause("p", 800_000 + b),
+          resume("r", 850_000),
+          sub("T", 900_000 + b, "b1", "p1"),
+          end("e2", 1_300_000 + a + b),
+        ],
+        9_000_000,
+      );
+      for (const player of result.players) {
+        expect(player.periodSeconds.every((value) => Number.isInteger(value) && value >= 0)).toBe(true);
+        expect(player.periodSeconds.reduce((sum, value) => sum + value, 0)).toBe(player.seconds);
+      }
+    }
+  });
+});
