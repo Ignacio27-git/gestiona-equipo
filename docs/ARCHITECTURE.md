@@ -67,13 +67,15 @@ Los tests unitarios viven junto al código (`*.test.ts(x)`). En el paso 0.2 solo
 |---|---|
 | `src/domain/` | `react`, `react-dom`, `next`, SDK de almacenamiento (`@supabase/*`, `dexie`, `idb`), `@/application`, `@/infrastructure`, `@/app`, rutas con `../`; también el reloj (`Date.now()`, `new Date()`) |
 | `src/application/` | `react`, `next`, SDK de almacenamiento, `@/infrastructure`, `@/app`, rutas con `../` |
-| `src/infrastructure/` | `react`, `react-dom`, `@/app`, rutas con `../` (`next/*` se permite: los adaptadores de servidor usarán `next/headers`) |
-| `src/app/` y `src/proxy.ts` | `@/infrastructure`, rutas con `../`; de `@/domain` solo `import type` (usan `@/composition`) |
+| `src/infrastructure/` | `react`, `react-dom`, `@/app`, rutas con `../` (`next/*` se permite: los adaptadores de servidor usarán `next/headers`); `jspdf` y `jspdf-autotable` fuera de `pdf/`, y dentro de `pdf/` solo como `import type` |
+| `src/app/` y `src/proxy.ts` | `@/infrastructure` salvo la entrada pública `@/infrastructure/pdf` (paso 1.10), `jspdf` y `jspdf-autotable`, rutas con `../`; de `@/domain` solo `import type` (usan `@/composition`) |
 | `src/composition/` | `react`, `react-dom`, SDK de almacenamiento, `@/app`, rutas con `../` |
 
 Excepción acotada: los tests de `src/application/**` (`*.test.ts`) pueden importar `@/infrastructure/memory` para probar los casos de uso con el adaptador en memoria; cualquier otro adaptador sigue prohibido, y el código de aplicación que no es un test nunca importa infraestructura. `tests/architecture/layer-boundaries.test.ts` cubre estos casos.
 
-`src/app/` no puede importar `@/infrastructure`: los adaptadores se ensamblan en la raíz de composición, `src/composition/` (D-23). Solo la importan `src/app/` y `src/proxy.ts`; dominio, aplicación e infraestructura la tienen prohibida. Además, ESLint prohíbe `getSession()` en todo `src/` (en el servidor no es de fiar: se usa `getClaims()` o `getUser()`), y una prueba de arquitectura vigila que ningún código use variables `NEXT_PUBLIC_SUPABASE*` y que la aplicación no importe `@supabase`.
+`src/app/` no puede importar `@/infrastructure` (salvo la excepción del informe PDF, más abajo): los adaptadores se ensamblan en la raíz de composición, `src/composition/` (D-23). Solo la importan `src/app/` y `src/proxy.ts`; dominio, aplicación e infraestructura la tienen prohibida. Además, ESLint prohíbe `getSession()` en todo `src/` (en el servidor no es de fiar: se usa `getClaims()` o `getUser()`), y una prueba de arquitectura vigila que ningún código use variables `NEXT_PUBLIC_SUPABASE*` y que la aplicación no importe `@supabase`.
+
+**Excepción del informe PDF (paso 1.10, D-40).** El informe se genera en el navegador, donde no llega la composición (es solo de servidor), así que `src/app/` puede importar `@/infrastructure/pdf`, y únicamente esa entrada pública: una expresión regular `^@/infrastructure(?!/pdf$)` sigue prohibiendo cualquier otro adaptador y los archivos internos (`@/infrastructure/pdf/render-minutes-report`). `jspdf` y `jspdf-autotable` están prohibidos en todo `src/` salvo dentro de `src/infrastructure/pdf/`, y allí solo como `import type`: `no-restricted-imports` no mira `import()`, así que obligar a que el código de la librería entre únicamente por importación dinámica es lo que la mantiene fuera del paquete inicial. Dominio y aplicación siguen sin poder importar `@/infrastructure/pdf`. Las pruebas de `tests/architecture/layer-boundaries.test.ts` cubren los casos permitidos y prohibidos.
 
 ## Equipo y formato de partido (paso 1.1)
 
@@ -191,7 +193,7 @@ Decisión: D-38. El motor es el del paso 1.3; el partido es una secuencia de eve
 3. El reloj se calcula a partir de esos instantes en el cliente (`buildLiveView` con un `now` de `useNow`), así que sobrevive a recargas y al bloqueo de pantalla; un wake lock (`use-wake-lock`) intenta mantener la pantalla encendida, sin que la corrección dependa de él.
 4. Cambios, goles (desde el paso 1.9) y deshacer el fin de periodo son eventos. Una corrección es otro evento, nunca una edición.
 5. El dominio convierte los eventos en minutos por jugador y marcador. Las reglas de cambios generan avisos, no bloqueos (D-10).
-6. El informe PDF se genera en el cliente a partir de los mismos datos derivados (D-14).
+6. El informe PDF se genera en el cliente a partir de los mismos datos derivados (D-14); ver «Informe de minutos» más abajo.
 
 **Flujo de un evento.**
 
@@ -228,6 +230,31 @@ Desde el calendario, un partido activo enlaza a «Editar» y «Directo»; la pá
 
 **Pruebas de integración.** `pnpm test:integration` ejecuta `vitest.integration.config.ts` sobre `tests/integration/` contra la pila local de Supabase (hay que ejecutar antes `pnpm db:start`); no entra en `pnpm test` porque necesita Docker. El trabajo `db` de CI la ejecuta tras `pnpm test:db`.
 
+## Informe de minutos (paso 1.10)
+
+Decisión: D-40 (y D-14 enmendada: el informe lleva el resultado, no los goleadores). El PDF solo existe cuando el partido terminó, es decir, cuando se jugaron todos los periodos de su formato congelado (`isMatchOver`, exportada de `live-view.ts`).
+
+**Minutos por periodo.** `PlayerMinutes.periodSeconds` es un array de enteros (un valor por periodo empezado) con los segundos de reloj corriendo que el jugador estuvo en el campo en cada periodo. Se acumula en `advance()` junto a `seconds` y se reparte con el método del mayor resto (`apportionSeconds`, empates al periodo anterior), de modo que la suma de `periodSeconds` es siempre `seconds`. Es aditivo: los demás campos de la proyección no cambian, y las pausas, los cambios olvidados colocados en su minuto y las anulaciones se tratan igual que en `seconds`.
+
+**Constructor puro.** `buildMinutesReport({ log, format, roster, meta })` (`src/application/match/minutes-report.ts`, apto para el cliente) devuelve `{ kind: "ready", report }` o `{ kind: "not-ended" }` y no lee ningún reloj: usa el mayor `at` del registro, porque una vez terminado el partido la proyección no depende de `now`. `MinutesReport` ya trae todas las cadenas finales (título, marcador, fecha y hora de Madrid, competición y jornada, columnas, filas `mm:ss`, leyenda y nombre de archivo), de modo que el adaptador solo maqueta.
+
+**Puerto y adaptador.** `MinutesReportRenderer` (`report-renderer.ts`) es el puerto; `src/infrastructure/pdf/` lo implementa con `jspdf` y `jspdf-autotable` (A4 vertical, fuentes estándar del PDF). La librería se carga dentro de `renderMinutesReportPdf` con `await Promise.all([import("jspdf"), import("jspdf-autotable")])`.
+
+**Dos orígenes del informe, el mismo constructor.**
+
+    consola (cliente): log --useMemo--> buildMinutesReport --+  (solo si view.next === "ended")
+    página del partido (servidor): matchReportFor            |
+      -> getMatchReport (miembro, partido archivado o no,    |
+         registro, plantilla, archivados, invitados)  -------+
+                                                             v
+    ReportButton -> useReportFile (identidad por contenido) --import()--> jsPDF --> File
+      «Compartir informe» (solo si canShare({ files })) -> navigator.share({ files })
+      «Descargar PDF» (siempre)                         -> <a download> + revocación del URL
+
+**Compartir.** El `File` se genera antes del toque (y de nuevo cuando cambia el informe) para que `navigator.share()` se llame dentro del gesto del usuario: generar después de pulsar perdería la activación transitoria. `AbortError` (el usuario cierra la hoja) no es un error y no descarga; cualquier otro fallo de `share()` cae a la descarga. Un informe distinto en contenido (una corrección tras el final) se vuelve a generar; uno igual en un objeto nuevo no. La página del partido (`partidos/[matchId]/page.tsx`) ejecuta `matchReportFor` junto a `matchFor` y muestra el informe de los partidos terminados, archivados o no; uno archivado sin terminar o sin empezar no tiene informe.
+
+**Sin conexión.** El fragmento de la librería se pide al generar el informe; guardarlo en caché para uso sin red es del paso 3.1.
+
 ## Sin conexión y sincronización (planificado)
 
 1. Los eventos se escriben primero en IndexedDB; el partido nunca espera a la red (D-12).
@@ -253,7 +280,7 @@ El spike del paso 0.6 crea el adaptador aislado (`src/infrastructure/rfaf/`); la
 | RFAF (`www.rfaf.es`) | No | Sí, solo en importar y actualizar | No |
 | Supabase Auth | No (el navegador no tiene cliente de Supabase, D-35) | Sí: inicio y cierre de sesión con la publicable; `auth.admin.*` solo con la clave secreta, desde un único módulo y tras comprobar el rol de administrador | No |
 | Supabase (datos) | No (D-35) | Sí, con la sesión de quien llama y RLS; nunca con la clave secreta | No |
-| Web Share API | Sí (informe PDF) | No | No |
+| Web Share API | Sí (informe PDF, `navigator.share` con archivo; descarga como alternativa) | No | No |
 
 ## Acceso y roles (paso 1.5)
 
