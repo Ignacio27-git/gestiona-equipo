@@ -25,7 +25,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 | D-13 | Goles y marcador | Tomada | 2026-12-03 |
 | D-14 | Informe de minutos en PDF | Tomada | 2026-12-03 (enmendada 2026-12-14) |
 | D-15 | `gestorMinutosRFAF` solo como referencia de ideas | Tomada | 2026-12-03 |
-| D-16 | Estadísticas visibles para las familias | Abierta | Paso 4.2 |
+| D-16 | Estadísticas visibles para las familias | Abierta | Paso 5.2 |
 | D-17 | Foto de la ficha federativa y privacidad | Abierta | Candidatas |
 | D-18 | Cuentas de entrenadores: una por entrenador | Tomada | 2026-12-10 |
 | D-19 | Solicitar permiso a la RFAF | Tomada | 2026-12-09 |
@@ -52,6 +52,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 | D-40 | Librería de PDF del informe de minutos (paso 1.10) | Tomada | 2026-12-14 |
 | D-41 | Copias de seguridad cifradas fuera de la plataforma (paso 1.11) | Tomada | 2026-12-14 |
 | D-42 | Paleta deportiva «Estadio» (paso D.3) | Tomada | 2026-12-15 |
+| D-43 | Fase 2 «Táctica en el campo» y renumeración de las fases siguientes | Tomada | 2026-12-15 |
 
 ---
 
@@ -504,6 +505,18 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 - **Alternativas descartadas.** Los otros candidatos de la comparación; un token nuevo `notice` para los avisos; recolorear los imanes o el amarillo; una regla de ESLint o un componente `<Notice>` (se mantiene el cambio de una palabra en cada aviso; el test impide la regresión).
 - **Consecuencias.** Enmienda las partes de paleta de D-29 (el oscuro es azul marino) y de D-30 (valores de `--line-strong` y ratios de las decisiones de contraste). Los 24 pares de contraste cumplen su umbral en ambos temas sin bajar ninguno. El PDF del informe, el manifiesto de la PWA y los iconos no cambian. Revertir es deshacer los commits de D.3: los nombres de token no cambian.
 
+### D-43 · Fase 2 «Táctica en el campo» y renumeración de las fases siguientes
+
+- **Contexto.** Al cerrar la Fase 1 (2026-12-15), el entrenador considera vital: (1) elegir una formación entre varias predefinidas (F7, F8 y F11) al fijar la convocatoria y la alineación inicial; (2) cambiar de formación durante el partido; y (3) intercambiar la posición de dos jugadores que ya están en el campo (por ejemplo, un defensa con un medio) sin hacer un cambio. Hoy la alineación (`lineup-set`) solo distingue titulares y banquillo, y la posición del jugador es opcional y solo sirve para ordenar la plantilla (D-08).
+- **Decisión.**
+  - **Nueva fase.** «Fase 2 — Táctica en el campo», rama `feature-2-tactics`, justo después de la Fase 1, con tres pasos y uno de diseño: 2.1 Formaciones (`formations`), D.4 Campo por formación (`formation-pitch`, en `docs/DESIGN-ROADMAP.md`), 2.2 Formación en la alineación (`lineup-formation`) y 2.3 Táctica en directo (`live-tactics`).
+  - **Formaciones.** Catálogo predefinido en el dominio puro (D-04) por jugadores en el campo (7, 8 y 11): huecos con rol (`GK`, `DEF`, `MID`, `FWD`) y coordenada en el campo, con un único portero y tantos huecos como jugadores en el campo. Qué formaciones lleva el catálogo se decide con el usuario en el paso 2.1. La posición opcional del jugador (D-08) es solo una sugerencia, nunca una restricción.
+  - **Eventos.** `lineup-set` gana la formación y el hueco de cada titular; las alineaciones antiguas sin formación se siguen mostrando como hoy. Cambio de formación e intercambio de posiciones son eventos nuevos que solo se añaden y se pueden anular (D-11, D-39); en un cambio, quien entra ocupa el hueco de quien sale. La formación inicial queda fijada en el partido, en la línea del formato congelado (D-37). Los minutos y el marcador no dependen de la formación.
+  - **Diseño antes de la interfaz.** D.4 se hace en la rama de la Fase 2, después del 2.1 y antes de la interfaz del 2.2, como D.1 y D.2 antes del paso 1.6.
+  - **Renumeración.** El importador de la RFAF pasa a Fase 3 (pasos 3.1–3.3, `feature-3-rfaf-importer`), sin conexión y PWA a Fase 4 (4.1–4.3, `feature-4-offline-pwa`) y familias y estadísticas a Fase 5 (5.1–5.2, `feature-5-families-stats`).
+- **Alternativas descartadas.** Hacerla en el PR `-closeout` de la Fase 1: alargaría el cierre de una fase terminada con tres pasos de código nuevos y su diseño. Hacerla después de la fase sin conexión: el entrenador la necesita ya y sus eventos conviene que existan antes del almacén local. Dejarla como candidata sin fecha: el usuario la considera vital.
+- **Consecuencias.** La Fase 1 se cierra tal como está; su PR `-closeout` solo añade esta planificación en documentos. Las referencias vigentes (títulos de fase, pasos abiertos, ramas, «Depende de», prompts de arranque, decisiones abiertas y `docs/ARCHITECTURE.md`) usan la numeración nueva; las filas fechadas de los registros de desviaciones, las Notas y el contenido de los pasos cerrados y las decisiones tomadas conservan la antigua (por ejemplo, «paso 3.3» en las notas del 1.8 es hoy el 4.3). D-16 se decide en el paso 5.2. El almacén local de eventos (Fase 4) tendrá que guardar también los eventos tácticos.
+
 ---
 
 ## Abiertas
@@ -512,6 +525,6 @@ Sin resultado decidido. Cada una se cierra en el paso indicado. No se adelanta e
 
 | ID | Tema | Detalle | Estado | Se decide en |
 |---|---|---|---|---|
-| D-16 | Estadísticas para las familias | Qué ven exactamente (minutos por jugador, goles, resultados) | Abierta | Paso 4.2 |
+| D-16 | Estadísticas para las familias | Qué ven exactamente (minutos por jugador, goles, resultados) | Abierta | Paso 5.2 |
 | D-17 | Foto de la ficha federativa | Datos de menores: consentimiento de los padres para menores de 14 (LOPDGDD, art. 7), alojamiento en la UE, quién la ve y cuánto se conserva | Abierta | Candidatas |
 | D-22 | Cache Components de Next.js | El esqueleto los deja desactivados (no hay datos que cachear). Revisar si compensan cuando haya páginas de lectura, como el enlace de las familias | Abierta | Fase de familias |
