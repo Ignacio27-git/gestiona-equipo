@@ -1,0 +1,92 @@
+import { Magnet } from "@/app/_components/magnet/Magnet";
+import { pitchDensity, roleLabel, roleName, slotStyle } from "@/app/_components/formation/pitch-layout";
+import type { Formation, SlotId } from "@/domain/formation";
+import type { PlayerId } from "@/domain/player";
+
+export type PitchPlayer = {
+  id: PlayerId;
+  number: number | null;
+  name: string;
+  /** Whole minutes played. */
+  minutes: number;
+  /** Whole minutes versus the fair share. */
+  delta: number;
+  owed: boolean;
+  goalkeeper: boolean;
+};
+
+type FormationPitchProps = {
+  formation: Formation;
+  /** Who stands in which slot. The DOM keeps this order, so a swap moves a magnet without remounting it. */
+  occupants: readonly { slotId: SlotId; player: PitchPlayer }[];
+  /** Lifted magnets (ink ring, `aria-pressed`). */
+  selected: ReadonlySet<PlayerId>;
+  /** Possible swap partners: they pulse while a single pitch player is lifted. */
+  candidates: ReadonlySet<PlayerId>;
+  /** The magnet being dragged, dimmed like in the live console. */
+  draggingId?: string | null;
+  /** Accessible name of the list of positions. */
+  label: string;
+  onPress?: (id: PlayerId) => void;
+};
+
+const SWAP_HINT = "Toca a otro jugador del campo para intercambiarlos, o al mismo para cancelar.";
+
+/**
+ * Presentational pitch: one magnet per slot at the slot's x/y on a fixed-aspect field, regular or compact by
+ * formation. Empty slots show their role and are not press targets yet (moving to a free slot comes with 2.3).
+ * Motion is CSS only (slot transitions and the candidate pulse), so reduced motion switches it off globally.
+ */
+export function FormationPitch({ formation, occupants, selected, candidates, draggingId, label, onPress }: FormationPitchProps) {
+  const compact = pitchDensity(formation) === "compact";
+  const slots = new Map(formation.slots.map((slot) => [slot.id, slot]));
+  const taken = new Set(occupants.map((occupant) => occupant.slotId));
+
+  return (
+    <div className="formation-pitch pitch" data-density={compact ? "compact" : "regular"}>
+      <ul className="formation-slots" aria-label={label}>
+        {occupants.map(({ slotId, player }) => {
+          const slot = slots.get(slotId);
+          if (!slot) return null;
+          return (
+            <li
+              key={player.id}
+              className="formation-slot"
+              data-slot={slot.id}
+              data-dragging={draggingId === player.id ? "" : undefined}
+              style={slotStyle(slot)}
+            >
+              <Magnet
+                place="pitch"
+                playerId={player.id}
+                number={player.number}
+                name={player.name}
+                minutes={player.minutes}
+                delta={player.delta}
+                owed={player.owed}
+                goalkeeper={player.goalkeeper}
+                selected={selected.has(player.id)}
+                candidate={candidates.has(player.id)}
+                compact={compact}
+                onPress={() => onPress?.(player.id)}
+              />
+            </li>
+          );
+        })}
+        {formation.slots
+          .filter((slot) => !taken.has(slot.id))
+          .map((slot) => (
+            <li key={`slot:${slot.id}`} className="formation-slot" data-slot={slot.id} data-empty="" style={slotStyle(slot)}>
+              <span className="formation-slot-empty">
+                <span aria-hidden="true">{roleLabel(slot.role)}</span>
+                <span className="sr-only">{`Puesto libre: ${roleName(slot.role)}`}</span>
+              </span>
+            </li>
+          ))}
+      </ul>
+      <p role="status" className="sr-only">
+        {candidates.size > 0 ? SWAP_HINT : null}
+      </p>
+    </div>
+  );
+}
