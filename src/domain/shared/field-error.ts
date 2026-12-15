@@ -45,6 +45,7 @@ export type ErrorCode =
   | "required"
   | "not-integer"
   | "out-of-range"
+  | "not-allowed"
   | "not-boolean"
   | "unknown-kind"
   | "unknown-kit"
@@ -61,7 +62,8 @@ export type ErrorCode =
   | "unknown-player";
 
 /**
- * A single validation failure; `min`/`max` are set for `out-of-range`.
+ * A single validation failure; `min`/`max` are set for `out-of-range` and
+ * `allowed` lists the accepted values for `not-allowed`.
  * `kitId` says which kit a per-kit error is about; `index` is the position of
  * a kit in the `createTeam` kits input. `eventId` names the match event an
  * error is about (offending or referenced event).
@@ -71,6 +73,7 @@ export interface FieldError {
   readonly code: ErrorCode;
   readonly min?: number;
   readonly max?: number;
+  readonly allowed?: readonly number[];
   readonly kitId?: string;
   readonly index?: number;
   readonly eventId?: string;

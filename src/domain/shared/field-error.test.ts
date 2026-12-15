@@ -41,3 +41,11 @@ describe("FieldError extensions for formations", () => {
     expect(error).toEqual({ field: "slots.x", code: "out-of-range", min: 0, max: 1, index: 2 });
   });
 });
+
+describe("FieldError extensions for allowed values", () => {
+  it("carries the allowed values on a not-allowed error", () => {
+    const code: ErrorCode = "not-allowed";
+    const error: FieldError = { field: "playersOnField", code, allowed: [7, 8, 11] };
+    expect(error).toEqual({ field: "playersOnField", code: "not-allowed", allowed: [7, 8, 11] });
+  });
+});
