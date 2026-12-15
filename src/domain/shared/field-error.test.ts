@@ -29,3 +29,15 @@ describe("FieldError extensions for the match calendar", () => {
     expect(codes).toEqual(["invalid-date", "invalid-time", "nonexistent-time"]);
   });
 });
+
+describe("FieldError extensions for formations", () => {
+  it("accepts the formation slot field paths", () => {
+    const paths: FieldPath[] = ["slots", "slots.id", "slots.role", "slots.x", "slots.y"];
+    expect(paths).toEqual(["slots", "slots.id", "slots.role", "slots.x", "slots.y"]);
+  });
+
+  it("carries a slot index on a slot error without a new error code", () => {
+    const error: FieldError = { field: "slots.x", code: "out-of-range", min: 0, max: 1, index: 2 };
+    expect(error).toEqual({ field: "slots.x", code: "out-of-range", min: 0, max: 1, index: 2 });
+  });
+});

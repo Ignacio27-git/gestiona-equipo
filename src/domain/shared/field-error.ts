@@ -34,7 +34,12 @@ export type FieldPath =
   | "event"
   | "type"
   | "starters"
-  | "bench";
+  | "bench"
+  | "slots"
+  | "slots.id"
+  | "slots.role"
+  | "slots.x"
+  | "slots.y";
 
 export type ErrorCode =
   | "required"
