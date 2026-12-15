@@ -8,14 +8,21 @@ export interface MagnetPick {
 }
 
 interface Options {
-  /** Called once when a magnet is released over a magnet of the other side. It only selects the pair (D-10 flow follows). */
+  /** Called once when a magnet is released over a magnet the rule accepts. It only selects the pair (D-10 flow follows). */
   readonly onDrop: (from: MagnetPick, onto: MagnetPick) => void;
+  /**
+   * Opt-in rule for a valid target. Defaults to a magnet of the other side (pitch to bench or back); a pitch that
+   * swaps its own players passes a wider rule. A magnet is never a target for itself.
+   */
+  readonly accepts?: (from: MagnetPick, onto: MagnetPick) => boolean;
   /** The element under a point; injectable for tests (jsdom has no layout). */
   readonly elementAt?: (x: number, y: number) => Element | null;
 }
 
 /** Pointer travel (px) before a press becomes a drag; smaller moves are taps. */
 export const DRAG_THRESHOLD_PX = 8;
+
+const acceptsOtherSide = (from: MagnetPick, onto: MagnetPick): boolean => from.place !== onto.place;
 
 const pickOf = (element: Element | null): MagnetPick | null => {
   const magnet = element?.closest<HTMLElement>("[data-player-id]");
@@ -29,7 +36,11 @@ const pickOf = (element: Element | null): MagnetPick | null => {
  * proposes a pair: the confirm step is the same as for two taps. A press that does not travel stays a tap, and the
  * click that follows a real drag is swallowed so it cannot also select the magnet.
  */
-export function useMagnetDrag({ onDrop, elementAt = (x, y) => document.elementFromPoint(x, y) }: Options) {
+export function useMagnetDrag({
+  onDrop,
+  accepts = acceptsOtherSide,
+  elementAt = (x, y) => document.elementFromPoint(x, y),
+}: Options) {
   const start = useRef<{ pick: MagnetPick; x: number; y: number; pointerId: number } | null>(null);
   const dragged = useRef(false);
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -59,11 +70,11 @@ export function useMagnetDrag({ onDrop, elementAt = (x, y) => document.elementFr
       const origin = start.current;
       if (origin && dragged.current) {
         const onto = pickOf(elementAt(event.clientX, event.clientY));
-        if (onto && onto.place !== origin.pick.place) onDrop(origin.pick, onto);
+        if (onto && onto.playerId !== origin.pick.playerId && accepts(origin.pick, onto)) onDrop(origin.pick, onto);
       }
       reset();
     },
-    [elementAt, onDrop, reset],
+    [accepts, elementAt, onDrop, reset],
   );
 
   const onPointerCancel = useCallback(() => {

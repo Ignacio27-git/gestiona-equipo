@@ -23,7 +23,7 @@ import { scorerGroups } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/
 import { EMPTY_DRAFT, substitutionDraft } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/substitution-draft";
 import { previewEvent } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/substitution-preview";
 import { useLiveLog } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/use-live-log";
-import { useMagnetDrag } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/use-magnet-drag";
+import { useMagnetDrag } from "@/app/_components/magnet/use-magnet-drag";
 import { useNow } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/use-now";
 import { useWakeLock } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/use-wake-lock";
 import { warningMessage } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/warning-messages";
