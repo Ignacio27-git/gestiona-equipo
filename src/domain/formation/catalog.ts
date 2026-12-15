@@ -6,7 +6,7 @@ type Row = readonly [Exclude<Position, "GK">, number];
 
 const GK_SLOT: FormationSlot = { id: "gk", role: "GK", x: 0.5, y: 0.92 };
 const ROW_Y: Readonly<Record<number, readonly number[]>> = {
-  3: [0.74, 0.52, 0.3],
+  3: [0.68, 0.44, 0.2],
   4: [0.76, 0.58, 0.4, 0.22],
 };
 
@@ -15,12 +15,16 @@ const round3 = (value: number): number => Math.round(value * 1000) / 1000;
 /** Rows from this many players spread edge to edge so dense lines keep their magnets apart. */
 const EDGE_SPREAD_FROM = 5;
 const EDGE_MARGIN = 0.08;
+/** Three across spread wider so regular (84px) magnets stay apart on a 360px phone. */
+const THREE_ACROSS = 3;
+const THREE_MARGIN = 0.17;
 
 /** x for the `index`-th of `count` players in a line, left to right: even gaps, edge to edge for dense rows. */
-const lineX = (index: number, count: number): number =>
-  count >= EDGE_SPREAD_FROM
-    ? round3(EDGE_MARGIN + (index * (1 - 2 * EDGE_MARGIN)) / (count - 1))
-    : round3((index + 1) / (count + 1));
+const lineX = (index: number, count: number): number => {
+  if (count >= EDGE_SPREAD_FROM) return round3(EDGE_MARGIN + (index * (1 - 2 * EDGE_MARGIN)) / (count - 1));
+  if (count === THREE_ACROSS) return round3(THREE_MARGIN + (index * (1 - 2 * THREE_MARGIN)) / (count - 1));
+  return round3((index + 1) / (count + 1));
+};
 
 /**
  * Builds a formation from its rows, back to front (a role may repeat to form two bands, e.g. 4-2-3-1 is

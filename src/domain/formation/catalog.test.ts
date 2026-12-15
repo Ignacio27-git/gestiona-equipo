@@ -105,12 +105,12 @@ describe("catalog coordinates", () => {
       playersOnField: 7,
       slots: [
         { id: "gk", role: "GK", x: 0.5, y: 0.92 },
-        { id: "def-1", role: "DEF", x: 0.25, y: 0.74 },
-        { id: "def-2", role: "DEF", x: 0.5, y: 0.74 },
-        { id: "def-3", role: "DEF", x: 0.75, y: 0.74 },
-        { id: "mid-1", role: "MID", x: 0.333, y: 0.52 },
-        { id: "mid-2", role: "MID", x: 0.667, y: 0.52 },
-        { id: "fwd-1", role: "FWD", x: 0.5, y: 0.3 },
+        { id: "def-1", role: "DEF", x: 0.17, y: 0.68 },
+        { id: "def-2", role: "DEF", x: 0.5, y: 0.68 },
+        { id: "def-3", role: "DEF", x: 0.83, y: 0.68 },
+        { id: "mid-1", role: "MID", x: 0.333, y: 0.44 },
+        { id: "mid-2", role: "MID", x: 0.667, y: 0.44 },
+        { id: "fwd-1", role: "FWD", x: 0.5, y: 0.2 },
       ],
     });
   });
@@ -128,9 +128,9 @@ describe("catalog coordinates", () => {
         { id: "def-4", role: "DEF", x: 0.8, y: 0.76 },
         { id: "mid-1", role: "MID", x: 0.333, y: 0.58 },
         { id: "mid-2", role: "MID", x: 0.667, y: 0.58 },
-        { id: "mid-3", role: "MID", x: 0.25, y: 0.4 },
+        { id: "mid-3", role: "MID", x: 0.17, y: 0.4 },
         { id: "mid-4", role: "MID", x: 0.5, y: 0.4 },
-        { id: "mid-5", role: "MID", x: 0.75, y: 0.4 },
+        { id: "mid-5", role: "MID", x: 0.83, y: 0.4 },
         { id: "fwd-1", role: "FWD", x: 0.5, y: 0.22 },
       ],
     });
@@ -146,16 +146,21 @@ describe("catalog coordinates", () => {
     expect(mids?.map((s) => s.x)).toEqual([0.08, 0.29, 0.5, 0.71, 0.92]);
   });
 
+  it("spreads a row of three wider (0.17, 0.5, 0.83) so regular magnets do not overlap", () => {
+    const defs = find("f8-3-3-1")?.slots.filter((s) => s.role === "DEF");
+    expect(defs?.map((s) => s.x)).toEqual([0.17, 0.5, 0.83]);
+  });
+
   it("keeps rows of four or fewer evenly spaced inside the pitch", () => {
     const defs = find("f11-4-4-2")?.slots.filter((s) => s.role === "DEF");
     expect(defs?.map((s) => s.x)).toEqual([0.2, 0.4, 0.6, 0.8]);
   });
 
-  it("keeps the three-row y bands of F7 and F8 unchanged", () => {
+  it("spreads the three-row y bands so regular magnets (84px) stay apart on a 360px phone", () => {
     const bands = (id: string) => [...new Set(find(id)?.slots.filter((s) => s.role !== "GK").map((s) => s.y))];
-    expect(bands("f7-2-3-1")).toEqual([0.74, 0.52, 0.3]);
-    expect(bands("f8-3-1-3")).toEqual([0.74, 0.52, 0.3]);
-    expect(bands("f11-4-3-3")).toEqual([0.74, 0.52, 0.3]);
+    expect(bands("f7-2-3-1")).toEqual([0.68, 0.44, 0.2]);
+    expect(bands("f8-3-1-3")).toEqual([0.68, 0.44, 0.2]);
+    expect(bands("f11-4-3-3")).toEqual([0.68, 0.44, 0.2]);
   });
 
   describe.each(FORMATIONS.map((f) => [f.id, f] as const))("%s", (_id, formation) => {

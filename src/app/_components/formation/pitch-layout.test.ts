@@ -64,12 +64,12 @@ describe("slotStyle", () => {
     expect(slots.map((slot) => slotStyle(slot))).toContainEqual({ "--slot-x": 0.5, "--slot-y": 0.92 });
     expect(slotStyle(slots.find((slot) => slot.id === "fwd-1") as Formation["slots"][number])).toEqual({
       "--slot-x": 0.5,
-      "--slot-y": 0.3,
+      "--slot-y": 0.2,
     });
   });
 
   test("keeps each slot's own x for a row", () => {
     const row = byId("f7-3-2-1").slots.filter((slot) => slot.role === "DEF");
-    expect(row.map((slot) => slotStyle(slot)["--slot-x"])).toEqual([0.25, 0.5, 0.75]);
+    expect(row.map((slot) => slotStyle(slot)["--slot-x"])).toEqual([0.17, 0.5, 0.83]);
   });
 });
