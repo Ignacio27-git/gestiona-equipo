@@ -7,18 +7,25 @@ type Row = readonly [Exclude<Position, "GK">, number];
 const GK_SLOT: FormationSlot = { id: "gk", role: "GK", x: 0.5, y: 0.92 };
 const ROW_Y: Readonly<Record<number, readonly number[]>> = {
   3: [0.74, 0.52, 0.3],
-  4: [0.74, 0.6, 0.45, 0.3],
+  4: [0.76, 0.58, 0.4, 0.22],
 };
 
 const round3 = (value: number): number => Math.round(value * 1000) / 1000;
 
-/** Evenly spaced x for the `index`-th of `count` players in a line, left to right. */
-const lineX = (index: number, count: number): number => round3((index + 1) / (count + 1));
+/** Rows from this many players spread edge to edge so dense lines keep their magnets apart. */
+const EDGE_SPREAD_FROM = 5;
+const EDGE_MARGIN = 0.08;
+
+/** x for the `index`-th of `count` players in a line, left to right: even gaps, edge to edge for dense rows. */
+const lineX = (index: number, count: number): number =>
+  count >= EDGE_SPREAD_FROM
+    ? round3(EDGE_MARGIN + (index * (1 - 2 * EDGE_MARGIN)) / (count - 1))
+    : round3((index + 1) / (count + 1));
 
 /**
  * Builds a formation from its rows, back to front (a role may repeat to form two bands, e.g. 4-2-3-1 is
  * DEF 4, MID 2, MID 3, FWD 1). The name joins the row counts; slot ids number each role from 1, rows in order.
- * The coordinates are not part of the stable contract (D.4 may revise them); the ids are.
+ * The coordinates are not part of the stable contract (D.4 revised the dense rows); the ids are.
  */
 function fromRows(rows: readonly Row[]): Formation {
   const ys = ROW_Y[rows.length];
