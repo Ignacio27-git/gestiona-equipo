@@ -19,7 +19,6 @@ export interface MatchFormat {
 }
 
 export const FORMAT_BOUNDS = {
-  playersOnField: { min: 1, max: 11 },
   periods: { min: 1, max: 4 },
   periodMinutes: { min: 1, max: 60 },
   maxSubstitutions: { min: 1 },

@@ -44,6 +44,7 @@ describe("validateMatchFormat numeric fields", () => {
   });
 
   it("exposes the bounds as the single source of truth", () => {
+    expect(FORMAT_BOUNDS).not.toHaveProperty("playersOnField");
     expect(FORMAT_BOUNDS.periods).toEqual({ min: 1, max: 4 });
     expect(FORMAT_BOUNDS.periodMinutes).toEqual({ min: 1, max: 60 });
     expect(FORMAT_BOUNDS.maxSubstitutions).toEqual({ min: 1 });
