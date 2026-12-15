@@ -18,7 +18,8 @@ registro de desviaciones.
 
 > **Orden de las fases.** Aprobado por el usuario el 2026-12-03: despliegue y spike del
 > importador en la Fase 0, importador antes que el modo sin conexión (ver el registro de
-> desviaciones).
+> desviaciones). El 2026-12-15 el usuario insertó la Fase 2 (táctica en el campo) tras la
+> Fase 1 y las fases siguientes se renumeraron (D-43).
 
 ---
 
@@ -379,8 +380,11 @@ El detalle de cada paso, con su Revisar y su prompt de arranque, está en
 
 - [x] **D.1 · Dirección visual.** Personalidad, referencias, tipografía y color. Elegida «Pizarra táctica» (D-29).
 - [x] **D.2 · Sistema de diseño.** Tokens, componentes base, tema claro y oscuro y muestrario `/muestrario`. Sistema de diseño cerrado (D-30).
+- [x] **D.3 · Paleta deportiva.** Paleta «Estadio» en el PR `-closeout` de la Fase 1 (D-42).
+- [ ] **D.4 · Campo por formación.** Imanes en los huecos de la formación, selector de formación e intercambio de posiciones (D-43).
 
-D.1 y D.2 tienen que estar terminados antes de la primera interfaz (paso 1.6).
+D.1 y D.2 tienen que estar terminados antes de la primera interfaz (paso 1.6). D.4 tiene que
+estar terminado antes de la interfaz del paso 2.2.
 
 ---
 
@@ -394,6 +398,8 @@ producción tienen que estar hechos el acceso con RLS (1.5) y las copias de segu
 
 Antes de cerrar la fase se hace el paso D.3 de `docs/DESIGN-ROADMAP.md` (paleta deportiva), en el PR
 `-closeout` de la Fase 1 (rama `feature-1-core-closeout`). Hecho el 2026-12-15 (paleta «Estadio», D-42): solo cambia la paleta y el amarillo `marker` queda exclusivo de «necesita minutos»; los pasos de la Fase 1 no cambian.
+
+El PR `-closeout` de la Fase 1 lleva también la planificación de la nueva Fase 2 (táctica en el campo) y la renumeración de las fases siguientes (D-43, 2026-12-15), solo en documentos; la Fase 1 se cierra tal como está.
 
 ## [x] 1.1 · Equipo, formato y reglas de cambios
 
@@ -924,14 +930,156 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
-# Fase 2 — Importador de la RFAF
+# Fase 2 — Táctica en el campo
 
-**Rama:** `feature-2-rfaf-importer`
+**Rama:** `feature-2-tactics`
+
+Al terminar esta fase el entrenador elige una formación predefinida (F7, F8 o F11) al poner la
+alineación, la cambia durante el partido e intercambia la posición de dos jugadores del campo sin
+hacer un cambio (D-43). Los minutos y el marcador no cambian: siguen derivándose de los eventos
+(D-11).
+
+El paso D.4 de `docs/DESIGN-ROADMAP.md` (campo por formación) se hace en esta rama, después del
+2.1 y antes de la interfaz del 2.2, como D.1 y D.2 antes del paso 1.6.
+
+## [ ] 2.1 · Formaciones
+
+**Objetivo.** Catálogo de formaciones predefinidas por formato en el dominio puro (D-04, D-43).
+
+**Cambio SDD.** `formations`
+
+**Entregables.**
+- Catálogo de formaciones predefinidas según los jugadores en el campo del formato (7, 8 y 11).
+- Cada formación tiene huecos con un rol (`GK`, `DEF`, `MID`, `FWD`) y una coordenada en el campo.
+- Validación: una formación cubre exactamente los jugadores en el campo del formato y tiene un único hueco de portero.
+- La posición opcional del jugador (paso 1.6, D-08) solo sirve de sugerencia para colocarlo, nunca de restricción.
+- TypeScript puro, sin React, Next.js, Supabase ni relojes (D-04), con Strict TDD.
+- Qué formaciones lleva el catálogo es una pregunta de producto abierta: se pregunta al usuario en el paso.
+
+**Depende de.** 1.1, 1.6.
+
+**Revisar.**
+- Ejecutar `pnpm test` y ver en verde los tests del catálogo de formaciones.
+- Revisar la lista de formaciones de cada formato y confirmar que son las que elegí.
+- Confirmar en los tests que una formación con dos porteros o con un número de huecos distinto del formato se rechaza.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new formations
+Paso 2.1 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md y D-43
+de docs/DECISIONS.md.
+Es el primer paso de la Fase 2: trabaja en una rama nueva de fase, feature-2-tactics.
+Objetivo: catálogo de formaciones predefinidas por formato en el dominio puro (D-04, D-43).
+Entregables: formaciones para 7, 8 y 11 jugadores en el campo (F7, F8 y F11, D-09); cada formación
+tiene huecos con un rol (GK, DEF, MID, FWD) y una coordenada en el campo; validación de que una
+formación cubre exactamente los jugadores en el campo del formato, con un único hueco de portero.
+La posición opcional del jugador (paso 1.6, D-08) solo es una sugerencia para colocarlo, nunca una
+restricción. Sin React, Next.js, Supabase ni relojes; Strict TDD.
+Antes de la propuesta, pregúntame qué formaciones lleva el catálogo de cada formato: es una
+decisión de producto abierta y no la decides tú.
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+
+---
+
+## [ ] 2.2 · Formación en la alineación
+
+**Objetivo.** Elegir la formación al poner la alineación y colocar a cada titular en un hueco.
+
+**Cambio SDD.** `lineup-formation`
+
+**Entregables.**
+- El evento `lineup-set` gana la formación y el hueco de cada titular. Los eventos solo se añaden (D-11): una alineación guardada sin formación se sigue leyendo y mostrando como hoy (compatible hacia atrás, sin reescribir eventos).
+- Editor de alineación con selector de formación (solo las del formato congelado del partido, D-37) y colocación de los titulares en los huecos, con el diseño de D.4.
+- La formación inicial queda fijada en el partido, en la línea del formato congelado (D-37); cambiarla durante el partido llega en el 2.3.
+- Los minutos y el marcador no cambian.
+
+**Depende de.** 2.1, D.4.
+
+**Revisar.**
+- Abrir la alineación de un partido en el móvil, elegir una formación y colocar a los titulares; arrancar el partido y ver los imanes en sus huecos.
+- Abrir un partido jugado antes de este paso y comprobar que se ve como antes.
+- Comprobar que los minutos y el marcador de un partido con formación se calculan igual que antes.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new lineup-formation
+Paso 2.2 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md, D-43 de
+docs/DECISIONS.md y las Notas de D.4 de docs/DESIGN-ROADMAP.md.
+Trabaja en la rama de la Fase 2: feature-2-tactics.
+Objetivo: elegir la formación al poner la alineación y colocar a cada titular en un hueco (D-43).
+Entregables: el evento lineup-set gana la formación y el hueco de cada titular, con eventos que
+solo se añaden (D-11); una alineación guardada sin formación se sigue leyendo y mostrando como hoy
+(compatible hacia atrás, sin reescribir eventos); editor de alineación con selector de formación
+(solo las del formato congelado del partido, D-37) y colocación de los titulares con el diseño de
+D.4; la formación inicial queda fijada en el partido. Los minutos y el marcador no cambian.
+Comprobación con el MCP de Playwright en claro y oscuro, a 390 y 1440 px.
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+
+---
+
+## [ ] 2.3 · Táctica en directo
+
+**Objetivo.** Cambiar la formación durante el partido e intercambiar la posición de dos jugadores
+del campo sin hacer un cambio.
+
+**Cambio SDD.** `live-tactics`
+
+**Entregables.**
+- Eventos nuevos: cambio de formación e intercambio de posiciones entre dos jugadores del campo (por ejemplo, un defensa con un medio), sin entrar ni salir nadie.
+- Anulables como las demás correcciones (paso 1.9).
+- En un cambio, el suplente que entra ocupa el hueco del que sale.
+- Pruebas que demuestran que los minutos y el marcador no cambian con estos eventos.
+- Forma segura sin conexión (D-12): id generado por quien crea el evento y reintento idempotente. Funciona con el flujo en vivo actual y servirá al almacén local de la Fase 4.
+- Gestos de D.4: el intercambio no se confunde con el cambio con el banquillo.
+
+**Depende de.** 2.2.
+
+**Revisar.**
+- En un partido en vivo, cambiar la formación y comprobar que los imanes se recolocan y los minutos no cambian.
+- Intercambiar un defensa con un medio y comprobar que solo cambian sus huecos.
+- Hacer un cambio y ver al suplente en el hueco del que sale; anular el intercambio y ver que los jugadores vuelven a sus huecos.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new live-tactics
+Paso 2.3 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md, D-43 de
+docs/DECISIONS.md y las Notas de D.4 de docs/DESIGN-ROADMAP.md.
+Trabaja en la rama de la Fase 2: feature-2-tactics.
+Objetivo: cambiar la formación durante el partido e intercambiar la posición de dos jugadores del
+campo sin hacer un cambio (D-43).
+Entregables: eventos nuevos de cambio de formación y de intercambio de posiciones entre dos
+jugadores del campo, que solo se añaden (D-11) y se pueden anular como las demás correcciones
+(paso 1.9); en un cambio, el suplente que entra ocupa el hueco del que sale; pruebas que demuestran
+que los minutos y el marcador no cambian; forma segura sin conexión (D-12: id del creador, reintento
+idempotente) dentro del flujo en vivo actual; gestos de D.4, con el intercambio distinto del cambio
+con el banquillo. Comprobación con el MCP de Playwright en claro y oscuro, a 390 y 1440 px.
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+
+---
+
+# Fase 3 — Importador de la RFAF
+
+**Rama:** `feature-3-rfaf-importer`
 
 Al terminar esta fase el administrador importa la plantilla y el calendario de cada equipo desde
 las URLs de la RFAF (D-06, D-28). Reutiliza el adaptador del spike 0.6.
 
-## [ ] 2.1 · Alta del equipo desde las URLs de la RFAF
+## [ ] 3.1 · Alta del equipo desde las URLs de la RFAF
 
 **Objetivo.** El administrador da de alta un equipo pegando las URLs de la RFAF del calendario y
 del equipo, desde una ruta de servidor (D-28). No hay navegación por delegación, competición ni
@@ -954,8 +1102,8 @@ grupo.
 
 ```text
 /gentle-sdd-new rfaf-team-links
-Paso 2.1 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
-Es el primer paso de la Fase 2: trabaja en una rama nueva de fase, feature-2-rfaf-importer.
+Paso 3.1 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
+Es el primer paso de la Fase 3: trabaja en una rama nueva de fase, feature-3-rfaf-importer.
 Objetivo: que el administrador dé de alta un equipo pegando las URLs de la RFAF del calendario y
 del equipo, desde una ruta de servidor de Next.js (D-06, D-28). Sin navegación por delegación,
 competición ni grupo.
@@ -971,7 +1119,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
-## [ ] 2.2 · Importar plantilla y calendario
+## [ ] 3.2 · Importar plantilla y calendario
 
 **Objetivo.** Copiar una vez nombre, dorsal y calendario a nuestra base de datos.
 
@@ -980,7 +1128,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 **Entregables.**
 - Importación de servidor de plantilla y calendario probada con fixtures.
 
-**Depende de.** 2.1, 1.7.
+**Depende de.** 3.1, 1.7.
 
 **Revisar.**
 - Importar mi equipo y comparar la plantilla y el calendario con la web de la RFAF.
@@ -990,7 +1138,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ```text
 /gentle-sdd-new rfaf-import
-Paso 2.2 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
+Paso 3.2 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
 Objetivo: copiar una vez la plantilla (nombre y dorsal) y el calendario del equipo elegido a
 nuestra base de datos (D-06), con el adaptador de 0.6.
 Entregables: importación de servidor probada con fixtures; después la app solo lee nuestra base
@@ -1004,7 +1152,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
-## [ ] 2.3 · Actualizar desde la RFAF
+## [ ] 3.3 · Actualizar desde la RFAF
 
 **Objetivo.** Refresco opcional, lanzado por el usuario, de calendario y plantilla sin
 pisar los datos propios.
@@ -1014,7 +1162,7 @@ pisar los datos propios.
 **Entregables.**
 - Botón «Actualizar desde la RFAF» con vista previa de los cambios.
 
-**Depende de.** 2.2.
+**Depende de.** 3.2.
 
 **Revisar.**
 - Pulsar «Actualizar desde la RFAF» y revisar la vista previa antes de aplicar.
@@ -1024,7 +1172,7 @@ pisar los datos propios.
 
 ```text
 /gentle-sdd-new rfaf-refresh
-Paso 2.3 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
+Paso 3.3 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
 Objetivo: botón «Actualizar desde la RFAF», lanzado solo por el usuario, que refresca
 calendario y plantilla (D-06).
 Entregables: nunca pisa datos propios (partidos jugados, eventos, cambios manuales); muestra
@@ -1038,14 +1186,14 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
-# Fase 3 — Sin conexión y PWA
+# Fase 4 — Sin conexión y PWA
 
-**Rama:** `feature-3-offline-pwa`
+**Rama:** `feature-4-offline-pwa`
 
 Al terminar esta fase la app se instala en el móvil y el partido en vivo funciona sin
 cobertura (D-12).
 
-## [ ] 3.1 · PWA instalable
+## [ ] 4.1 · PWA instalable
 
 **Objetivo.** Manifiesto, iconos y service worker; la interfaz del partido carga sin red.
 
@@ -1064,8 +1212,8 @@ cobertura (D-12).
 
 ```text
 /gentle-sdd-new pwa
-Paso 3.1 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
-Es el primer paso de la Fase 3: trabaja en una rama nueva de fase, feature-3-offline-pwa.
+Paso 4.1 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
+Es el primer paso de la Fase 4: trabaja en una rama nueva de fase, feature-4-offline-pwa.
 Objetivo: app instalable en el móvil con manifiesto, iconos y service worker; la interfaz del
 partido carga sin red (D-12). Plantéame la estrategia de caché antes de implementarla.
 Usa la skill mobile-native para la sensación nativa.
@@ -1077,7 +1225,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
-## [ ] 3.2 · Almacén local de eventos
+## [ ] 4.2 · Almacén local de eventos
 
 **Objetivo.** Adaptador de IndexedDB para el puerto de eventos del paso 1.3.
 
@@ -1086,7 +1234,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 **Entregables.**
 - Partido completo registrado sin conexión.
 
-**Depende de.** 3.1.
+**Depende de.** 4.1.
 
 **Revisar.**
 - Con el modo avión activado, registrar un partido completo con cambios y goles.
@@ -1096,7 +1244,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ```text
 /gentle-sdd-new local-event-store
-Paso 3.2 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
+Paso 4.2 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
 Objetivo: adaptador de IndexedDB (p. ej., Dexie) para el puerto del almacén de eventos de 1.3 (D-12).
 Entregables: los eventos se escriben primero en local y el partido nunca espera a la red; un
 partido completo se registra sin conexión y sobrevive a recargas. El dominio no cambia.
@@ -1108,7 +1256,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
-## [ ] 3.3 · Sincronización
+## [ ] 4.3 · Sincronización
 
 **Objetivo.** Subir los eventos pendientes al volver la red, con un único dispositivo por
 partido.
@@ -1118,7 +1266,7 @@ partido.
 **Entregables.**
 - Cola de envío idempotente y estado visible de sincronización.
 
-**Depende de.** 3.2.
+**Depende de.** 4.2.
 
 **Revisar.**
 - Registrar un partido sin conexión, desactivar el modo avión y ver el estado «sincronizado».
@@ -1129,7 +1277,7 @@ partido.
 
 ```text
 /gentle-sdd-new event-sync
-Paso 3.3 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
+Paso 4.3 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
 Objetivo: subir a Supabase los eventos pendientes al volver la red (D-12).
 Entregables: cola de envío idempotente (reintentar no duplica eventos); un único dispositivo
 registra cada partido, así que no hay fusiones; estado de sincronización visible para el
@@ -1142,11 +1290,11 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
-# Fase 4 — Familias y estadísticas
+# Fase 5 — Familias y estadísticas
 
-**Rama:** `feature-4-families-stats`
+**Rama:** `feature-5-families-stats`
 
-## [ ] 4.1 · Enlace secreto de familias
+## [ ] 5.1 · Enlace secreto de familias
 
 **Objetivo.** Vista de solo lectura por equipo con token regenerable (D-07).
 
@@ -1165,8 +1313,8 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ```text
 /gentle-sdd-new family-link
-Paso 4.1 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
-Es el primer paso de la Fase 4: trabaja en una rama nueva de fase, feature-4-families-stats.
+Paso 5.1 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
+Es el primer paso de la Fase 5: trabaja en una rama nueva de fase, feature-5-families-stats.
 Objetivo: enlace secreto de solo lectura por equipo (p. ej., /familias/<token>) (D-07).
 Entregables: token largo y aleatorio, regenerable por el entrenador o el administrador (el
 anterior deja de funcionar al instante); sin login; muestra el calendario; páginas no
@@ -1179,7 +1327,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
-## [ ] 4.2 · Estadísticas del equipo
+## [ ] 5.2 · Estadísticas del equipo
 
 **Objetivo.** Minutos y goles acumulados por jugador en la temporada.
 
@@ -1189,7 +1337,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - Estadísticas de temporada para el entrenador y, según D-16, para las familias.
 - Cierra D-16.
 
-**Depende de.** 4.1.
+**Depende de.** 5.1.
 
 **Revisar.**
 - Abrir las estadísticas y comprobar a mano los minutos de un jugador en dos partidos.
@@ -1199,7 +1347,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ```text
 /gentle-sdd-new team-stats
-Paso 4.2 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
+Paso 5.2 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
 Antes de nada, pídeme que cierre D-16 (qué estadísticas ven las familias) y regístralo en
 docs/DECISIONS.md con mi respuesta; no sigas sin ella.
 Objetivo: minutos y goles acumulados por jugador en la temporada, para el entrenador y, según
@@ -1310,3 +1458,4 @@ completa, incluidos Revisar y Prompt de arranque.
 | 2026-12-15 | Fase 1 | La Fase 1 no se cierra tras el paso 1.11: antes se hace el paso D.3 (paleta deportiva) de `docs/DESIGN-ROADMAP.md`, dentro del PR `-closeout` de la fase. | Decisión del usuario: los colores actuales no pegan con la app ni parecen deportivos. |
 | 2026-12-15 | D.3 | El paso D.3 (paleta deportiva) se completa dentro del PR `-closeout` de la Fase 1, con un cambio de tamaño superior al presupuesto de revisión (excepción autorizada de antemano). Ver las Notas de D.3 y el registro de `docs/DESIGN-ROADMAP.md`. | La paleta «Estadio» (D-42) sustituye los colores de D.1/D.2; la Fase 1 queda lista para cerrarse. |
 | 2026-12-15 | 1.11 | El apaño de `docs/BACKUPS.md` §8a (exportar `SUPABASE_PROJECT_ID=gestiona-equipo`) se sustituye por la causa: una línea `SUPABASE_PROJECT_ID` con la referencia del proyecto alojado en `.env.local`. El CLI lee los `.env*` del proyecto y esa variable sobrescribe el `project_id` local de `supabase/config.toml`, así que `supabase status` (y `scripts/local-supabase-env.ts`, y con él la preparación del e2e) buscaba contenedores con otro nombre. Se borró la línea y se corrigió §8a. | No era un `supabase link` (no hay `supabase/.temp/project-ref`). La referencia alojada solo se usa con `--project-ref`, como hace `migrations.yml`. |
+| 2026-12-15 | Fases 2–5 | Se inserta la Fase 2 «Táctica en el campo» (rama `feature-2-tactics`, pasos 2.1 Formaciones, 2.2 Formación en la alineación y 2.3 Táctica en directo) tras la Fase 1, con el paso D.4 (campo por formación) en `docs/DESIGN-ROADMAP.md`. Las fases siguientes se renumeran: el importador de la RFAF pasa a Fase 3 (pasos 3.1–3.3, rama `feature-3-rfaf-importer`), sin conexión y PWA a Fase 4 (4.1–4.3, `feature-4-offline-pwa`) y familias y estadísticas a Fase 5 (5.1–5.2, `feature-5-families-stats`). Las filas fechadas de este registro, las Notas y el contenido de los pasos cerrados y las decisiones tomadas conservan la numeración antigua. | Decisión del usuario (D-43): elegir la formación al poner la alineación, cambiarla durante el partido e intercambiar posiciones sin hacer un cambio son vitales para el entrenador. La planificación viaja en el PR `-closeout` de la Fase 1. |
