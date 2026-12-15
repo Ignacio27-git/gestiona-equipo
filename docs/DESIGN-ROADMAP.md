@@ -4,7 +4,7 @@ Pasos de diseño `D.n` de la Fase D de `docs/ROADMAP.md`. Aquí se anota el prog
 
 **Rama:** `feature-d-design`
 
-> **Dependencia.** D.1 y D.2 tienen que estar terminados antes de la primera interfaz (paso 1.6).
+> **Dependencia.** D.1 y D.2 tienen que estar terminados antes de la primera interfaz (paso 1.6). D.4 tiene que estar terminado antes de la interfaz del paso 2.2.
 
 **Estados:** `[ ]` pendiente · `[~]` en curso · `[x]` hecho · `[-]` descartado
 
@@ -130,6 +130,104 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - Observación para el paso 1.6 (no se corrige en D.2): a 1440 px el marcador se estira por toda la fila y los nombres quedan lejos del resultado, y el muestrario usa solo la mitad izquierda.
 - Cerrado el 2026-12-09. Verificación (`sdd/design-system/verify-report`): «pasa con advertencias», 0 críticos y 0 bloqueos; 8/8 requisitos y 23/23 escenarios; 36/36 tareas. Gates finales: lint y typecheck limpios, 505 tests de Vitest y 17 de Playwright en verde. Las cinco advertencias son las desviaciones aceptadas de este registro. Cambio SDD archivado en Engram (`sdd/design-system/archive-report`).
 - Sugerencia opcional, no bloqueante: en `DESIGN.md`, aclarar que el enlace «Cancelar» del banner es distinto del botón fijo «Cambio».
+
+---
+
+## [x] D.3 · Paleta deportiva
+
+**Objetivo.** Sustituir la paleta de D.1 y D.2 por una con aire deportivo, que pegue con la app, sin cambiar la dirección «Pizarra táctica» (D-29), la tipografía ni la maquetación.
+
+**Cambio SDD.** `sporty-palette`
+
+**Entregables.**
+- Varias paletas alternativas, con `impeccable`, para que elija el usuario, cada una con tema claro y oscuro.
+- La elegida en `DESIGN.md` (y `.impeccable/design.json`) con su justificación, y en los tokens de `src/app/globals.css`.
+- Contraste AA comprobado en los dos temas: las pruebas de contraste de `src/app/_design/` actualizadas y en verde.
+- El significado de los colores se mantiene: «necesita minutos» con su color reservado y su señal que no depende del color; foco visible; `theme-color` de los dos temas.
+- Comprobación con el MCP de Playwright en tema claro y oscuro, a 390 y 1440 px, del muestrario y de las pantallas reales (equipos, plantilla, partido en vivo, informe), con capturas en `docs/design/evidence/d3-*.png`.
+
+**Depende de.** D.2, 1.10. Se hace antes de cerrar la Fase 1 y entra en el PR `-closeout` de la Fase 1 (rama `feature-1-core-closeout`).
+
+**Revisar.**
+- Abrir la app en el móvil, a pleno sol si es posible, y comprobar que se lee el partido en vivo (reloj, minutos, «necesita minutos»).
+- Cambiar entre tema claro y oscuro en el muestrario y en las pantallas reales.
+- Comparar las capturas `d3-*` con las de `d2-*` y confirmar que la paleta elegida es la que escogí.
+- Ejecutar `pnpm test` y ver en verde las pruebas de contraste.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new sporty-palette
+Paso D.3 de docs/DESIGN-ROADMAP.md: paleta deportiva. Lee antes los documentos de «Antes de empezar» de CLAUDE.md,
+y también PRODUCT.md, DESIGN.md, las Notas de D.1 y D.2 y D-29 y D-30 de docs/DECISIONS.md.
+Trabaja en la rama feature-1-core-closeout: entra en el PR -closeout de la Fase 1, que sigue abierto.
+Usa la skill impeccable. Motivo: el diseño gusta, pero los colores no pegan con la app y no parecen deportivos.
+Alcance: solo la paleta (tema claro y oscuro). Se mantienen la dirección «Pizarra táctica», la tipografía, la
+maquetación, el color reservado para «necesita minutos» con su señal que no depende del color y el contraste AA.
+Antes de nada, propónme varias paletas alternativas (con muestras en las pantallas reales) para que elija yo.
+Entregables: la paleta elegida en DESIGN.md, .impeccable/design.json y los tokens de src/app/globals.css; las
+pruebas de contraste actualizadas y en verde; y comprobación con el MCP de Playwright en claro y oscuro a 390 y
+1440 px del muestrario y de las pantallas reales, con capturas en docs/design/evidence/d3-*.png.
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+- 2026-12-15. Rama `feature-1-core-closeout` (PR `-closeout` de la Fase 1), cambio SDD `sporty-palette` (solo en Engram). El usuario eligió el candidato A «Estadio» el 2026-12-15 tras comparar varias paletas; el detalle está en D-42.
+- Construido:
+  - Valores nuevos de los 21 tokens de color en `src/app/globals.css` (claro, `prefers-color-scheme: dark` y `[data-theme="dark"]`, estos dos idénticos) y en el frontmatter de `DESIGN.md`; el tema oscuro es azul marino nocturno. Los nombres, la forma de los tokens de sombra (solo cambia su color) y las utilidades no cambian. `themeColor` de `layout.tsx` igual a `--board` de cada tema.
+  - Amarillo `marker` exclusivo de «necesita minutos»: 15 avisos pasan de `border-marker` a `border-line-strong` con texto de tinta, y «Dorsal repetido» (`SquadRow`) pasa a contorno interior de 1,5 px de tinta sin relleno.
+  - Dos pruebas de guarda nuevas: `src/app/marker-exclusivity.test.ts` (el amarillo solo en `globals.css`, `DeltaBadge` y `PlayerRow`) y una comprobación en `globals.contrast.test.ts` de que los colores de `DESIGN.md` coinciden con `globals.css`. Constantes de `tests/e2e/muestrario.spec.ts` actualizadas.
+  - Contraste: los 24 pares cumplen su umbral en los dos temas sin tocar ningún umbral (margen mínimo +0,23 en claro y +0,67 en oscuro). El aro rojo del banquillo en oscuro sube a 3,50:1 y el azul a 2,70:1 (sigue fuera de la lista).
+  - Documentos: `DESIGN.md` (tabla de contraste medida de nuevo con `contrastRatio`, justificación «Por qué esta paleta», sección de avisos), `.impeccable/design.json` (`colorMeta` regenerado en OKLCH, sombras y regla del amarillo) y `docs/DECISIONS.md` (D-42 y enmiendas en D-29 y D-30).
+- Pruebas (Strict TDD): 2607 tests de Vitest en 229 archivos y 92 de Playwright en verde (con el Supabase local); lint, typecheck y build limpios. El ciclo rojo-verde de cada cambio está en el informe de aplicación del cambio SDD.
+- Revisión con el MCP de Playwright sobre el servidor de desarrollo, en claro y oscuro a 390 y 1440 px: 20 capturas `docs/design/evidence/d3-{muestrario|equipos|plantilla|directo|informe}-{390|1440}-{light|dark}.png` (el muestrario con `?theme=` y las pantallas reales con `emulateMedia`, sobre datos de prueba del Supabase local que se borraron al terminar; capturas de página completa con el indicador de desarrollo de Next y la barra de desplazamiento ocultos, que en la primera pasada tapaban contenido y recortaban el margen derecho a 390 px). En las 20, fondo `--board` correcto en cada tema y sin desplazamiento horizontal; avisos con borde neutro, «Dorsal repetido» con contorno de tinta y el amarillo solo en los jugadores que deben minutos (anillo, contorno discontinuo y diferencia). Sin defectos.
+- Fuera de alcance, sin cambios: el informe PDF, el manifiesto de la PWA y los iconos; el velo de la hoja inferior (`rgba(5,10,6,.55)` en `DESIGN.md`, no es un token) sigue igual.
+
+---
+
+## [ ] D.4 · Campo por formación
+
+**Objetivo.** Diseñar el campo del partido según la formación: imanes colocados en los huecos de la formación, selector de formación y gesto para intercambiar la posición de dos jugadores del campo, sobre el sistema de D.2 y la paleta de D.3 (D-43).
+
+**Cambio SDD.** `formation-pitch`
+
+**Entregables.**
+- Imanes colocados en los huecos de la formación sobre el campo (roles y coordenadas del catálogo del paso 2.1), en la alineación y en el partido en vivo.
+- Selector de formación con las formaciones del formato del partido.
+- Gesto para intercambiar la posición de dos jugadores del campo, distinto del gesto de cambio con el banquillo (paso 1.8: dos toques o arrastre del banquillo sobre el campo).
+- Accesible con teclado y con toques: foco visible, nombres accesibles, objetivos de 44 px o más y estado con texto, no solo con el color.
+- Tema claro y oscuro, a 390 y 1440 px.
+- Comprobación con el MCP de Playwright, con capturas en `docs/design/evidence/d4-*.png`.
+
+**Depende de.** 2.1, D.3. Se hace en la rama de la Fase 2 (`feature-2-tactics`), antes de la interfaz del paso 2.2, como D.1 y D.2 antes del paso 1.6.
+
+**Revisar.**
+- Abrir la alineación en el móvil y ver los imanes en los huecos de cada formación de F7, F8 y F11.
+- Intercambiar dos jugadores del campo con el teclado y después con toques, y comprobar que no se confunde con un cambio con el banquillo.
+- Revisar las capturas `d4-*` en claro y oscuro, a 390 y 1440 px.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new formation-pitch
+Paso D.4 de docs/DESIGN-ROADMAP.md: campo por formación. Lee antes los documentos de «Antes de empezar» de CLAUDE.md,
+y también PRODUCT.md, DESIGN.md, la interfaz del paso 1.8 de este documento y D-29, D-30, D-42 y D-43 de docs/DECISIONS.md.
+Trabaja en la rama de la Fase 2: feature-2-tactics. Va después del paso 2.1 (catálogo de formaciones) y antes de la
+interfaz del paso 2.2.
+Usa las skills impeccable, mobile-native y apple-design.
+Objetivo: campo del partido según la formación, con los imanes en los huecos de la formación, selector de formación
+y un gesto para intercambiar la posición de dos jugadores del campo.
+Entregables: imanes en los huecos (roles y coordenadas del catálogo de 2.1) en la alineación y en el partido en vivo;
+selector con las formaciones del formato del partido; gesto de intercambio distinto del cambio con el banquillo del
+paso 1.8; accesible con teclado y con toques; tema claro y oscuro; y comprobación con el MCP de Playwright a 390 y
+1440 px, con capturas en docs/design/evidence/d4-*.png.
+Antes de implementar, proponme el gesto de intercambio y cómo se distingue del cambio con el banquillo, para que elija yo.
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
 
 ---
 
@@ -268,3 +366,9 @@ Botones del informe en la consola y en la página del partido, y el PDF (cambio 
 | 2026-12-14 | 1.10 | La página del partido no tiene marcador, así que el informe va en una sección propia bajo la cabecera, con el resultado en una línea, y no «bajo el marcador». | El diseño suponía un marcador que esa página nunca tuvo; se mantuvo la intención (el informe sigue lo primero que se ve en el partido terminado). |
 | 2026-12-14 | 1.10 | La comprobación con el MCP de Playwright no se pudo hacer desde la ejecución del agente. Se usaron las pruebas de diseño del e2e a 360 y 390 px y las capturas revisadas una a una; el PDF solo se comprobó por contenido. | Herramienta externa fuera del control del cambio (como en los pasos 1.8 y 1.9). La pasada con el MCP la hizo después el orquestador (capturas y PDF dibujado con pdf.js). Pendiente: abrir el PDF en el móvil. |
 | 2026-12-14 | 1.10 | `ReportButton` no usa iconos y no sigue la lista de D.2; se añade como componente de pantalla. | D.2 no tiene iconos de compartir ni descargar y no se justificaba ampliar el conjunto por dos botones con etiqueta clara. |
+| 2026-12-15 | D.3 | Se añade el paso D.3 (paleta deportiva) antes de cerrar la Fase 1. Entra en el PR `-closeout` de la Fase 1, no en la rama de la Fase D. | Al usuario le gusta el diseño, pero no los colores: no pegan con la app ni parecen deportivos. Así se revisan antes de cerrar la fase. |
+| 2026-12-15 | D.3 | El amarillo `marker` pasa a ser exclusivo de «necesita minutos» en todo el código: 15 avisos y la insignia «Dorsal repetido» dejan de usarlo, con una prueba de guarda. | Amplía el alcance del paso (solo paleta) por decisión del diseño: con un acento llamativo, el amarillo en avisos le quitaba el significado. Cambio de una palabra por aviso, sin tokens nuevos ni cambios de diseño. |
+| 2026-12-15 | D.3 | El cambio supera el presupuesto de revisión de 800 líneas (documentos y capturas binarias) y va en un único PR. | Excepción de tamaño autorizada de antemano (`exception-ok`): los cambios de código son pocos (unas 250 líneas) y lo demás es documentación y 20 capturas; dividirlo no ayudaba a revisarlo. |
+| 2026-12-15 | D.3 | Las capturas se llaman `d3-<pantalla>-<ancho en px>-<tema>.png` (por ejemplo `d3-equipos-390-dark.png`), no con `mobile` ni `desktop` como en D.2 y en la especificación del cambio. | Los nombres indican el ancho exacto y se pueden emparejar con las capturas de D.2. Las pantallas reales se tomaron con el MCP de Playwright y `emulateMedia` (no con el e2e). |
+| 2026-12-15 | D.3 | Las rampas tonales de `colorMeta` se derivaron de cada color con factores de croma fijos (0,42; 0,79; 1; 1; 1; 0,84; 0,47; 0,16) y no con el recorte de gama de la herramienta original. Los valores canónicos coinciden con los que da la herramienta. | El JSON ya se mantenía a mano desde D.2; así la conversión es reproducible y sin dependencias. |
+| 2026-12-15 | D.4 | Se añade el paso D.4 (campo por formación) para la nueva Fase 2 «Táctica en el campo». Se hace en la rama `feature-2-tactics`, después del paso 2.1 y antes de la interfaz del 2.2, no en la rama de la Fase D. | Decisión del usuario (D-43): formaciones e intercambio de posiciones necesitan un diseño propio del campo antes de su interfaz, como D.1 y D.2 antes del paso 1.6. |

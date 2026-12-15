@@ -25,7 +25,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 | D-13 | Goles y marcador | Tomada | 2026-12-03 |
 | D-14 | Informe de minutos en PDF | Tomada | 2026-12-03 (enmendada 2026-12-14) |
 | D-15 | `gestorMinutosRFAF` solo como referencia de ideas | Tomada | 2026-12-03 |
-| D-16 | Estadísticas visibles para las familias | Abierta | Paso 4.2 |
+| D-16 | Estadísticas visibles para las familias | Abierta | Paso 5.2 |
 | D-17 | Foto de la ficha federativa y privacidad | Abierta | Candidatas |
 | D-18 | Cuentas de entrenadores: una por entrenador | Tomada | 2026-12-10 |
 | D-19 | Solicitar permiso a la RFAF | Tomada | 2026-12-09 |
@@ -51,6 +51,8 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 | D-39 | Goles en vivo y correcciones manuales (paso 1.9) | Tomada | 2026-12-11 |
 | D-40 | Librería de PDF del informe de minutos (paso 1.10) | Tomada | 2026-12-14 |
 | D-41 | Copias de seguridad cifradas fuera de la plataforma (paso 1.11) | Tomada | 2026-12-14 |
+| D-42 | Paleta deportiva «Estadio» (paso D.3) | Tomada | 2026-12-15 |
+| D-43 | Fase 2 «Táctica en el campo» y renumeración de las fases siguientes | Tomada | 2026-12-15 |
 
 ---
 
@@ -258,11 +260,11 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 
 - **Contexto.** El paso 0.5 publica la app todavía vacía con datos y funciones en la UE y despliegue continuo desde `main`. Los proyectos, secretos, variables y el entorno de GitHub los crea la persona a mano; el agente solo deja en el repositorio los artefactos y sus pruebas estáticas.
 - **Decisión.**
-  - Vercel plan Hobby, con Git integration (cada fusión en `main` despliega) y `vercel.json` mínimo que fija `regions: ["fra1"]` (Fráncfort). Supabase plan Free en `eu-central-1` (Fráncfort). Protección Standard de Vercel activa.
+  - Vercel plan Hobby, con Git integration (cada fusión en `main` despliega) y `vercel.json` mínimo que fija `regions: ["fra1"]` (Fráncfort). Supabase plan Free en `eu-central-1` (Fráncfort; ver la enmienda de 2026-12-14). Protección Standard de Vercel activa.
   - Migraciones: `.github/workflows/migrations.yml` se ejecuta en `push` a `main` con filtro de rutas (`supabase/migrations/**` y el propio flujo) y en `workflow_dispatch`. Ejecuta `pnpm exec supabase link` y `pnpm exec supabase db push --remote` con el CLI fijado en 3.5.0 (D-25). Concurrencia `migrations` sin cancelación. Nunca ejecuta `db reset`.
   - Secretos en el GitHub Environment `production`, limitado a la rama `main` y sin revisores obligatorios: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` y `SUPABASE_PROJECT_ID`, expuestos solo a los pasos `link` y `db push`, nunca al `install`. La URL de producción es la variable de repositorio no secreta `PRODUCTION_URL`.
   - Prueba de humo: `.github/workflows/smoke.yml` se dispara con `repository_dispatch` `vercel.deployment.success` (solo si `client_payload.environment == 'production'`) y a mano con `workflow_dispatch` (entrada `url` opcional). El destino es `inputs.url || vars.PRODUCTION_URL`, nunca la URL del evento, y no usa secreto de elusión de la protección. Ejecuta `pnpm test:smoke` (Playwright con `--grep @smoke`); `BASE_URL` vacío hace fallar la ejecución antes de probar nada (`resolveE2eTarget`), sin respaldo local.
-  - Variables de Vercel solo de servidor: `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY`, sin `NEXT_PUBLIC_`. `SUPABASE_SECRET_KEY` se aplaza al paso 1.5.
+  - Variables de Vercel solo de servidor: `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY`, sin `NEXT_PUBLIC_`. `SUPABASE_SECRET_KEY` se aplaza al paso 1.5 (y en producción faltó hasta el 2026-12-14; ver la enmienda).
   - Las migraciones y el despliegue de Vercel corren en paralelo, así que desde el paso 1.5 cada migración debe ser compatible hacia atrás con el código desplegado (ampliar y después contraer).
   - Contratos estáticos en `tests/infra/` para `vercel.json`, ambos flujos, invariantes comunes a todos los flujos y el escaneo de secretos.
 - **Alternativas descartadas.** CLI de Supabase con `supabase/setup-cli` (otra versión que mantener, aparte de la de D-25); `workflow_run` tras la CI para migrar (la ruleset ya exige `checks` y `e2e` antes de fusionar); secretos de repositorio en lugar de Environment (legibles desde cualquier rama del repositorio); revisor obligatorio en el Environment (aprobación manual en cada ejecución); usar `client_payload.url` como destino (bajo la protección Standard la URL generada puede devolver 401 y no se admite secreto de elusión); ejecutar toda la suite e2e contra producción (futuros flujos escribirían datos).
@@ -271,6 +273,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
   - Supabase Free pausa el proyecto tras un periodo de inactividad y no incluye copias de seguridad. **Enmendada el 2026-12-14 (D-41):** ya no se exige pasar a Pro antes de guardar datos reales de menores; se mantiene Free y la puerta pasa a ser una copia cifrada fuera de la plataforma con restauración probada. D-17 sigue abierta.
   - Hasta crear a mano el Environment `production`, los secretos y la variable `PRODUCTION_URL`, no se puede fusionar el PR (la fusión lanza las migraciones). `repository_dispatch` solo se dispara si el flujo está en la rama por defecto; si el primer despliegue no lo lanza, se usa `workflow_dispatch`.
   - Verificación en el paso: el CLI 3.5.0 exige `--remote` para que `db push` apunte al proyecto enlazado (por defecto es local) y `--yes` para cambios alojados; ver el registro de desviaciones del ROADMAP.
+  - **Enmienda del 2026-12-14 (región).** El proyecto de producción estaba en `eu-west-2` (Londres, fuera de la UE) y no en `eu-central-1`, contra lo escrito aquí y en la regla 11 de CLAUDE.md; se descubrió en la primera ejecución de `Backup`. Se recreó en `eu-central-1` (Fráncfort) con `migrations.yml`, se rehizo la cuenta de administrador, se actualizaron los secretos de producción (`SUPABASE_PROJECT_ID`, `SUPABASE_DB_PASSWORD`, `SUPABASE_BACKUP_DB_URL`) y las variables de Vercel, y se eliminó el proyecto de Londres. El `SUPABASE_ACCESS_TOKEN` es nuevo y está acotado al proyecto nuevo (el anterior se revocó). `SUPABASE_SECRET_KEY` se añadió a Vercel (solo Producción, sensible). Ajustes de acceso a datos del proyecto: Data API activada, concesiones automáticas (`grants`) en tablas nuevas **desactivadas** y RLS automática en tablas nuevas **activada**.
 
 ### D-28 · El administrador importa los equipos desde URLs de la RFAF
 
@@ -293,7 +296,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
   - «Talonario de cupones».
   - «Panel de salidas».
   - El estándar de la categoría: app oscura de tarjetas con acento lima, que sufre a pleno sol.
-- **Consecuencias.** D.2 convierte los tokens de `DESIGN.md` en el sistema de diseño de la aplicación, con contraste AA comprobado. La aplicación usará Archivo alojada en el propio proyecto (cómo cargarla en Next.js se decide en D.2). El umbral de «necesita minutos» queda provisional hasta el paso 1.8.
+- **Consecuencias.** D.2 convierte los tokens de `DESIGN.md` en el sistema de diseño de la aplicación, con contraste AA comprobado. La aplicación usará Archivo alojada en el propio proyecto (cómo cargarla en Next.js se decide en D.2). El umbral de «necesita minutos» queda provisional hasta el paso 1.8. **Enmendada el 2026-12-15 (D-42):** la dirección, la tipografía y la disposición no cambian; sí las partes de paleta: el tema oscuro pasa de gris verdoso a azul marino nocturno y el amarillo se declara exclusivo de «necesita minutos» también para avisos e insignias.
 
 ### D-30 · Sistema de diseño: tokens, tema, fuente y muestrario (paso D.2)
 
@@ -309,10 +312,10 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
     1. Foco blanco (`on-felt`) dentro del campo; azul fuera. El azul medía 1:1 contra el fieltro claro.
     2. Nuevo token `--line-strong` (claro `#7d877e`, oscuro `#7f8a84`) para los contornos de control; `--line` queda para separadores.
     3. Los minutos del imán (19 px, peso 800) se aceptan como texto grande con AAA (5,25:1 y 6,63:1); un test bloquea ≥ 19 px y peso ≥ 700. No se oscurecen los imanes.
-    4. El aro de los imanes del banquillo en oscuro (2,32 a 2,79:1) es solo una señal de apoyo; el portero lleva además la marca «PT». Se mantiene la regla de los mismos imanes en ambos temas.
+    4. El aro de los imanes del banquillo en oscuro (2,32 a 2,79:1; con D-42, 3,50:1 el rojo y 2,70:1 el azul) es solo una señal de apoyo; el portero lleva además la marca «PT». Se mantiene la regla de los mismos imanes en ambos temas.
   - **Botón de cambio.** El rótulo es siempre «Cambio»; el estado armado se comunica con `aria-pressed` y el aspecto (corrige `DESIGN.md`, que decía «Cancelar»).
 - **Alternativas descartadas.** `next/font/local` (sin `unicode-range` por archivo ni eje de anchura); `light-dark()` (no cubre sombras); CSS Modules para los imanes; poner `data-theme` en `html` desde un efecto (parpadeo); `useSearchParams` (exige Suspense); oscurecer los imanes para un AAA de 7:1; subir `--line` en lugar de crear `--line-strong` (engrosaría separadores y marco).
-- **Consecuencias.** Cualquier cambio de token que baje un par del umbral rompe `pnpm test`. Los pasos siguientes usan `src/app/_components/` y los tokens, no la referencia. El tema no se guarda hasta que haya ajustes. El botón de fin de periodo del reloj se pospone al paso 1.6.
+- **Consecuencias.** **Enmendada el 2026-12-15 (D-42):** los valores de los tokens de color cambian (`--line-strong` pasa a `#707e94` en claro y `#6d7f9b` en oscuro, y los ratios de las cuatro decisiones de contraste se miden de nuevo; ver `DESIGN.md`); los nombres, el mecanismo de tema, la fuente y el muestrario siguen igual. Cualquier cambio de token que baje un par del umbral rompe `pnpm test`. Los pasos siguientes usan `src/app/_components/` y los tokens, no la referencia. El tema no se guarda hasta que haya ajustes. El botón de fin de periodo del reloj se pospone al paso 1.6.
 
 ### D-31 · Equipo, formato y reglas de cambios en el dominio (paso 1.1)
 
@@ -492,6 +495,28 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
   - Enmienda a D-27: no se exige Pro antes de datos reales de menores; la puerta es esta copia más una restauración probada (ensayos de `docs/BACKUPS.md`). D-17 sigue abierta.
   - La primera ejecución real (spike) se hace desde `feature-1-core` con el Environment ampliado temporalmente y `skip_keepalive`; la escritura de actividad se verifica tras fusionar. Ver el registro de desviaciones del ROADMAP.
 
+### D-42 · Paleta deportiva «Estadio» (paso D.3)
+
+- **Contexto.** Paso D.3, antes de cerrar la fase 1. Los colores de D.1/D.2 (pizarra blanquecina, tinta verdosa y oscuro gris verdoso) no transmitían un aire deportivo. Además, el amarillo `marker` se había colado en avisos y en la insignia «Dorsal repetido», diluyendo su significado de «necesita minutos». El usuario eligió el candidato A «Estadio» el 2026-12-15 tras comparar varias paletas.
+- **Decisión.**
+  - **Valores.** Se sustituyen los valores de los 21 tokens de color (nombres, tipografía, disposición y forma de los tokens de sombra no cambian). Claro: `board` `#f5f8fb`, `board-2` `#e2e9f1`, `ink` y `primary` `#0d1421`, `ink-2` `#46546a`, `line` `#c6d0dc`, `line-strong` `#707e94`, `felt` `#10853a`, `felt-2` `#0d7632`, `magnet` `#d7192a`, `magnet-gk` y `focus` `#1b4fd6`. Oscuro: azul marino nocturno (`board` `#0d1626`, `board-2` `#162238`), `ink` `#eef3fa`, `line-strong` `#6d7f9b`, `felt` `#0f7031`, `focus` `#8fb4ff`. El amarillo `marker` (`#ffd21f`) y los imanes siguen iguales en los dos temas. Los valores completos están en `DESIGN.md` y `src/app/globals.css`; las sombras cambian solo de color.
+  - **Amarillo exclusivo.** `marker` solo significa «necesita minutos». Los avisos pasan a raya lateral `line-strong` con texto de tinta (15 avisos) y «Dorsal repetido» a contorno interior de 1,5 px de tinta, sin relleno.
+  - **Dos pruebas de guarda.** `src/app/marker-exclusivity.test.ts` impide usar `marker` fuera de una lista permitida de componentes de «necesita minutos» y `src/app/globals.contrast.test.ts` comprueba que los colores de `DESIGN.md` coinciden con `globals.css`.
+- **Alternativas descartadas.** Los otros candidatos de la comparación; un token nuevo `notice` para los avisos; recolorear los imanes o el amarillo; una regla de ESLint o un componente `<Notice>` (se mantiene el cambio de una palabra en cada aviso; el test impide la regresión).
+- **Consecuencias.** Enmienda las partes de paleta de D-29 (el oscuro es azul marino) y de D-30 (valores de `--line-strong` y ratios de las decisiones de contraste). Los 24 pares de contraste cumplen su umbral en ambos temas sin bajar ninguno. El PDF del informe, el manifiesto de la PWA y los iconos no cambian. Revertir es deshacer los commits de D.3: los nombres de token no cambian.
+
+### D-43 · Fase 2 «Táctica en el campo» y renumeración de las fases siguientes
+
+- **Contexto.** Al cerrar la Fase 1 (2026-12-15), el entrenador considera vital: (1) elegir una formación entre varias predefinidas (F7, F8 y F11) al fijar la convocatoria y la alineación inicial; (2) cambiar de formación durante el partido; y (3) intercambiar la posición de dos jugadores que ya están en el campo (por ejemplo, un defensa con un medio) sin hacer un cambio. Hoy la alineación (`lineup-set`) solo distingue titulares y banquillo, y la posición del jugador es opcional y solo sirve para ordenar la plantilla (D-08).
+- **Decisión.**
+  - **Nueva fase.** «Fase 2 — Táctica en el campo», rama `feature-2-tactics`, justo después de la Fase 1, con tres pasos y uno de diseño: 2.1 Formaciones (`formations`), D.4 Campo por formación (`formation-pitch`, en `docs/DESIGN-ROADMAP.md`), 2.2 Formación en la alineación (`lineup-formation`) y 2.3 Táctica en directo (`live-tactics`).
+  - **Formaciones.** Catálogo predefinido en el dominio puro (D-04) por jugadores en el campo (7, 8 y 11): huecos con rol (`GK`, `DEF`, `MID`, `FWD`) y coordenada en el campo, con un único portero y tantos huecos como jugadores en el campo. Qué formaciones lleva el catálogo se decide con el usuario en el paso 2.1. La posición opcional del jugador (D-08) es solo una sugerencia, nunca una restricción.
+  - **Eventos.** `lineup-set` gana la formación y el hueco de cada titular; las alineaciones antiguas sin formación se siguen mostrando como hoy. Cambio de formación e intercambio de posiciones son eventos nuevos que solo se añaden y se pueden anular (D-11, D-39); en un cambio, quien entra ocupa el hueco de quien sale. La formación inicial queda fijada en el partido, en la línea del formato congelado (D-37). Los minutos y el marcador no dependen de la formación.
+  - **Diseño antes de la interfaz.** D.4 se hace en la rama de la Fase 2, después del 2.1 y antes de la interfaz del 2.2, como D.1 y D.2 antes del paso 1.6.
+  - **Renumeración.** El importador de la RFAF pasa a Fase 3 (pasos 3.1–3.3, `feature-3-rfaf-importer`), sin conexión y PWA a Fase 4 (4.1–4.3, `feature-4-offline-pwa`) y familias y estadísticas a Fase 5 (5.1–5.2, `feature-5-families-stats`).
+- **Alternativas descartadas.** Hacerla en el PR `-closeout` de la Fase 1: alargaría el cierre de una fase terminada con tres pasos de código nuevos y su diseño. Hacerla después de la fase sin conexión: el entrenador la necesita ya y sus eventos conviene que existan antes del almacén local. Dejarla como candidata sin fecha: el usuario la considera vital.
+- **Consecuencias.** La Fase 1 se cierra tal como está; su PR `-closeout` solo añade esta planificación en documentos. Las referencias vigentes (títulos de fase, pasos abiertos, ramas, «Depende de», prompts de arranque, decisiones abiertas y `docs/ARCHITECTURE.md`) usan la numeración nueva; las filas fechadas de los registros de desviaciones, las Notas y el contenido de los pasos cerrados y las decisiones tomadas conservan la antigua (por ejemplo, «paso 3.3» en las notas del 1.8 es hoy el 4.3). D-16 se decide en el paso 5.2. El almacén local de eventos (Fase 4) tendrá que guardar también los eventos tácticos.
+
 ---
 
 ## Abiertas
@@ -500,6 +525,6 @@ Sin resultado decidido. Cada una se cierra en el paso indicado. No se adelanta e
 
 | ID | Tema | Detalle | Estado | Se decide en |
 |---|---|---|---|---|
-| D-16 | Estadísticas para las familias | Qué ven exactamente (minutos por jugador, goles, resultados) | Abierta | Paso 4.2 |
+| D-16 | Estadísticas para las familias | Qué ven exactamente (minutos por jugador, goles, resultados) | Abierta | Paso 5.2 |
 | D-17 | Foto de la ficha federativa | Datos de menores: consentimiento de los padres para menores de 14 (LOPDGDD, art. 7), alojamiento en la UE, quién la ve y cuánto se conserva | Abierta | Candidatas |
 | D-22 | Cache Components de Next.js | El esqueleto los deja desactivados (no hay datos que cachear). Revisar si compensan cuando haya páginas de lectura, como el enlace de las familias | Abierta | Fase de familias |

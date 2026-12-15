@@ -155,7 +155,7 @@ El flujo de una pantalla es el del paso 1.6 (formulario de servidor, Server Acti
 
 Dominio en `src/domain/match/` (se usa a través de `@/domain/match`), puerto y caso de uso en `src/application/match/` y adaptador en `src/infrastructure/memory/`. Decisión: D-33.
 
-**Eventos.** Unión cerrada `MatchEvent` (`lineup-set`, `bench-player-added`, `bench-player-removed`, `period-started`, `clock-paused`, `clock-resumed`, `period-ended`, `substitution`, `void` y, desde el paso 1.4, `goal-scored` y `opponent-goal-scored`; desde el paso 1.9, `late-substitution`). Cada evento lleva un `id` opaco generado por quien lo crea y un instante `at` en milisegundos (entero seguro); el almacén le asigna un `sequence` por partido, empezando en 1. Todo `switch` sobre `type` termina en `assertNever`, así que añadir un miembro (como hizo el paso 1.9 con el cambio olvidado) hace que el compilador señale cada reductor.
+**Eventos.** Unión cerrada `MatchEvent` (`lineup-set`, `bench-player-added`, `bench-player-removed`, `period-started`, `clock-paused`, `clock-resumed`, `period-ended`, `substitution`, `void` y, desde el paso 1.4, `goal-scored` y `opponent-goal-scored`; desde el paso 1.9, `late-substitution`). Cada evento lleva un `id` opaco generado por quien lo crea y un instante `at` en milisegundos (entero seguro); el almacén le asigna un `sequence` por partido, empezando en 1. Todo `switch` sobre `type` termina en `assertNever`, así que añadir un miembro (como hizo el paso 1.9 con el cambio olvidado) hace que el compilador señale cada reductor. Planificado en la Fase 2 (D-43): `lineup-set` ganará la formación y el hueco de cada titular, y llegarán los eventos de cambio de formación e intercambio de posiciones, sin efecto en minutos ni marcador.
 
 **Proyección.** `projectMatch(log, formato, now)` es una función pura y total sobre un registro estructuralmente válido:
 
@@ -167,7 +167,7 @@ Dominio en `src/domain/match/` (se usa a través de `@/domain/match`), puerto y 
 
 **Errores y avisos.** `checkAppend(log, evento)` rechaza al añadir lo imposible, con errores de campo (`FieldError`): id vacío o repetido, instante no entero, ids de jugador vacíos o repetidos, `targetId` vacío, anulación de un id desconocido (`unknown-event`) o de un evento no anulable (`not-voidable`), deshacer un fin de periodo cuando ya empezó el siguiente (`next-period-started`) y una alineación después del primer inicio. La proyección nunca falla por eso: lo que ya esté guardado y no cumpla una regla se ignora o se aplica con un aviso (`reentry`, `max-substitutions`, `out-not-on-field`, `in-already-on-field`, `in-not-called-up`, `bench-player-on-field`, `too-many-on-field`, `starters-count`, `lineup-after-start`, `period-state`, `period-over-duration`, `period-count`, `void-ignored`). Un registro de solo añadir no debe quedar inservible porque un evento tardío, con un instante anterior, rompa una regla con retraso. Los avisos de las reglas de cambios nunca bloquean (D-10).
 
-**Puerto.** `MatchEventStore` solo tiene `append(matchId, evento)` y `list(matchId)`: no hay actualizar ni borrar, y una corrección es un evento nuevo (D-11). `append` es idempotente por id (D-12): el mismo id con el mismo contenido devuelve el registro ya guardado sin duplicarlo ni cambiar su `sequence`; el mismo id con otro contenido es un error de valor `duplicate`, nunca una excepción. `list` devuelve copias en orden de `sequence` y los partidos están aislados. `describeEventStoreContract` (en `src/application/match`) es la suite que debe pasar cada adaptador: hoy el de memoria y en la Fase 3 los de Supabase e IndexedDB.
+**Puerto.** `MatchEventStore` solo tiene `append(matchId, evento)` y `list(matchId)`: no hay actualizar ni borrar, y una corrección es un evento nuevo (D-11). `append` es idempotente por id (D-12): el mismo id con el mismo contenido devuelve el registro ya guardado sin duplicarlo ni cambiar su `sequence`; el mismo id con otro contenido es un error de valor `duplicate`, nunca una excepción. `list` devuelve copias en orden de `sequence` y los partidos están aislados. `describeEventStoreContract` (en `src/application/match`) es la suite que debe pasar cada adaptador: hoy el de memoria y en la Fase 4 los de Supabase e IndexedDB.
 
 **Caso de uso.** `recordMatchEvent(almacén, matchId, evento)` lista el registro, devuelve el registro existente si llega el mismo evento otra vez (un reintento no es un duplicado), pasa `checkAppend` y solo entonces llama a `append`. Un evento rechazado no se guarda.
 
@@ -253,23 +253,23 @@ Decisión: D-40 (y D-14 enmendada: el informe lleva el resultado, no los goleado
 
 **Compartir.** El `File` se genera antes del toque (y de nuevo cuando cambia el informe) para que `navigator.share()` se llame dentro del gesto del usuario: generar después de pulsar perdería la activación transitoria. `AbortError` (el usuario cierra la hoja) no es un error y no descarga; cualquier otro fallo de `share()` cae a la descarga. Un informe distinto en contenido (una corrección tras el final) se vuelve a generar; uno igual en un objeto nuevo no. La página del partido (`partidos/[matchId]/page.tsx`) ejecuta `matchReportFor` junto a `matchFor` y muestra el informe de los partidos terminados, archivados o no; uno archivado sin terminar o sin empezar no tiene informe.
 
-**Sin conexión.** El fragmento de la librería se pide al generar el informe; guardarlo en caché para uso sin red es del paso 3.1.
+**Sin conexión.** El fragmento de la librería se pide al generar el informe; guardarlo en caché para uso sin red es del paso 4.1.
 
 ## Sin conexión y sincronización (planificado)
 
 1. Los eventos se escriben primero en IndexedDB; el partido nunca espera a la red (D-12).
 2. Al volver la conexión, una cola idempotente sube los eventos pendientes a Supabase.
 3. Un único dispositivo registra cada partido, así que no hay fusiones.
-4. Hasta la Fase 3 (sin conexión y PWA), el puerto del almacén de eventos usa directamente Supabase y el partido en vivo necesita conexión; la Fase 3 solo cambia el adaptador.
+4. Hasta la Fase 4 (sin conexión y PWA), el puerto del almacén de eventos usa directamente Supabase y el partido en vivo necesita conexión; la Fase 4 solo cambia el adaptador.
 
 ## Importación desde la RFAF (planificado)
 
-El spike del paso 0.6 crea el adaptador aislado (`src/infrastructure/rfaf/`); la Fase 2 lo reutiliza. El puerto `TeamImporter` (`src/application/importer/`) solo tiene `importTeam(source)`, donde `source` lleva las dos URLs como valores opacos; no hay navegación por listas (D-28).
+El spike del paso 0.6 crea el adaptador aislado (`src/infrastructure/rfaf/`); la Fase 3 lo reutiliza. El puerto `TeamImporter` (`src/application/importer/`) solo tiene `importTeam(source)`, donde `source` lleva las dos URLs como valores opacos; no hay navegación por listas (D-28).
 
 1. El administrador pega las URLs de la RFAF del calendario (`NFG_VisCalendario_Vis`) y del equipo (`NFG_VisEquipos`). El adaptador las valida antes de pedir nada: solo `https://www.rfaf.es` y esas dos páginas, sin credenciales (D-28).
 2. El adaptador abre sesión (cookie en memoria), decodifica ISO-8859-15 y pide primero la página del equipo y después la del calendario, a ritmo bajo (3 s entre peticiones, máximo 15, sin reintentos), con un User-Agent honesto y solo desde código de servidor. Una importación mide 4 peticiones: 2 páginas y 2 redirecciones dentro del mismo host.
 3. Traduce la plantilla (nombre; el dorsal no figura en esta página, así que es `null`) y el calendario (jornada, fecha ISO, rival, local o visitante; sin hora) a modelos del dominio y los guarda una vez en nuestra base de datos. La página del calendario trae toda la temporada.
-4. Después la app solo lee nuestra base de datos. Las URLs se guardan para refrescar; «Actualizar desde la RFAF» repite el proceso a petición del usuario (quién puede pulsarlo se decide en la Fase 2).
+4. Después la app solo lee nuestra base de datos. Las URLs se guardan para refrescar; «Actualizar desde la RFAF» repite el proceso a petición del usuario (quién puede pulsarlo se decide en la Fase 3).
 5. Si el importador falla (bloqueo, captcha, página inesperada, límite de peticiones), la entrada manual sigue disponible (D-06).
 6. Los tests usan fixtures HTML anonimizados (`src/infrastructure/rfaf/__fixtures__/`, ISO-8859-15 real); las capturas en bruto viven en `.rfaf-captures/` (ignorada por git) y nunca se suben. Un transporte de fixtures hace que el modo por defecto del script no pueda llegar a la red.
 
@@ -354,10 +354,11 @@ En local y en los e2e se usa la misma sentencia con el id de la cuenta (`adminBo
 
 ## Despliegue (paso 0.5)
 
-- Vercel (plan Hobby) despliega desde `main` con su Git integration; `vercel.json` fija las funciones en `fra1`. Supabase (plan Free) está en `eu-central-1`. Decisión: D-27.
+- Vercel (plan Hobby) despliega desde `main` con su Git integration; `vercel.json` fija las funciones en `fra1`. Supabase (plan Free) está en `eu-central-1` (Fráncfort; el proyecto se recreó allí el 2026-12-14 porque estaba en `eu-west-2`). Decisión: D-27.
 - Flujo tras fusionar en `main`: Vercel construye y publica en producción y emite `repository_dispatch` `vercel.deployment.success`; `smoke.yml` (si `environment == 'production'`) ejecuta `pnpm test:smoke` contra `vars.PRODUCTION_URL`. En paralelo, si cambian `supabase/migrations/**` o `migrations.yml`, `migrations.yml` aplica `supabase link` y `supabase db push --remote` con el Environment `production`.
 - Como migraciones y despliegue corren en paralelo, las migraciones deben ser compatibles hacia atrás con el código desplegado (ampliar y después contraer).
 - Los secretos de Supabase (`SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_ID`) solo existen como secretos del Environment `production` (rama `main`) y solo los ven los pasos `link` y `db push`. La CI (`ci.yml`) no usa secretos ni ejecuta migraciones, y no define `BASE_URL`.
+- `SUPABASE_ACCESS_TOKEN` está acotado al proyecto de producción actual (Fráncfort); si se recrea el proyecto hay que crear un token nuevo acotado a él y revocar el anterior. En Vercel, `SUPABASE_SECRET_KEY` está solo en Producción y marcada como sensible; `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` apuntan al proyecto nuevo.
 - `playwright.config.ts` usa `BASE_URL` (no vacío) como destino remoto y entonces no arranca servidor local; sin `BASE_URL` conserva el servidor local de siempre. Un `BASE_URL` vacío falla (`tests/e2e/support/e2e-target.ts`).
 - Guardias: `tests/infra/vercel-config.test.ts`, `smoke-workflow.test.ts`, `migrations-workflow.test.ts`, `workflows-security.test.ts` (invariantes de todos los flujos) y `no-secrets.test.ts`.
 
@@ -405,7 +406,7 @@ Nada de esto está decidido. No se adelanta en ningún documento.
 | Tema | Se decide en |
 |---|---|
 | Librería de PDF | Paso 1.10 |
-| Estrategia de caché del service worker | Paso 3.1 |
+| Estrategia de caché del service worker | Paso 4.1 |
 | Cache Components de Next.js (D-22, desactivado de momento) | Fase de familias |
 
 Ver también `docs/DECISIONS.md`.

@@ -21,7 +21,7 @@ export default async function TeamsPage({ searchParams }: PageProps<"/admin/equi
       <FormMessage error={errorForCode(error)} />
       <LinkButton href="/admin/equipos/nuevo" tone="primary" label="Nuevo equipo" />
       {result.value.length === 0 ? (
-        <section className="flex flex-col gap-1 border-l-4 border-marker bg-board-2 px-4 py-3">
+        <section className="flex flex-col gap-1 border-l-4 border-line-strong bg-board-2 px-4 py-3">
           <h2 className="type-title">Todavía no hay equipos</h2>
           <p className="type-body text-ink-2">Crea el primero con el botón de arriba.</p>
         </section>

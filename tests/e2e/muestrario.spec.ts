@@ -7,7 +7,7 @@ const VIEWPORTS = [
   { name: "1440", width: 1440, height: 900 },
 ] as const;
 
-const BOARD = { light: "rgb(243, 245, 242)", dark: "rgb(35, 42, 40)" } as const;
+const BOARD = { light: "rgb(245, 248, 251)", dark: "rgb(13, 22, 38)" } as const;
 
 const scopeBackground = (page: Page) =>
   page.getByTestId("theme-scope").evaluate((el) => getComputedStyle(el).backgroundColor);

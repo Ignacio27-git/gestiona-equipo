@@ -9,7 +9,7 @@ function formatLabel({ playersOnField, periods, periodMinutes }: TeamSummary["fo
 export function TeamList({ teams }: { teams: readonly TeamSummary[] }) {
   if (teams.length === 0) {
     return (
-      <section className="flex flex-col gap-1 border-l-4 border-marker bg-board-2 px-4 py-3">
+      <section className="flex flex-col gap-1 border-l-4 border-line-strong bg-board-2 px-4 py-3">
         <h2 className="type-title">Todavía no tienes equipos</h2>
         <p className="type-body text-ink-2">Pide al administrador del club que te asigne a un equipo.</p>
       </section>

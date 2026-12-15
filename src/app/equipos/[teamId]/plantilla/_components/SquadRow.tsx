@@ -38,7 +38,7 @@ export function SquadRow({ teamId, player, number, clash, reorder }: SquadRowPro
                 <span className="sr-only">{label.long}</span>
               </span>
             )}
-            {clash ? <span className="type-label rounded-badge bg-marker px-1.5 py-px text-on-marker">Dorsal repetido</span> : null}
+            {clash ? <span className="type-label rounded-badge px-1.5 py-px text-ink shadow-[inset_0_0_0_1.5px_var(--ink)]">Dorsal repetido</span> : null}
           </div>
         </div>
         <Link

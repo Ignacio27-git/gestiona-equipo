@@ -45,7 +45,7 @@ export function FormatForm({ team }: FormatFormProps) {
         defaultKind={limit.kind}
         defaultMax={limit.kind === "limited" ? String(limit.max) : undefined}
       />
-      <p className="type-body border-l-4 border-marker bg-board-2 px-3 py-2">{FORMAT_NOTE}</p>
+      <p className="type-body border-l-4 border-line-strong bg-board-2 px-3 py-2">{FORMAT_NOTE}</p>
       <ActionButton tone="primary" label="Guardar" submit />
     </form>
   );

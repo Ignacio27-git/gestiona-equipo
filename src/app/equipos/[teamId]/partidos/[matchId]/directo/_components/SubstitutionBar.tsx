@@ -50,7 +50,7 @@ export function SubstitutionBar({ outName, inName, warnings, when, focusOnReady 
       {ready && when ? <p className="type-body text-ink-2">{when}</p> : null}
 
       {ready && warnings.length > 0 ? (
-        <ul role="status" className="flex flex-col gap-1 border-l-4 border-marker pl-3">
+        <ul role="status" className="flex flex-col gap-1 border-l-4 border-line-strong pl-3">
           {warnings.map((warning, index) => (
             <li key={`${warning.code}-${index}`} className="type-body">
               {warningMessage(warning)}

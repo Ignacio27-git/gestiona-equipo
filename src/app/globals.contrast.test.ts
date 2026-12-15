@@ -74,6 +74,30 @@ describe("token set", () => {
     }
   });
 
+  test("every colour value in DESIGN.md equals the resolved token value", () => {
+    const design = readFileSync(join(root, "DESIGN.md"), "utf8");
+    const colors = /^colors:\r?\n((?:  .+\r?\n)+)/m.exec(design)?.[1] ?? "";
+    const entries = [...colors.matchAll(/^ {2}([a-z0-9-]+):\s*"([^"]+)"/gm)].map(
+      (m) => [m[1] as string, m[2] as string] as const,
+    );
+    expect(entries.length).toBeGreaterThan(10);
+    // Hex lowercase; rgba without spaces and with a leading zero (".6" and "0.6" are the same value).
+    const normalise = (value: string): string =>
+      value
+        .toLowerCase()
+        .replace(/\s+/g, "")
+        .replace(/(?<!\d)\.(\d)/g, "0.$1");
+    for (const [name, documented] of entries) {
+      const dark = name.endsWith("-dark");
+      const token = dark ? name.slice(0, -5) : name;
+      const actual = (dark ? attributeDark : light)[`--${token}`];
+      expect(
+        normalise(documented),
+        `DESIGN.md colors.${name} must equal --${token}${dark ? " in the dark theme" : ""}`,
+      ).toBe(normalise(actual ?? ""));
+    }
+  });
+
   test("the prefers-color-scheme dark block equals the [data-theme=dark] block", () => {
     expect(mediaDark).toEqual(attributeDark);
   });

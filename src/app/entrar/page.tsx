@@ -15,7 +15,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/entrar">) 
         <h1 className="type-headline">Entrar</h1>
       </header>
       {sesion === "caducada" ? (
-        <p role="status" className="type-body border-l-4 border-marker bg-board-2 px-3 py-2">
+        <p role="status" className="type-body border-l-4 border-line-strong bg-board-2 px-3 py-2">
           Tu sesión ha caducado. Vuelve a entrar.
         </p>
       ) : null}
