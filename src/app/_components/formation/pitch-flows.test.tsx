@@ -16,7 +16,7 @@ import {
 import { Magnet } from "@/app/_components/magnet/Magnet";
 import { useMagnetDrag } from "@/app/_components/magnet/use-magnet-drag";
 import { SubstitutionBar } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_components/SubstitutionBar";
-import { FORMATIONS } from "@/domain/formation";
+import { FORMATIONS } from "@/application/team/presentation";
 
 const FORMATION = FORMATIONS.find((formation) => formation.id === "f7-3-2-1")!;
 const player = (id: string, number: number): PitchPlayer => ({

@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 
 import { FormationSelect } from "@/app/_components/formation/FormationSelect";
-import { formationsFor } from "@/domain/formation";
+import { formationsFor } from "@/application/team/presentation";
 
 describe("FormationSelect", () => {
   test.each([7, 8, 11] as const)("lists the formations of %i players in catalog order (S3.1)", (count) => {

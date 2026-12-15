@@ -5,7 +5,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   COMPETITION_MAX_LENGTH,
+  defaultFormationFor,
   FORMAT_BOUNDS,
+  FORMATIONS,
+  formationsFor,
   NAME_MAX_LENGTH,
   PLAYERS_ON_FIELD_OPTIONS,
   POSITIONS,
@@ -24,6 +27,12 @@ describe("team presentation module", () => {
     expect(SORT_MODES).toEqual(["manual", "position", "position-desc", "number"]);
     expect(ROUND_BOUNDS).toEqual({ min: 1, max: 99 });
     expect(COMPETITION_MAX_LENGTH).toBe(60);
+  });
+
+  it("re-exports the formation catalog the pitch renders (D.4)", () => {
+    expect(FORMATIONS).toHaveLength(17);
+    expect(formationsFor(11).map((formation) => formation.name)).toContain("4-2-3-1");
+    expect(defaultFormationFor(7)?.id).toBe("f7-3-2-1");
   });
 });
 

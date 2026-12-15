@@ -1,6 +1,7 @@
 import { useId } from "react";
 
-import { formationsFor, type FormationId } from "@/domain/formation";
+import { formationsFor } from "@/application/team/presentation";
+import type { FormationId } from "@/domain/formation";
 
 type FormationSelectProps = {
   playersOnField: number;

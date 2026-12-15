@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
-import { FORMATIONS, formationsFor, type Formation } from "@/domain/formation";
+import { FORMATIONS, formationsFor } from "@/application/team/presentation";
+import type { Formation } from "@/domain/formation";
 
 import { pitchDensity, roleLabel, roleName, slotStyle } from "./pitch-layout";
 

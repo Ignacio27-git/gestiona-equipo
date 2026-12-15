@@ -2,7 +2,8 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 
 import { FormationPitch, type PitchPlayer } from "@/app/_components/formation/FormationPitch";
-import { FORMATIONS, type Formation } from "@/domain/formation";
+import { FORMATIONS } from "@/application/team/presentation";
+import type { Formation } from "@/domain/formation";
 
 const formation = (id: string): Formation => {
   const found = FORMATIONS.find((candidate) => candidate.id === id);
