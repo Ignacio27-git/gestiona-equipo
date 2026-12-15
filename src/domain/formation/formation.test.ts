@@ -16,6 +16,12 @@ const valid = () => ({
   ],
 });
 
+const at = (input: ReturnType<typeof valid>, index: number) => {
+  const slot = input.slots[index];
+  if (!slot) throw new Error(`no slot ${index}`);
+  return slot;
+};
+
 describe("validateFormation", () => {
   it("accepts a valid formation and returns a rebuilt copy", () => {
     const input = { ...valid(), extra: "dropped", id: "  f7-3-2-1  " };
@@ -62,7 +68,7 @@ describe("validateFormation", () => {
 
   it("rejects an empty slot id with its index", () => {
     const input = valid();
-    input.slots[2].id = " ";
+    at(input, 2).id = " ";
     expect(validateFormation(input, 7)).toEqual({
       ok: false,
       error: [{ field: "slots.id", code: "required", index: 2 }],
@@ -71,7 +77,7 @@ describe("validateFormation", () => {
 
   it("rejects a duplicate slot id on the later occurrence", () => {
     const input = valid();
-    input.slots[3].id = "def-1";
+    at(input, 3).id = "def-1";
     expect(validateFormation(input, 7)).toEqual({
       ok: false,
       error: [{ field: "slots.id", code: "duplicate", index: 3 }],
@@ -80,7 +86,7 @@ describe("validateFormation", () => {
 
   it("rejects an unknown role", () => {
     const input = valid();
-    input.slots[4].role = "STRIKER";
+    at(input, 4).role = "STRIKER";
     expect(validateFormation(input, 7)).toEqual({
       ok: false,
       error: [{ field: "slots.role", code: "out-of-range", index: 4 }],
@@ -89,7 +95,7 @@ describe("validateFormation", () => {
 
   it("requires exactly one goalkeeper: none", () => {
     const input = valid();
-    input.slots[0].role = "DEF";
+    at(input, 0).role = "DEF";
     expect(validateFormation(input, 7)).toEqual({
       ok: false,
       error: [{ field: "slots.role", code: "required" }],
@@ -98,8 +104,8 @@ describe("validateFormation", () => {
 
   it("requires exactly one goalkeeper: a second one is a duplicate on the 2nd", () => {
     const input = valid();
-    input.slots[1].role = "GK";
-    input.slots[2].role = "GK";
+    at(input, 1).role = "GK";
+    at(input, 2).role = "GK";
     expect(validateFormation(input, 7)).toEqual({
       ok: false,
       error: [
@@ -111,7 +117,7 @@ describe("validateFormation", () => {
 
   it.each([NaN, Infinity, -Infinity, -0.1, 1.2, "0.5", null])("rejects x = %s", (x) => {
     const input = valid();
-    (input.slots[1] as { x: unknown }).x = x;
+    (at(input, 1) as { x: unknown }).x = x;
     expect(validateFormation(input, 7)).toEqual({
       ok: false,
       error: [{ field: "slots.x", code: "out-of-range", min: 0, max: 1, index: 1 }],
@@ -120,7 +126,7 @@ describe("validateFormation", () => {
 
   it.each([NaN, Infinity, -Infinity, -0.1, 1.2])("rejects y = %s", (y) => {
     const input = valid();
-    input.slots[5].y = y;
+    at(input, 5).y = y;
     expect(validateFormation(input, 7)).toEqual({
       ok: false,
       error: [{ field: "slots.y", code: "out-of-range", min: 0, max: 1, index: 5 }],
@@ -129,18 +135,18 @@ describe("validateFormation", () => {
 
   it("accepts the boundary coordinates 0 and 1", () => {
     const input = valid();
-    input.slots[1].x = 0;
-    input.slots[1].y = 1;
-    input.slots[2].x = 1;
-    input.slots[2].y = 0;
+    at(input, 1).x = 0;
+    at(input, 1).y = 1;
+    at(input, 2).x = 1;
+    at(input, 2).y = 0;
     expect(validateFormation(input, 7).ok).toBe(true);
   });
 
   it("collects every violation at once", () => {
     const input = valid();
-    input.slots[1].x = 2;
-    input.slots[2].role = "STRIKER";
-    input.slots[3].id = "def-1";
+    at(input, 1).x = 2;
+    at(input, 2).role = "STRIKER";
+    at(input, 3).id = "def-1";
     const result = validateFormation({ ...input, playersOnField: 9 }, 7);
     expect(result).toEqual({
       ok: false,

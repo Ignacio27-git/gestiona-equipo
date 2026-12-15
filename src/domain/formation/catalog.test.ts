@@ -1,0 +1,199 @@
+import { describe, expect, it } from "vitest";
+import { defaultFormationFor, FORMATIONS, formationsFor } from "./catalog";
+import { validateFormation } from "./formation";
+
+/** Stable contract (append-only): formation id -> slot ids in order. Adding an entry is a deliberate edit here. */
+const EXPECTED_IDS: readonly (readonly [string, string])[] = [
+  ["f7-3-2-1", "gk def-1 def-2 def-3 mid-1 mid-2 fwd-1"],
+  ["f7-2-3-1", "gk def-1 def-2 mid-1 mid-2 mid-3 fwd-1"],
+  ["f7-3-1-2", "gk def-1 def-2 def-3 mid-1 fwd-1 fwd-2"],
+  ["f7-2-2-2", "gk def-1 def-2 mid-1 mid-2 fwd-1 fwd-2"],
+  ["f8-3-3-1", "gk def-1 def-2 def-3 mid-1 mid-2 mid-3 fwd-1"],
+  ["f8-3-2-2", "gk def-1 def-2 def-3 mid-1 mid-2 fwd-1 fwd-2"],
+  ["f8-2-3-2", "gk def-1 def-2 mid-1 mid-2 mid-3 fwd-1 fwd-2"],
+  ["f8-3-1-3", "gk def-1 def-2 def-3 mid-1 fwd-1 fwd-2 fwd-3"],
+  ["f11-4-4-2", "gk def-1 def-2 def-3 def-4 mid-1 mid-2 mid-3 mid-4 fwd-1 fwd-2"],
+  ["f11-4-3-3", "gk def-1 def-2 def-3 def-4 mid-1 mid-2 mid-3 fwd-1 fwd-2 fwd-3"],
+  ["f11-4-2-3-1", "gk def-1 def-2 def-3 def-4 mid-1 mid-2 mid-3 mid-4 mid-5 fwd-1"],
+  ["f11-3-5-2", "gk def-1 def-2 def-3 mid-1 mid-2 mid-3 mid-4 mid-5 fwd-1 fwd-2"],
+  ["f11-3-6-1", "gk def-1 def-2 def-3 mid-1 mid-2 mid-3 mid-4 mid-5 mid-6 fwd-1"],
+  ["f11-3-4-3", "gk def-1 def-2 def-3 mid-1 mid-2 mid-3 mid-4 fwd-1 fwd-2 fwd-3"],
+  ["f11-5-3-2", "gk def-1 def-2 def-3 def-4 def-5 mid-1 mid-2 mid-3 fwd-1 fwd-2"],
+  ["f11-5-4-1", "gk def-1 def-2 def-3 def-4 def-5 mid-1 mid-2 mid-3 mid-4 fwd-1"],
+  ["f11-5-2-3", "gk def-1 def-2 def-3 def-4 def-5 mid-1 mid-2 fwd-1 fwd-2 fwd-3"],
+];
+
+const NAMES = {
+  7: ["3-2-1", "2-3-1", "3-1-2", "2-2-2"],
+  8: ["3-3-1", "3-2-2", "2-3-2", "3-1-3"],
+  11: ["4-4-2", "4-3-3", "4-2-3-1", "3-5-2", "3-6-1", "3-4-3", "5-3-2", "5-4-1", "5-2-3"],
+} as const;
+
+describe("catalog ids", () => {
+  it("holds exactly the stable formation and slot ids, in order", () => {
+    expect(FORMATIONS.map((f) => [f.id, f.slots.map((s) => s.id).join(" ")])).toEqual(EXPECTED_IDS);
+  });
+
+  it("uses ASCII ids and unique formation ids", () => {
+    const ids = FORMATIONS.map((f) => f.id);
+    expect(ids).toHaveLength(17);
+    expect(new Set(ids).size).toBe(17);
+    for (const formation of FORMATIONS) {
+      expect(formation.id).toMatch(/^[a-z0-9-]+$/);
+      for (const slot of formation.slots) expect(slot.id).toMatch(/^[a-z0-9-]+$/);
+    }
+  });
+});
+
+describe("formationsFor", () => {
+  it.each([7, 8, 11] as const)("lists the formations of %i players in the confirmed order", (count) => {
+    const list = formationsFor(count);
+    expect(list.map((f) => f.name)).toEqual(NAMES[count]);
+    expect(list.every((f) => f.playersOnField === count && f.slots.length === count)).toBe(true);
+  });
+
+  it.each([0, 1, 5, 6, 9, 10, 12, -1, 1.5, NaN, Infinity])("returns an empty list for %s without throwing", (count) => {
+    expect(formationsFor(count)).toEqual([]);
+  });
+
+  it("does not let a caller corrupt the catalog through a returned list", () => {
+    const list = formationsFor(7) as unknown[];
+    list.push("junk");
+    list.length = 0;
+    expect(formationsFor(7).map((f) => f.name)).toEqual(NAMES[7]);
+  });
+
+  it("keeps the names unique within each count", () => {
+    for (const count of [7, 8, 11]) {
+      const names = formationsFor(count).map((f) => f.name);
+      expect(new Set(names).size).toBe(names.length);
+    }
+  });
+});
+
+describe("defaultFormationFor", () => {
+  it.each([
+    [7, "3-2-1"],
+    [8, "3-3-1"],
+    [11, "4-4-2"],
+  ])("returns the first formation of %i players", (count, name) => {
+    expect(defaultFormationFor(count)?.name).toBe(name);
+    expect(defaultFormationFor(count)).toBe(formationsFor(count)[0]);
+  });
+
+  it("returns undefined for an unsupported count", () => {
+    expect(defaultFormationFor(9)).toBeUndefined();
+    expect(defaultFormationFor(NaN)).toBeUndefined();
+  });
+});
+
+describe("catalog coordinates", () => {
+  const find = (id: string) => FORMATIONS.find((f) => f.id === id);
+
+  it("places f7-3-2-1 exactly", () => {
+    expect(find("f7-3-2-1")).toEqual({
+      id: "f7-3-2-1",
+      name: "3-2-1",
+      playersOnField: 7,
+      slots: [
+        { id: "gk", role: "GK", x: 0.5, y: 0.92 },
+        { id: "def-1", role: "DEF", x: 0.25, y: 0.74 },
+        { id: "def-2", role: "DEF", x: 0.5, y: 0.74 },
+        { id: "def-3", role: "DEF", x: 0.75, y: 0.74 },
+        { id: "mid-1", role: "MID", x: 0.333, y: 0.52 },
+        { id: "mid-2", role: "MID", x: 0.667, y: 0.52 },
+        { id: "fwd-1", role: "FWD", x: 0.5, y: 0.3 },
+      ],
+    });
+  });
+
+  it("places f11-4-2-3-1 with five MID in two y bands", () => {
+    expect(find("f11-4-2-3-1")).toEqual({
+      id: "f11-4-2-3-1",
+      name: "4-2-3-1",
+      playersOnField: 11,
+      slots: [
+        { id: "gk", role: "GK", x: 0.5, y: 0.92 },
+        { id: "def-1", role: "DEF", x: 0.2, y: 0.74 },
+        { id: "def-2", role: "DEF", x: 0.4, y: 0.74 },
+        { id: "def-3", role: "DEF", x: 0.6, y: 0.74 },
+        { id: "def-4", role: "DEF", x: 0.8, y: 0.74 },
+        { id: "mid-1", role: "MID", x: 0.333, y: 0.6 },
+        { id: "mid-2", role: "MID", x: 0.667, y: 0.6 },
+        { id: "mid-3", role: "MID", x: 0.25, y: 0.45 },
+        { id: "mid-4", role: "MID", x: 0.5, y: 0.45 },
+        { id: "mid-5", role: "MID", x: 0.75, y: 0.45 },
+        { id: "fwd-1", role: "FWD", x: 0.5, y: 0.3 },
+      ],
+    });
+  });
+
+  describe.each(FORMATIONS.map((f) => [f.id, f] as const))("%s", (_id, formation) => {
+    const outfield = formation.slots.filter((s) => s.role !== "GK");
+    const ys = (role: string) => formation.slots.filter((s) => s.role === role).map((s) => s.y);
+
+    it("puts the goalkeeper at (0.5, 0.92), lower than everyone else", () => {
+      const gk = formation.slots.filter((s) => s.role === "GK");
+      expect(gk).toEqual([{ id: "gk", role: "GK", x: 0.5, y: 0.92 }]);
+      expect(Math.max(...outfield.map((s) => s.y))).toBeLessThan(0.92);
+    });
+
+    it("orders the lines DEF below MID below FWD", () => {
+      expect(Math.min(...ys("DEF"))).toBeGreaterThan(Math.max(...ys("MID")));
+      expect(Math.min(...ys("MID"))).toBeGreaterThan(Math.max(...ys("FWD")));
+    });
+
+    it("keeps x ascending and symmetric inside every row", () => {
+      const rows = new Map<number, number[]>();
+      for (const slot of outfield) rows.set(slot.y, [...(rows.get(slot.y) ?? []), slot.x]);
+      expect(rows.size).toBeGreaterThanOrEqual(3);
+      for (const xs of rows.values()) {
+        expect([...xs].sort((a, b) => a - b)).toEqual(xs);
+        expect(new Set(xs).size).toBe(xs.length);
+        xs.forEach((x, i) => expect(x + (xs[xs.length - 1 - i] ?? NaN)).toBeCloseTo(1, 2));
+      }
+    });
+
+    it("keeps every coordinate in [0, 1] and passes the validator", () => {
+      for (const slot of formation.slots) {
+        expect(slot.x).toBeGreaterThanOrEqual(0);
+        expect(slot.x).toBeLessThanOrEqual(1);
+        expect(slot.y).toBeGreaterThanOrEqual(0);
+        expect(slot.y).toBeLessThanOrEqual(1);
+      }
+      expect(validateFormation(formation, formation.playersOnField)).toEqual({ ok: true, value: formation });
+    });
+
+    it("has role counts matching its name", () => {
+      const digits = formation.name.split("-").map(Number);
+      const def = digits[0];
+      const fwd = digits[digits.length - 1];
+      const mid = digits.slice(1, -1).reduce((a, b) => a + b, 0);
+      const count = (role: string) => formation.slots.filter((s) => s.role === role).length;
+      expect([count("GK"), count("DEF"), count("MID"), count("FWD")]).toEqual([1, def, mid, fwd]);
+    });
+  });
+});
+
+describe("catalog immutability", () => {
+  it("is frozen at every depth", () => {
+    expect(Object.isFrozen(FORMATIONS)).toBe(true);
+    for (const formation of FORMATIONS) {
+      expect(Object.isFrozen(formation)).toBe(true);
+      expect(Object.isFrozen(formation.slots)).toBe(true);
+      for (const slot of formation.slots) expect(Object.isFrozen(slot)).toBe(true);
+    }
+  });
+
+  it("throws when a formation, its slots or a slot is mutated", () => {
+    const formation = FORMATIONS[0] as unknown as { name: string; slots: { x: number }[] };
+    expect(() => {
+      formation.name = "x";
+    }).toThrow(TypeError);
+    expect(() => formation.slots.push({ x: 1 })).toThrow(TypeError);
+    expect(() => {
+      (formation.slots[0] as { x: number }).x = 0;
+    }).toThrow(TypeError);
+    expect(FORMATIONS[0]?.name).toBe("3-2-1");
+  });
+});
