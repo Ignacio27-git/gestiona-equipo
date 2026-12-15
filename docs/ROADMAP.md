@@ -997,7 +997,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
-## [ ] 2.2 · Formato de partido: 7, 8 u 11 jugadores
+## [x] 2.2 · Formato de partido: 7, 8 u 11 jugadores
 
 **Objetivo.** Limitar los jugadores en el campo del formato del equipo y del partido a 7, 8 u 11, los tres que tienen formaciones (D-43), y enmendar D-09.
 
@@ -1039,12 +1039,15 @@ Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
 ```
 
-**Notas:** 2026-12-15 · Implementado en `feature-2-tactics` (cambio SDD `match-format-limits`, un único PR con un commit por unidad de trabajo). Enmienda de D-09 y notas en D-31 y D-37. El paso sigue sin cerrar: no se marca `[x]` hasta archivar el cambio.
+**Notas:** 2026-12-15 · Implementado en `feature-2-tactics` (cambio SDD `match-format-limits`, un único PR con un commit por unidad de trabajo). Enmienda de D-09 y notas en D-31 y D-37.
 - Decisiones del usuario (2026-12-15): lectura y escritura estrictas (solo 7, 8 u 11); sin migración y sin restricción `CHECK` en la base de datos (una fila guardada con otro número falla al leerse como cualquier formato guardado inválido); en el formulario del equipo, tres botones de opción («Fútbol 7», «Fútbol 8» y «Fútbol 11») que solo cambian los jugadores en el campo; el formulario del partido pierde el campo y no muestra una línea de solo lectura con el número del equipo; `saveMatch` ignora en silencio un `playersOnField` enviado a mano en lugar de rechazarlo.
 - Construido: `FieldError` gana el código `not-allowed` y el campo opcional `allowed`; `PLAYERS_ON_FIELD_OPTIONS` (`[7, 8, 11]`) sustituye a `FORMAT_BOUNDS.playersOnField` y se reexporta por `@/domain/team` y `@/application/team/presentation`; un valor entero fuera del conjunto da `not-allowed` y uno no entero sigue dando `not-integer`. `playersOnFieldLabel` y `playersOnFieldOptions` en `format-options.ts`; mensaje «Jugadores en el campo: elige 7, 8 u 11.»; `MatchForm`, `parseMatchForm` y `saveMatch` dejan de leer `playersOnField` (el número sale del equipo al crear y de la instantánea del partido al editar). Un test del catálogo de formaciones comprueba que sus tamaños coinciden con `PLAYERS_ON_FIELD_OPTIONS`.
 - `resolveMatchFormat`, los presets, los minutos y el marcador no cambian (solo se ajustaron expectativas de tests que usaban 12 o 40 jugadores).
 - Documentos actualizados: `docs/DECISIONS.md` (enmienda de D-09 y notas en D-31, D-37 y D-43), `docs/ROADMAP.md` (estas Notas, los entregables y el prompt de arranque del paso, y la mención de los límites en el paso 1.1), `docs/ARCHITECTURE.md` (mapa de carpetas) y `docs/DESIGN-ROADMAP.md` (descripción de `MatchForm`).
 - Verificación (2026-12-15, apply): `pnpm lint` y `pnpm typecheck` limpios, `pnpm test` 2812 en verde y `pnpm test:e2e` 92 en verde. Comprobación visual con el MCP de Playwright contra el Supabase local (360, 390 y 768 px): el formulario del equipo muestra el grupo «Jugadores en el campo» con tres botones de opción de 56 px, sin desbordamiento horizontal, que se recorren con las flechas del teclado; el formulario del partido ya no tiene el campo (en «Formato de este partido» solo quedan periodos y minutos).
+- Verificación final (2026-12-15, `sdd-verify` sobre `match-format-limits` en `bc38e55`): PASS sin avisos; 7 de 7 requisitos y 31 de 31 escenarios; `pnpm test` 2812 en verde y `pnpm test:e2e` 92 en verde.
+- Avisos: ninguno bloqueante. Dos sugerencias no bloqueantes: (1) el test de `save-match` etiquetado como MFL-R7.S3 («ignora el override en edición / valor manipulado no válido») es solo un subcaso del escenario S3 de la especificación («override igual al del equipo»); conviene renombrarlo para la trazabilidad. (2) El texto histórico «1–11» se mantiene en D-31 (`docs/DECISIONS.md`, línea 326) y en el paso 1.1 (`docs/ROADMAP.md`, línea 412), ambos con notas de enmienda; puede reescribirse la próxima vez que se editen esos documentos.
+- Cambio SDD `match-format-limits` archivado el 2026-12-15.
 
 ---
 
