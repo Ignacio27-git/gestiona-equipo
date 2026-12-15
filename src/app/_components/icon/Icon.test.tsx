@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 
 import { Icon, type IconName } from "@/app/_components/icon/Icon";
 
-const NAMES: IconName[] = ["ball", "swap", "pause", "play", "x"];
+const NAMES: IconName[] = ["ball", "swap", "exchange", "pause", "play", "x"];
 
 describe("Icon", () => {
   test.each(NAMES)("%s is decorative: hidden from assistive tech and not focusable", (name) => {
@@ -18,6 +18,14 @@ describe("Icon", () => {
   test("each icon draws different geometry", () => {
     const markup = NAMES.map((name) => render(<Icon name={name} />).container.innerHTML);
     expect(new Set(markup).size).toBe(NAMES.length);
+  });
+
+  test("exchange draws two opposed horizontal arrows, distinct from the vertical swap", () => {
+    const exchange = render(<Icon name="exchange" />).container.querySelector("path");
+    const swap = render(<Icon name="swap" />).container.querySelector("path");
+
+    expect(exchange).toHaveAttribute("d", "M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4");
+    expect(swap?.getAttribute("d")).not.toBe(exchange?.getAttribute("d"));
   });
 
   test("defaults to 24px and accepts 30px", () => {
