@@ -14,6 +14,10 @@ type MagnetProps = {
   owed: boolean;
   goalkeeper: boolean;
   selected?: boolean;
+  /** Dense variant for crowded pitches (F11): smaller disc, still at least 44 px. */
+  compact?: boolean;
+  /** Possible swap partner while another pitch magnet is selected (pulses; motion only). */
+  candidate?: boolean;
   onPress?: () => void;
 };
 
@@ -24,7 +28,7 @@ function describeDelta(delta: number): string {
 }
 
 /** Player magnet. The ring colour is a supporting cue: the dorsal, the label and the «PT» mark carry the role. */
-export function Magnet({ place, playerId, number, name, minutes, delta, owed, goalkeeper, selected, onPress }: MagnetProps) {
+export function Magnet({ place, playerId, number, name, minutes, delta, owed, goalkeeper, selected, compact, candidate, onPress }: MagnetProps) {
   const label = [
     name,
     number === null ? "sin dorsal" : `dorsal ${number}`,
@@ -43,6 +47,8 @@ export function Magnet({ place, playerId, number, name, minutes, delta, owed, go
       data-player-id={playerId}
       data-owed={owed ? "" : undefined}
       data-gk={goalkeeper ? "" : undefined}
+      data-density={compact ? "compact" : undefined}
+      data-candidate={candidate ? "" : undefined}
       aria-pressed={Boolean(selected)}
       aria-label={label}
       onClick={onPress}

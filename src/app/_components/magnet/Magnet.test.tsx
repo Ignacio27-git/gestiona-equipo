@@ -116,4 +116,32 @@ describe("Magnet", () => {
     rerender(<Magnet {...base} />);
     expect(screen.getByRole("button")).not.toHaveAttribute("data-player-id");
   });
+
+  test("compact marks the magnet as dense for crowded pitches and is absent otherwise", () => {
+    const { rerender } = render(<Magnet {...base} compact />);
+    expect(screen.getByRole("button")).toHaveAttribute("data-density", "compact");
+
+    rerender(<Magnet {...base} />);
+    expect(screen.getByRole("button")).not.toHaveAttribute("data-density");
+
+    rerender(<Magnet {...base} compact={false} />);
+    expect(screen.getByRole("button")).not.toHaveAttribute("data-density");
+  });
+
+  test("candidate flags a possible swap partner and is absent otherwise", () => {
+    const { rerender } = render(<Magnet {...base} candidate />);
+    expect(screen.getByRole("button")).toHaveAttribute("data-candidate");
+
+    rerender(<Magnet {...base} />);
+    expect(screen.getByRole("button")).not.toHaveAttribute("data-candidate");
+  });
+
+  test("compact and candidate keep the place, player id and pressed locators unchanged", () => {
+    render(<Magnet {...base} playerId="p-9" compact candidate selected />);
+    const button = screen.getByRole("button");
+    expect(button).toHaveAttribute("data-place", "pitch");
+    expect(button).toHaveAttribute("data-player-id", "p-9");
+    expect(button).toHaveAttribute("aria-pressed", "true");
+    expect(button).toHaveAccessibleName("Álex P., dorsal 10, 12 minutos, le faltan 4, en el campo");
+  });
 });
