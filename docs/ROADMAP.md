@@ -381,7 +381,7 @@ El detalle de cada paso, con su Revisar y su prompt de arranque, está en
 - [x] **D.1 · Dirección visual.** Personalidad, referencias, tipografía y color. Elegida «Pizarra táctica» (D-29).
 - [x] **D.2 · Sistema de diseño.** Tokens, componentes base, tema claro y oscuro y muestrario `/muestrario`. Sistema de diseño cerrado (D-30).
 - [x] **D.3 · Paleta deportiva.** Paleta «Estadio» en el PR `-closeout` de la Fase 1 (D-42).
-- [ ] **D.4 · Campo por formación.** Imanes en los huecos de la formación, selector de formación e intercambio de posiciones (D-43).
+- [x] **D.4 · Campo por formación.** Imanes en los huecos de la formación, selector de formación e intercambio de posiciones, en componentes y muestrario (D-43, D-44).
 
 D.1 y D.2 tienen que estar terminados antes de la primera interfaz (paso 1.6). D.4 tiene que
 estar terminado antes de la interfaz del paso 2.3.
@@ -1083,12 +1083,19 @@ solo se añaden (D-11); una alineación guardada sin formación se sigue leyendo
 (compatible hacia atrás, sin reescribir eventos); editor de alineación con selector de formación
 (solo las del formato congelado del partido, D-37) y colocación de los titulares con el diseño de
 D.4; la formación inicial queda fijada en el partido. Los minutos y el marcador no cambian.
+Reutiliza los componentes de src/app/_components/formation/ (D-44) y decide el hueco libre como destino.
 Comprobación con el MCP de Playwright en claro y oscuro, a 390 y 1440 px.
 Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
 ```
 
 **Notas:**
+- Lo que hereda de D.4 (2026-12-15, cambio `formation-pitch`, D-44; ver las Notas de D.4 en `docs/DESIGN-ROADMAP.md`). Los componentes están hechos y probados, pero **sin cablear**: `FormationPitch`, `FormationSelect` y `SwapBar` en `src/app/_components/formation/`, el reductor de selección `pitch-selection.ts` y la disposición `pitch-layout.ts` (densidad, roles y colocación en el campo estrecho). Solo se usan en `/muestrario` (`FormationDemo`).
+- El hook `use-magnet-drag` es compartido (`src/app/_components/magnet/`) y admite la regla opcional `accepts`; la alineación puede reutilizarlo para arrastrar entre huecos.
+- **Decisión pendiente para este paso:** el hueco libre no es hoy un destino (ni se toca ni se suelta sobre él). Este paso decide si un jugador se puede mover a un hueco libre y con qué evento.
+- El selector de formación solo ofrece las del formato congelado del partido (`formationsFor`). La demostración recoloca a los jugadores por orden de hueco al cambiar de formación; el mapeo real y su evento son de este paso y del 2.4 (D-43).
+- Tras los intercambios, el orden de tabulación (orden de los jugadores) puede diferir del orden visual del campo; conviene revisarlo con el teclado.
+- Capturas de referencia: `docs/design/evidence/d4-*.png`.
 
 ---
 
@@ -1128,12 +1135,18 @@ jugadores del campo, que solo se añaden (D-11) y se pueden anular como las dem�
 (paso 1.9); en un cambio, el suplente que entra ocupa el hueco del que sale; pruebas que demuestran
 que los minutos y el marcador no cambian; forma segura sin conexión (D-12: id del creador, reintento
 idempotente) dentro del flujo en vivo actual; gestos de D.4, con el intercambio distinto del cambio
-con el banquillo. Comprobación con el MCP de Playwright en claro y oscuro, a 390 y 1440 px.
+con el banquillo (D-44), cambiando el hábito del paso 1.8 de volver a elegir «sale» tocando otro
+imán del campo. Comprobación con el MCP de Playwright en claro y oscuro, a 390 y 1440 px.
 Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
 ```
 
 **Notas:**
+- Lo que hereda de D.4 (2026-12-15, D-44). Gesto de intercambio listo en componentes: `SwapBar`, el reductor `pitch-selection.ts` (selección única sin barra, intercambio, sustitución y reinicio con el tercer toque) y el hook compartido `use-magnet-drag` con `accepts` para arrastrar de campo a campo. Falta cablearlos en `LiveConsole` con los eventos reales.
+- **Cambio de hábito del paso 1.8 que se cablea aquí:** hoy, con un imán del banquillo seleccionado, tocar otro imán del campo vuelve a elegir quién sale. Con D-44, dos toques sobre imanes del campo preparan un intercambio y un toque del banquillo sobre un jugador ya elegido forma la sustitución «Sale B · Entra …». Hay que reescribir las pruebas de la consola (unitarias y e2e) que dependían del hábito anterior.
+- Cambio de formación: la demostración recoloca por orden de hueco solo como demostración. El mapeo real de jugadores a huecos y los eventos de cambio de formación y de intercambio (anulables, D-11, D-39, D-43) se definen aquí.
+- Tras los intercambios, el orden de tabulación puede diferir del orden visual del campo; revisarlo con el teclado (el camino de teclado es el de los dos toques, y Escape cancela y devuelve el foco).
+- Nunca dos barras a la vez (intercambio o sustitución); una sola selección en el campo no muestra barra.
 
 ---
 
