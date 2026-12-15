@@ -186,7 +186,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
-## [ ] D.4 · Campo por formación
+## [x] D.4 · Campo por formación
 
 **Objetivo.** Diseñar el campo del partido según la formación: imanes colocados en los huecos de la formación, selector de formación y gesto para intercambiar la posición de dos jugadores del campo, sobre el sistema de D.2 y la paleta de D.3 (D-43).
 
@@ -228,6 +228,17 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 ```
 
 **Notas:**
+- 2026-12-15. Rama `feature-2-tactics`, cambio SDD `formation-pitch` (solo en Engram). Decisiones del usuario en D-44: gesto de intercambio sin modos (dos toques o arrastre entre imanes del campo) con barra propia «Confirmar el intercambio», sin barra con una sola selección, y el cambio con el banquillo sigue siendo la barra «Sale B · Entra …».
+- Alcance: componentes y muestrario. Las piezas viven en `src/app/_components/formation/` (`FormationPitch`, `FormationSelect`, `SwapBar`, `pitch-layout`, `pitch-selection`) y se enseñan en una sección nueva de `/muestrario` (`FormationDemo`, con F7, F8 y F11, banquillo de 3 y recolocación de demostración al cambiar de formación). **No se cablearon en la alineación ni en la consola en vivo:** eso es de los pasos 2.3 y 2.4 (ver sus Notas en `docs/ROADMAP.md`).
+- Construido:
+  - Imanes en los huecos por las coordenadas del catálogo, con deslizamiento de 220 ms y pulso de candidato (apagados con movimiento reducido); rol (POR, DEF, MED, DEL) solo en los huecos libres.
+  - Imán compacto de 44 px solo en un campo estrecho (consulta de contenedor de 479 px o menos) con formación densa; filas de 5 o 6 jugadores en dos subfilas alineadas en un campo estrecho, con las franjas repartidas por todo el alto.
+  - Selector de formación nativo, `SwapBar` con el icono nuevo `exchange`, atributos `compact` y `candidate` en `Magnet`, y el hook de arrastre compartido movido a `src/app/_components/magnet/` con la regla opcional `accepts`.
+  - Sin cambios de paleta ni de tokens: el amarillo `marker` sigue exclusivo (D-42).
+- Pruebas (Strict TDD): 2954 tests de Vitest en 240 archivos y 135 de Playwright en verde (con `formation-pitch.spec.ts` nuevo); lint, typecheck y build limpios. El ciclo rojo-verde está en el informe de aplicación del cambio SDD.
+- Revisión con el MCP de Playwright (tarea 7.1 del cambio) en `/muestrario` a 390 y 1440 px, en claro y oscuro: funcionó y encontró defectos que se corrigieron antes de cerrar el paso (insignia de diferencia, anillo y etiquetas del intercambio tapando el dorsal o el nombre en imanes compactos; F11 a 1440 px con imanes compactos innecesarios, que pasó a depender del ancho del campo; huecos de 5 o 6 jugadores sin sitio en un móvil, que pasaron a dos subfilas).
+- Capturas en `docs/design/evidence/` (`d4-<pantalla>-<ancho en px>-<tema>.png`): `d4-f7-*`, `d4-f8-*` y `d4-f11-*` (390 y 1440 px, claro y oscuro), `d4-select-390-{light,dark}`, `d4-swap-390-{light,dark}` y `d4-split-390-{light,dark}` (3-6-1 con subfilas, a 390 px). Las genera el e2e con `E2E_EVIDENCE=1`.
+- Fuera de alcance, sin cambios: la alineación, la consola en vivo y los eventos (pasos 2.3 y 2.4), y el catálogo (identificadores iguales).
 
 ---
 
@@ -372,3 +383,9 @@ Botones del informe en la consola y en la página del partido, y el PDF (cambio 
 | 2026-12-15 | D.3 | Las capturas se llaman `d3-<pantalla>-<ancho en px>-<tema>.png` (por ejemplo `d3-equipos-390-dark.png`), no con `mobile` ni `desktop` como en D.2 y en la especificación del cambio. | Los nombres indican el ancho exacto y se pueden emparejar con las capturas de D.2. Las pantallas reales se tomaron con el MCP de Playwright y `emulateMedia` (no con el e2e). |
 | 2026-12-15 | D.3 | Las rampas tonales de `colorMeta` se derivaron de cada color con factores de croma fijos (0,42; 0,79; 1; 1; 1; 0,84; 0,47; 0,16) y no con el recorte de gama de la herramienta original. Los valores canónicos coinciden con los que da la herramienta. | El JSON ya se mantenía a mano desde D.2; así la conversión es reproducible y sin dependencias. |
 | 2026-12-15 | D.4 | Se añade el paso D.4 (campo por formación) para la nueva Fase 2 «Táctica en el campo». Se hace en la rama `feature-2-tactics`, después del paso 2.1 y antes de la interfaz del 2.2, no en la rama de la Fase D. | Decisión del usuario (D-43): formaciones e intercambio de posiciones necesitan un diseño propio del campo antes de su interfaz, como D.1 y D.2 antes del paso 1.6. |
+| 2026-12-15 | D.4 | El cambio supera el presupuesto de revisión de 800 líneas (unas 2500 líneas modificadas). | Excepción de tamaño autorizada de antemano (D-01, `exception-ok`): va en un único PR con un commit por unidad de trabajo (reducer, disposición, componentes, estilos, muestrario, e2e y documentos), legible commit a commit. |
+| 2026-12-15 | D.4 | Se ajustaron las coordenadas del catálogo de formaciones (paso 2.1): filas densas de F11 (`ROW_Y[4]` y reparto de borde a borde), `ROW_Y[3]` en 0,68, 0,44 y 0,20, tres en línea en x 0,17, 0,5 y 0,83 y el portero en y 0,94. Los identificadores no cambian. | Las pruebas e2e y la revisión visual mostraron imanes solapados o fuera del campo. Las coordenadas no son contrato (D-43), solo los identificadores. |
+| 2026-12-15 | D.4 | La densidad compacta pasa de «siempre en F11» a «solo en un campo estrecho» (consulta de contenedor de 479 px o menos), y el imán compacto se queda en 44 px. | La revisión con el MCP de Playwright mostró que a 1440 px el imán normal cabe y es mejor para el partido. Enmienda la regla de 64 px de `DESIGN.md` solo para formaciones densas en un campo estrecho (D-44). |
+| 2026-12-15 | D.4 | En un campo estrecho, las filas de 5 o 6 jugadores se dibujan como dos subfilas alineadas, con imanes compactos y las franjas repartidas por todo el alto. Es solo disposición, sin cambios en el catálogo. | Añadido tras la revisión visual: con imanes normales las franjas medían unos 67 px frente a 84 px de imán y se solapaban. El usuario confirmó los imanes compactos y después pidió columnas alineadas en lugar de zigzag. |
+| 2026-12-15 | D.4 | El paso no cablea nada en la alineación ni en la consola en vivo: solo componentes y muestrario. | Alcance acordado: la interfaz real llega en los pasos 2.3 y 2.4, que heredan los componentes. |
+| 2026-12-15 | D.4 | Se reinició el registro de intentos de `gentle-ai` (ledger de intentos) del cambio durante la aplicación. | Aprobado por el usuario; es una incidencia de la herramienta de orquestación, sin efecto en el código. |
