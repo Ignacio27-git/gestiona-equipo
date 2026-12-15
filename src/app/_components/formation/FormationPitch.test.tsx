@@ -52,11 +52,14 @@ describe("FormationPitch", () => {
     const item = (id: string) => list.querySelector<HTMLElement>(`[data-slot="${id}"]`);
     // Wide place untouched; narrow place from the layout helper.
     expect(item("mid-1")?.style.getPropertyValue("--slot-y")).toBe("0.44");
-    expect(item("mid-1")?.style.getPropertyValue("--slot-yn")).toBe("0.4");
-    expect(item("mid-2")?.style.getPropertyValue("--slot-yn")).toBe("0.58");
+    const yn = (id: string) => Number(item(id)?.style.getPropertyValue("--slot-yn"));
+    // Aligned sub-rows: the left player of a pair is in front, its partner behind, both on the same column.
+    expect(yn("mid-1")).toBeLessThan(yn("mid-2"));
+    expect(item("mid-1")?.style.getPropertyValue("--slot-xn")).toBe(item("mid-2")?.style.getPropertyValue("--slot-xn"));
     expect(item("mid-1")).toHaveAttribute("data-split");
     expect(item("def-1")).not.toHaveAttribute("data-split");
-    expect(item("def-1")?.style.getPropertyValue("--slot-yn")).toBe("0.76");
+    expect(item("def-1")?.style.getPropertyValue("--slot-x")).toBe(item("def-1")?.style.getPropertyValue("--slot-xn"));
+    expect(yn("fwd-1")).toBeCloseTo(0.08, 2);
   });
 
   test("an occupied slot shows no role text; an empty slot shows the role and tells screen readers it is free (S2.1)", () => {

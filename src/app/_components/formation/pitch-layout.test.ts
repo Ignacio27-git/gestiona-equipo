@@ -74,52 +74,56 @@ describe("slotStyle", () => {
   });
 });
 
-describe("narrowLayout (rows of five or six become two staggered sub-rows)", () => {
+describe("narrowLayout (aligned sub-rows, full pitch height)", () => {
   const place = (id: string) => narrowLayout(byId(id));
   const row = (id: string, role: Formation["slots"][number]["role"]) =>
     byId(id)
       .slots.filter((slot) => slot.role === role)
       .map((slot) => ({ slot, spot: place(id).get(slot.id) as NarrowPlace }));
+  const bandsOf = (id: string) => [...new Set([...place(id).values()].map((spot) => spot.y))].sort((a, b) => a - b);
 
-  test("a six-player row becomes 3 + 3 in two bands, alternating left to right (outer-left forward)", () => {
+  test("a six-player row becomes two rows of three on the same columns (left-to-right pairs stacked)", () => {
     const mids = row("f11-3-6-1", "MID");
     expect(mids).toHaveLength(6);
-    const ys = mids.map(({ spot }) => spot.y);
-    expect(new Set(ys).size).toBe(2);
-    const [front, back] = [Math.min(...ys), Math.max(...ys)];
-    expect(mids.map(({ spot }) => (spot.y === front ? "front" : "back"))).toEqual(["front", "back", "front", "back", "front", "back"]);
-    expect(mids.filter(({ spot }) => spot.y === front)).toHaveLength(3);
-    expect(mids.filter(({ spot }) => spot.y === back)).toHaveLength(3);
     expect(mids.every(({ spot }) => spot.split)).toBe(true);
-    // Left to right, every player stands further right than the previous one.
-    const xs = mids.map(({ spot }) => spot.x);
-    expect([...xs].sort((a, b) => a - b)).toEqual(xs);
-    expect(Math.min(...xs)).toBeGreaterThanOrEqual(0.17);
-    expect(Math.max(...xs)).toBeLessThanOrEqual(0.83);
+    const ys = [...new Set(mids.map(({ spot }) => spot.y))].sort((a, b) => a - b);
+    expect(ys).toHaveLength(2);
+    const [front, back] = ys as [number, number];
+    expect(mids.map(({ spot }) => spot.x)).toEqual([0.17, 0.17, 0.5, 0.5, 0.83, 0.83]);
+    expect(mids.map(({ spot }) => (spot.y === front ? "front" : "back"))).toEqual(["front", "back", "front", "back", "front", "back"]);
+    // Inside each sub-row the players keep their left-to-right order on the three shared columns.
+    for (const y of [front, back]) expect(mids.filter(({ spot }) => spot.y === y).map(({ spot }) => spot.x)).toEqual([0.17, 0.5, 0.83]);
   });
 
-  test("a five-player row becomes 2 + 3: the three (outer pair and centre) advance, the inner two stay back", () => {
+  test("a five-player row becomes a row of three (front) plus a row of two centred between the columns (back)", () => {
     const defs = row("f11-5-3-2", "DEF");
     expect(defs).toHaveLength(5);
-    const ys = defs.map(({ spot }) => spot.y);
-    const [front, back] = [Math.min(...ys), Math.max(...ys)];
-    expect(front).toBeLessThan(back);
+    const ys = [...new Set(defs.map(({ spot }) => spot.y))].sort((a, b) => a - b);
+    expect(ys).toHaveLength(2);
+    const [front, back] = ys as [number, number];
+    expect(defs.filter(({ spot }) => spot.y === front).map(({ spot }) => spot.x)).toEqual([0.17, 0.5, 0.83]);
+    expect(defs.filter(({ spot }) => spot.y === back).map(({ spot }) => spot.x)).toEqual([0.33, 0.67]);
     expect(defs.map(({ spot }) => (spot.y === front ? "front" : "back"))).toEqual(["front", "back", "front", "back", "front"]);
   });
 
-  test("the other rows keep their x and take their own band (4 bands for 3-6-1)", () => {
+  test.each(FORMATIONS.map((f) => f.id))("%s spreads its bands evenly from a top band at 0.08 to the goalkeeper at 0.94", (id) => {
+    const bands = bandsOf(id);
+    expect(bands[0]).toBeCloseTo(0.08, 2);
+    expect(bands[bands.length - 1]).toBeCloseTo(0.94, 3);
+    const gaps = bands.slice(1).map((y, i) => y - (bands[i] as number));
+    for (const gap of gaps) expect(gap).toBeCloseTo(gaps[0] as number, 2);
+  });
+
+  test("3-6-1: five bands (forward, two midfield sub-rows, defence, keeper); unsplit rows keep their x", () => {
     const f = byId("f11-3-6-1");
     const spots = place("f11-3-6-1");
+    expect(bandsOf("f11-3-6-1")).toHaveLength(5);
     const defs = f.slots.filter((slot) => slot.role === "DEF").map((slot) => spots.get(slot.id));
-    const fwd = spots.get("fwd-1");
-    const gk = spots.get("gk");
-    expect(new Set(defs.map((spot) => spot?.y))).toEqual(new Set([0.76]));
     expect(defs.map((spot) => spot?.x)).toEqual(f.slots.filter((slot) => slot.role === "DEF").map((slot) => slot.x));
     expect(defs.every((spot) => spot?.split === false)).toBe(true);
-    expect(fwd).toEqual({ x: 0.5, y: 0.22, split: false });
-    expect(gk).toEqual({ x: 0.5, y: 0.94, split: false });
-    const bands = new Set([...spots.values()].map((spot) => spot.y));
-    expect([...bands].sort()).toEqual([0.22, 0.4, 0.58, 0.76, 0.94]);
+    expect(spots.get("fwd-1")?.x).toBe(0.5);
+    expect(spots.get("fwd-1")?.y).toBeCloseTo(0.08, 2);
+    expect(spots.get("gk")).toEqual({ x: 0.5, y: 0.94, split: false });
   });
 
   test.each(["f11-3-6-1", "f11-3-5-2", "f11-5-3-2", "f11-5-4-1", "f11-5-2-3"])("%s splits exactly its row of five or six", (id) => {
@@ -129,11 +133,14 @@ describe("narrowLayout (rows of five or six become two staggered sub-rows)", () 
   });
 
   test.each(["f11-4-4-2", "f11-4-3-3", "f11-4-2-3-1", "f11-3-4-3", "f7-3-2-1", "f8-3-3-1"])(
-    "%s has no row of five or more: the narrow layout is the catalog layout",
+    "%s has no split row: x is the catalog x, only the bands stretch over the pitch",
     (id) => {
       const f = byId(id);
       const spots = place(id);
-      for (const slot of f.slots) expect(spots.get(slot.id)).toEqual({ x: slot.x, y: slot.y, split: false });
+      for (const slot of f.slots) {
+        expect(spots.get(slot.id)?.x).toBe(slot.x);
+        expect(spots.get(slot.id)?.split).toBe(false);
+      }
     },
   );
 

@@ -159,7 +159,7 @@ for (const size of VIEWPORTS) {
         });
       }
 
-      test("rows of five or six: two staggered bands on a narrow pitch, one line on a wide one", async ({ page }) => {
+      test("rows of five or six: two aligned sub-rows on a narrow pitch, one line on a wide one", async ({ page }) => {
         await open(page, theme, size);
         await chooseFormat(page, 11);
         const select = page.getByRole("combobox", { name: "Formación" });
@@ -181,21 +181,59 @@ for (const size of VIEWPORTS) {
           await select.selectOption(id);
           await page.waitForTimeout(350);
           const row = await rowOf(role, count);
-          const bands = [...new Set(row.map((c) => Math.round(c.y)))];
+          const bands = [...new Set(row.map((c) => Math.round(c.y)))].sort((a, b) => a - b);
           if (size.width < 1440) {
-            expect(bands.length, `${id} bands on a narrow pitch`).toBe(2);
-            const xs = row.map((c) => c.x);
-            expect([...xs].sort((a, b) => a - b), `${id} left to right`).toEqual(xs);
-            const front = Math.min(...bands);
-            // Zigzag: front, back, front, ... from the left.
-            expect(row.map((c) => (Math.round(c.y) === front ? "front" : "back")), `${id} alternates`).toEqual(
-              row.map((_, i) => (i % 2 === 0 ? "front" : "back")),
-            );
+            expect(bands.length, `${id} y-bands on a narrow pitch`).toBe(2);
+            const xsOf = (y: number) => row.filter((c) => Math.round(c.y) === y).map((c) => c.x);
+            const [front, back] = [xsOf(bands[0] as number), xsOf(bands[1] as number)];
+            for (const xs of [front, back]) expect([...xs].sort((a, b) => a - b), `${id} left to right`).toEqual(xs);
+            const columns = (xs: number[]) => xs.map((x) => Math.round(x));
+            if (count === 6) {
+              // Two rows of three on the same columns.
+              expect(columns(front), `${id} columns align`).toEqual(columns(back));
+            } else {
+              // Three on the columns plus two centred between them.
+              expect(front.length).toBe(3);
+              expect(back.length).toBe(2);
+              for (const [i, x] of back.entries()) expect(x, `${id} pair ${i} between columns`).toBeCloseTo(((front[i] as number) + (front[i + 1] as number)) / 2, -1);
+            }
           } else {
             expect(bands.length, `${id} bands on a wide pitch`).toBe(1);
           }
         }
       });
+
+      if (size.width < 1440) {
+        test("narrow pitch uses the full height: top band in the top 12%, bands evenly spaced", async ({ page }) => {
+          await open(page, theme, size);
+          for (const format of FORMATS) {
+            await chooseFormat(page, format);
+            const select = page.getByRole("combobox", { name: "Formación" });
+            for (const id of await formationIds(page)) {
+              await select.selectOption(id);
+              await page.waitForTimeout(350);
+              const field = await boxOf(pitch(page));
+              // Centres give the bands; the topmost edge of a magnet, its badges and its name gives the clearance.
+              const ys: number[] = [];
+              let topEdge = Number.POSITIVE_INFINITY;
+              for (let i = 0; i < format; i++) {
+                const item = magnets(page).nth(i);
+                const box = await boxOf(item);
+                ys.push(Math.round(box.y + box.height / 2 - field.y));
+                topEdge = Math.min(topEdge, box.y - field.y);
+                for (const mark of [".magnet-delta", ".magnet-pt"]) {
+                  if ((await item.locator(mark).count()) > 0) topEdge = Math.min(topEdge, (await boxOf(item.locator(mark))).y - field.y);
+                }
+              }
+              const bands = [...new Set(ys)].sort((a, b) => a - b);
+              expect(topEdge, `${id} top magnet stays inside the pitch`).toBeGreaterThanOrEqual(0);
+              expect(topEdge, `${id} top band within the top 12% of the pitch`).toBeLessThanOrEqual(field.height * 0.12);
+              const gaps = bands.slice(1).map((y, i) => y - (bands[i] as number));
+              for (const gap of gaps) expect(Math.abs(gap - (gaps[0] as number)), `${id} even spacing`).toBeLessThanOrEqual(3);
+            }
+          }
+        });
+      }
 
       test("the swap bar labels fit their buttons", async ({ page }) => {
         await open(page, theme, size);
@@ -396,7 +434,7 @@ test.describe("pitch evidence", () => {
         await shot(demo(page), `d4-f11-${size.width}-${theme}`);
         await expect(pitch(page)).toHaveAttribute("data-density", "dense");
         if (size.width === 390) {
-          // Narrow pitch: the six-player midfield of 3-6-1 is drawn as two staggered sub-rows.
+          // Narrow pitch: the six-player midfield of 3-6-1 is drawn as two aligned sub-rows.
           await page.getByRole("combobox", { name: "Formación" }).selectOption("f11-3-6-1");
           await shot(demo(page), `d4-split-${size.width}-${theme}`);
           await page.getByRole("combobox", { name: "Formación" }).selectOption(await page.getByRole("combobox", { name: "Formación" }).locator("option").first().getAttribute("value") as string);
