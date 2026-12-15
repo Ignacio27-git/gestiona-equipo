@@ -4,7 +4,7 @@ Pasos de diseño `D.n` de la Fase D de `docs/ROADMAP.md`. Aquí se anota el prog
 
 **Rama:** `feature-d-design`
 
-> **Dependencia.** D.1 y D.2 tienen que estar terminados antes de la primera interfaz (paso 1.6).
+> **Dependencia.** D.1 y D.2 tienen que estar terminados antes de la primera interfaz (paso 1.6). D.4 tiene que estar terminado antes de la interfaz del paso 2.2.
 
 **Estados:** `[ ]` pendiente · `[~]` en curso · `[x]` hecho · `[-]` descartado
 
@@ -186,6 +186,51 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
+## [ ] D.4 · Campo por formación
+
+**Objetivo.** Diseñar el campo del partido según la formación: imanes colocados en los huecos de la formación, selector de formación y gesto para intercambiar la posición de dos jugadores del campo, sobre el sistema de D.2 y la paleta de D.3 (D-43).
+
+**Cambio SDD.** `formation-pitch`
+
+**Entregables.**
+- Imanes colocados en los huecos de la formación sobre el campo (roles y coordenadas del catálogo del paso 2.1), en la alineación y en el partido en vivo.
+- Selector de formación con las formaciones del formato del partido.
+- Gesto para intercambiar la posición de dos jugadores del campo, distinto del gesto de cambio con el banquillo (paso 1.8: dos toques o arrastre del banquillo sobre el campo).
+- Accesible con teclado y con toques: foco visible, nombres accesibles, objetivos de 44 px o más y estado con texto, no solo con el color.
+- Tema claro y oscuro, a 390 y 1440 px.
+- Comprobación con el MCP de Playwright, con capturas en `docs/design/evidence/d4-*.png`.
+
+**Depende de.** 2.1, D.3. Se hace en la rama de la Fase 2 (`feature-2-tactics`), antes de la interfaz del paso 2.2, como D.1 y D.2 antes del paso 1.6.
+
+**Revisar.**
+- Abrir la alineación en el móvil y ver los imanes en los huecos de cada formación de F7, F8 y F11.
+- Intercambiar dos jugadores del campo con el teclado y después con toques, y comprobar que no se confunde con un cambio con el banquillo.
+- Revisar las capturas `d4-*` en claro y oscuro, a 390 y 1440 px.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new formation-pitch
+Paso D.4 de docs/DESIGN-ROADMAP.md: campo por formación. Lee antes los documentos de «Antes de empezar» de CLAUDE.md,
+y también PRODUCT.md, DESIGN.md, la interfaz del paso 1.8 de este documento y D-29, D-30, D-42 y D-43 de docs/DECISIONS.md.
+Trabaja en la rama de la Fase 2: feature-2-tactics. Va después del paso 2.1 (catálogo de formaciones) y antes de la
+interfaz del paso 2.2.
+Usa las skills impeccable, mobile-native y apple-design.
+Objetivo: campo del partido según la formación, con los imanes en los huecos de la formación, selector de formación
+y un gesto para intercambiar la posición de dos jugadores del campo.
+Entregables: imanes en los huecos (roles y coordenadas del catálogo de 2.1) en la alineación y en el partido en vivo;
+selector con las formaciones del formato del partido; gesto de intercambio distinto del cambio con el banquillo del
+paso 1.8; accesible con teclado y con toques; tema claro y oscuro; y comprobación con el MCP de Playwright a 390 y
+1440 px, con capturas en docs/design/evidence/d4-*.png.
+Antes de implementar, proponme el gesto de intercambio y cómo se distingue del cambio con el banquillo, para que elija yo.
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+
+---
+
 ## Interfaz del paso 1.6 · Equipo y plantilla
 
 Primera interfaz de gestión, construida con el sistema de D.2 (cambio SDD `team-management`, un PR con `size:exception`). Decisiones: D-36 (y D-24 cerrada). Aquí solo se anota lo visual.
@@ -326,3 +371,4 @@ Botones del informe en la consola y en la página del partido, y el PDF (cambio 
 | 2026-12-15 | D.3 | El cambio supera el presupuesto de revisión de 800 líneas (documentos y capturas binarias) y va en un único PR. | Excepción de tamaño autorizada de antemano (`exception-ok`): los cambios de código son pocos (unas 250 líneas) y lo demás es documentación y 20 capturas; dividirlo no ayudaba a revisarlo. |
 | 2026-12-15 | D.3 | Las capturas se llaman `d3-<pantalla>-<ancho en px>-<tema>.png` (por ejemplo `d3-equipos-390-dark.png`), no con `mobile` ni `desktop` como en D.2 y en la especificación del cambio. | Los nombres indican el ancho exacto y se pueden emparejar con las capturas de D.2. Las pantallas reales se tomaron con el MCP de Playwright y `emulateMedia` (no con el e2e). |
 | 2026-12-15 | D.3 | Las rampas tonales de `colorMeta` se derivaron de cada color con factores de croma fijos (0,42; 0,79; 1; 1; 1; 0,84; 0,47; 0,16) y no con el recorte de gama de la herramienta original. Los valores canónicos coinciden con los que da la herramienta. | El JSON ya se mantenía a mano desde D.2; así la conversión es reproducible y sin dependencias. |
+| 2026-12-15 | D.4 | Se añade el paso D.4 (campo por formación) para la nueva Fase 2 «Táctica en el campo». Se hace en la rama `feature-2-tactics`, después del paso 2.1 y antes de la interfaz del 2.2, no en la rama de la Fase D. | Decisión del usuario (D-43): formaciones e intercambio de posiciones necesitan un diseño propio del campo antes de su interfaz, como D.1 y D.2 antes del paso 1.6. |
