@@ -488,6 +488,13 @@
    * ring is tighter (3px offset plus 3px line) and the gap to the name matches it, so the ring never reaches the name.
    */
   @container pitch (max-width: 479px) {
+    /* Narrow pitch: slots take their narrow place (rows of five or six are two staggered sub-rows). */
+    .formation-slot {
+      transform: translate(
+        calc(var(--slot-xn, var(--slot-x)) * 100cqw - 50%),
+        calc(var(--slot-yn, var(--slot-y)) * 100cqh - 50%)
+      );
+    }
     .magnet[data-place][data-density="dense"] {
       --magnet-size: 44px;
       --magnet-number-size: 20px;

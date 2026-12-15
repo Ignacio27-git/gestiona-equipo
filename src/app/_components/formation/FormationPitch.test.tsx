@@ -44,6 +44,21 @@ describe("FormationPitch", () => {
     }
   });
 
+  test("each slot also carries its narrow place; a six-player row is split into two bands (3-6-1)", () => {
+    const f = formation("f11-3-6-1");
+    render(<FormationPitch {...base} formation={f} occupants={fill(f)} />);
+
+    const list = screen.getByRole("list", { name: "Campo" });
+    const item = (id: string) => list.querySelector<HTMLElement>(`[data-slot="${id}"]`);
+    // Wide place untouched; narrow place from the layout helper.
+    expect(item("mid-1")?.style.getPropertyValue("--slot-y")).toBe("0.44");
+    expect(item("mid-1")?.style.getPropertyValue("--slot-yn")).toBe("0.4");
+    expect(item("mid-2")?.style.getPropertyValue("--slot-yn")).toBe("0.58");
+    expect(item("mid-1")).toHaveAttribute("data-split");
+    expect(item("def-1")).not.toHaveAttribute("data-split");
+    expect(item("def-1")?.style.getPropertyValue("--slot-yn")).toBe("0.76");
+  });
+
   test("an occupied slot shows no role text; an empty slot shows the role and tells screen readers it is free (S2.1)", () => {
     const f = formation("f7-3-2-1");
     render(<FormationPitch {...base} formation={f} occupants={fill(f, 6)} />);

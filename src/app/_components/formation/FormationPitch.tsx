@@ -1,5 +1,5 @@
 import { Magnet } from "@/app/_components/magnet/Magnet";
-import { pitchDensity, roleLabel, roleName, slotStyle } from "@/app/_components/formation/pitch-layout";
+import { narrowLayout, narrowStyle, pitchDensity, roleLabel, roleName, slotStyle } from "@/app/_components/formation/pitch-layout";
 import type { Formation, SlotId } from "@/domain/formation";
 import type { PlayerId } from "@/domain/player";
 
@@ -39,8 +39,15 @@ const SWAP_HINT = "Toca a otro jugador del campo para intercambiarlos, o al mism
  */
 export function FormationPitch({ formation, occupants, selected, candidates, draggingId, label, onPress }: FormationPitchProps) {
   const dense = pitchDensity(formation) === "dense";
+  const narrow = narrowLayout(formation);
   const slots = new Map(formation.slots.map((slot) => [slot.id, slot]));
   const taken = new Set(occupants.map((occupant) => occupant.slotId));
+
+  /** Wide place for the stylesheet default, narrow place for the narrow container query; no JS resize logic. */
+  const styleOf = (slot: Formation["slots"][number]) => {
+    const place = narrow.get(slot.id);
+    return place ? { ...slotStyle(slot), ...narrowStyle(place) } : slotStyle(slot);
+  };
 
   return (
     <div className="formation-pitch pitch" data-density={dense ? "dense" : "regular"}>
@@ -54,7 +61,8 @@ export function FormationPitch({ formation, occupants, selected, candidates, dra
               className="formation-slot"
               data-slot={slot.id}
               data-dragging={draggingId === player.id ? "" : undefined}
-              style={slotStyle(slot)}
+              data-split={narrow.get(slot.id)?.split ? "" : undefined}
+              style={styleOf(slot)}
             >
               <Magnet
                 place="pitch"
@@ -76,7 +84,7 @@ export function FormationPitch({ formation, occupants, selected, candidates, dra
         {formation.slots
           .filter((slot) => !taken.has(slot.id))
           .map((slot) => (
-            <li key={`slot:${slot.id}`} className="formation-slot" data-slot={slot.id} data-empty="" style={slotStyle(slot)}>
+            <li key={`slot:${slot.id}`} className="formation-slot" data-slot={slot.id} data-empty="" data-split={narrow.get(slot.id)?.split ? "" : undefined} style={styleOf(slot)}>
               <span className="formation-slot-empty">
                 <span aria-hidden="true">{roleLabel(slot.role)}</span>
                 <span className="sr-only">{`Puesto libre: ${roleName(slot.role)}`}</span>

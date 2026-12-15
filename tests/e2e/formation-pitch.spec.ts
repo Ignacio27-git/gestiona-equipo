@@ -159,6 +159,44 @@ for (const size of VIEWPORTS) {
         });
       }
 
+      test("rows of five or six: two staggered bands on a narrow pitch, one line on a wide one", async ({ page }) => {
+        await open(page, theme, size);
+        await chooseFormat(page, 11);
+        const select = page.getByRole("combobox", { name: "Formación" });
+        const rowOf = async (role: string, count: number) => {
+          const centres: { x: number; y: number }[] = [];
+          for (let i = 1; i <= count; i++) {
+            const box = await boxOf(pitch(page).locator(`[data-slot="${role}-${i}"] [data-place="pitch"]`));
+            centres.push({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+          }
+          return centres;
+        };
+        for (const [id, role, count] of [
+          ["f11-3-6-1", "mid", 6],
+          ["f11-3-5-2", "mid", 5],
+          ["f11-5-3-2", "def", 5],
+          ["f11-5-4-1", "def", 5],
+          ["f11-5-2-3", "def", 5],
+        ] as const) {
+          await select.selectOption(id);
+          await page.waitForTimeout(350);
+          const row = await rowOf(role, count);
+          const bands = [...new Set(row.map((c) => Math.round(c.y)))];
+          if (size.width < 1440) {
+            expect(bands.length, `${id} bands on a narrow pitch`).toBe(2);
+            const xs = row.map((c) => c.x);
+            expect([...xs].sort((a, b) => a - b), `${id} left to right`).toEqual(xs);
+            const front = Math.min(...bands);
+            // Zigzag: front, back, front, ... from the left.
+            expect(row.map((c) => (Math.round(c.y) === front ? "front" : "back")), `${id} alternates`).toEqual(
+              row.map((_, i) => (i % 2 === 0 ? "front" : "back")),
+            );
+          } else {
+            expect(bands.length, `${id} bands on a wide pitch`).toBe(1);
+          }
+        }
+      });
+
       test("the swap bar labels fit their buttons", async ({ page }) => {
         await open(page, theme, size);
         await magnet(page, "d2").click();
@@ -358,6 +396,10 @@ test.describe("pitch evidence", () => {
         await shot(demo(page), `d4-f11-${size.width}-${theme}`);
         await expect(pitch(page)).toHaveAttribute("data-density", "dense");
         if (size.width === 390) {
+          // Narrow pitch: the six-player midfield of 3-6-1 is drawn as two staggered sub-rows.
+          await page.getByRole("combobox", { name: "Formación" }).selectOption("f11-3-6-1");
+          await shot(demo(page), `d4-split-${size.width}-${theme}`);
+          await page.getByRole("combobox", { name: "Formación" }).selectOption(await page.getByRole("combobox", { name: "Formación" }).locator("option").first().getAttribute("value") as string);
           await magnet(page, "d2").click();
           await shot(demo(page), `d4-select-${size.width}-${theme}`);
           await magnet(page, "d3").click();
