@@ -4,7 +4,7 @@ Pasos de diseño `D.n` de la Fase D de `docs/ROADMAP.md`. Aquí se anota el prog
 
 **Rama:** `feature-d-design`
 
-> **Dependencia.** D.1 y D.2 tienen que estar terminados antes de la primera interfaz (paso 1.6). D.4 tiene que estar terminado antes de la interfaz del paso 2.2.
+> **Dependencia.** D.1 y D.2 tienen que estar terminados antes de la primera interfaz (paso 1.6). D.4 tiene que estar terminado antes de la interfaz del paso 2.3.
 
 **Estados:** `[ ]` pendiente · `[~]` en curso · `[x]` hecho · `[-]` descartado
 
@@ -200,7 +200,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - Tema claro y oscuro, a 390 y 1440 px.
 - Comprobación con el MCP de Playwright, con capturas en `docs/design/evidence/d4-*.png`.
 
-**Depende de.** 2.1, D.3. Se hace en la rama de la Fase 2 (`feature-2-tactics`), antes de la interfaz del paso 2.2, como D.1 y D.2 antes del paso 1.6.
+**Depende de.** 2.1, D.3. Se hace en la rama de la Fase 2 (`feature-2-tactics`), antes de la interfaz del paso 2.3, como D.1 y D.2 antes del paso 1.6.
 
 **Revisar.**
 - Abrir la alineación en el móvil y ver los imanes en los huecos de cada formación de F7, F8 y F11.
@@ -214,7 +214,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 Paso D.4 de docs/DESIGN-ROADMAP.md: campo por formación. Lee antes los documentos de «Antes de empezar» de CLAUDE.md,
 y también PRODUCT.md, DESIGN.md, la interfaz del paso 1.8 de este documento y D-29, D-30, D-42 y D-43 de docs/DECISIONS.md.
 Trabaja en la rama de la Fase 2: feature-2-tactics. Va después del paso 2.1 (catálogo de formaciones) y antes de la
-interfaz del paso 2.2.
+interfaz del paso 2.3.
 Usa las skills impeccable, mobile-native y apple-design.
 Objetivo: campo del partido según la formación, con los imanes en los huecos de la formación, selector de formación
 y un gesto para intercambiar la posición de dos jugadores del campo.

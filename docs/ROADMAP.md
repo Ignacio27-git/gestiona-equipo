@@ -384,7 +384,7 @@ El detalle de cada paso, con su Revisar y su prompt de arranque, está en
 - [ ] **D.4 · Campo por formación.** Imanes en los huecos de la formación, selector de formación e intercambio de posiciones (D-43).
 
 D.1 y D.2 tienen que estar terminados antes de la primera interfaz (paso 1.6). D.4 tiene que
-estar terminado antes de la interfaz del paso 2.2.
+estar terminado antes de la interfaz del paso 2.3.
 
 ---
 
@@ -940,7 +940,7 @@ hacer un cambio (D-43). Los minutos y el marcador no cambian: siguen derivándos
 (D-11).
 
 El paso D.4 de `docs/DESIGN-ROADMAP.md` (campo por formación) se hace en esta rama, después del
-2.1 y antes de la interfaz del 2.2, como D.1 y D.2 antes del paso 1.6.
+2.1 y antes de la interfaz del 2.3, como D.1 y D.2 antes del paso 1.6.
 
 ## [ ] 2.1 · Formaciones
 
@@ -982,11 +982,63 @@ Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
 ```
 
+**Notas:** 2026-12-15 · Implementado en `feature-2-tactics` (cambio SDD `formations`, un único PR con `size:exception`); pendiente de la verificación y del archivo del cambio, por eso el paso sigue sin marcar.
+- Construido: `src/domain/formation/` (TypeScript puro, D-04) con `formation.ts` (`Formation`, `FormationSlot`, `validateFormation`), `catalog.ts` (`FORMATIONS`, `formationsFor`, `defaultFormationFor`), `suggest.ts` (`suggestedSlots`) y `index.ts` como entrada pública. `FieldPath` gana `slots`, `slots.id`, `slots.role`, `slots.x` y `slots.y`, sin códigos de error nuevos.
+- Catálogo (17 formaciones, en este orden; la primera de cada formato es la inicial, sin campo extra): F7 3-2-1, 2-3-1, 3-1-2, 2-2-2; F8 3-3-1, 3-2-2, 2-3-2, 3-1-3; F11 4-4-2, 4-3-3, 4-2-3-1, 3-5-2, 3-6-1, 3-4-3, 5-3-2, 5-4-1, 5-2-3.
+- Los identificadores son estables y solo se añaden: la formación es `f{jugadores}-{líneas}` (por ejemplo `f7-3-2-1`) y el hueco, `gk` y `def-N`, `mid-N`, `fwd-N` numerados desde 1 de izquierda a derecha (en el 4-2-3-1, `mid-1` y `mid-2` son la banda baja y `mid-3` a `mid-5`, la alta). El paso siguiente que guarde formaciones persistirá el par (formación, hueco). Un test con la lista literal de ids falla si se renombra o quita alguno.
+- Las coordenadas (`x` e `y` en [0, 1], `y = 1` es la portería propia) no forman parte del contrato estable: D.4 puede ajustarlas.
+- El 4-2-3-1 tiene **5 centrocampistas** (2 + 3 en dos bandas de `y`), 4 defensas y 1 delantero: la propuesta decía «seis jugadores en el medio», lo que no cuadra con 10 jugadores de campo.
+- `suggestedSlots` nunca rechaza: la posición del jugador (D-08) solo ordena la sugerencia; si no queda hueco libre de su rol devuelve todos los libres, y solo es vacío si no queda ninguno.
+- Tamaño: unas 760 líneas con los documentos (la previsión era de 750 a 1.000), en un solo PR con un commit por unidad de trabajo; se pidió `size:exception` por precaución, autorizada de antemano en «Cómo trabajamos» y anotada en el registro de desviaciones.
+- Documentos actualizados: `docs/ROADMAP.md` (estas Notas, el paso nuevo 2.2 y la renumeración), `docs/DESIGN-ROADMAP.md` (referencias vivas de D.4), `docs/DECISIONS.md` (nota en D-43) y `docs/ARCHITECTURE.md` (mapa de carpetas y sección «Formaciones»).
+
+---
+
+## [ ] 2.2 · Formato de partido: 7, 8 u 11 jugadores
+
+**Objetivo.** Limitar los jugadores en el campo del formato del equipo y del partido a 7, 8 u 11, los tres que tienen formaciones (D-43), y enmendar D-09.
+
+**Cambio SDD.** `match-format-limits`
+
+**Entregables.**
+- `validateMatchFormat` solo acepta 7, 8 u 11 jugadores en el campo (hoy admite de 1 a 11, `FORMAT_BOUNDS`); el resto se rechaza con un error de campo y sin lanzar.
+- Los presets F7, F8 y F11 no cambian; el formato de un partido se sigue congelando con `resolveMatchFormat` (D-31, D-37).
+- Los formularios del equipo y del partido ofrecen solo esas tres opciones para los jugadores en el campo.
+- Qué pasa con un equipo o un partido ya guardado con otro número de jugadores se pregunta al usuario en el paso: decisión de producto abierta.
+- Enmienda de D-09 en `docs/DECISIONS.md`: los jugadores en el campo ya no son libres, y los valores predefinidos dejan de ser solo sugerencias para ese campo.
+- TypeScript puro en el dominio (D-04), con Strict TDD. Los minutos y el marcador no cambian.
+
+**Depende de.** 1.1, 2.1.
+
+**Revisar.**
+- Ejecutar `pnpm test` y ver en verde los tests del formato con 7, 8 y 11 y con valores rechazados (por ejemplo 6, 9 y 12).
+- En el móvil, abrir el formulario del equipo y comprobar que solo ofrece 7, 8 u 11 jugadores en el campo.
+- Abrir un partido ya guardado y comprobar que se ve y se calcula como antes.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new match-format-limits
+Paso 2.2 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md, D-09 y
+D-43 de docs/DECISIONS.md.
+Trabaja en la rama de la Fase 2: feature-2-tactics.
+Objetivo: limitar los jugadores en el campo del formato del equipo y del partido a 7, 8 u 11 (D-43)
+y enmendar D-09.
+Entregables: validateMatchFormat solo acepta 7, 8 u 11 jugadores en el campo y rechaza el resto con
+un error de campo; los presets y resolveMatchFormat no cambian (D-31, D-37); los formularios del
+equipo y del partido ofrecen solo esas tres opciones; enmienda de D-09 en docs/DECISIONS.md. Los
+minutos y el marcador no cambian. TypeScript puro en el dominio (D-04); Strict TDD.
+Antes de la propuesta, pregúntame qué hacer con un equipo o un partido ya guardado con otro número
+de jugadores: es una decisión de producto abierta y no la decides tú.
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
 **Notas:**
 
 ---
 
-## [ ] 2.2 · Formación en la alineación
+## [ ] 2.3 · Formación en la alineación
 
 **Objetivo.** Elegir la formación al poner la alineación y colocar a cada titular en un hueco.
 
@@ -995,10 +1047,10 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 **Entregables.**
 - El evento `lineup-set` gana la formación y el hueco de cada titular. Los eventos solo se añaden (D-11): una alineación guardada sin formación se sigue leyendo y mostrando como hoy (compatible hacia atrás, sin reescribir eventos).
 - Editor de alineación con selector de formación (solo las del formato congelado del partido, D-37) y colocación de los titulares en los huecos, con el diseño de D.4.
-- La formación inicial queda fijada en el partido, en la línea del formato congelado (D-37); cambiarla durante el partido llega en el 2.3.
+- La formación inicial queda fijada en el partido, en la línea del formato congelado (D-37); cambiarla durante el partido llega en el 2.4.
 - Los minutos y el marcador no cambian.
 
-**Depende de.** 2.1, D.4.
+**Depende de.** 2.1, 2.2, D.4.
 
 **Revisar.**
 - Abrir la alineación de un partido en el móvil, elegir una formación y colocar a los titulares; arrancar el partido y ver los imanes en sus huecos.
@@ -1009,7 +1061,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ```text
 /gentle-sdd-new lineup-formation
-Paso 2.2 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md, D-43 de
+Paso 2.3 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md, D-43 de
 docs/DECISIONS.md y las Notas de D.4 de docs/DESIGN-ROADMAP.md.
 Trabaja en la rama de la Fase 2: feature-2-tactics.
 Objetivo: elegir la formación al poner la alineación y colocar a cada titular en un hueco (D-43).
@@ -1027,7 +1079,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
-## [ ] 2.3 · Táctica en directo
+## [ ] 2.4 · Táctica en directo
 
 **Objetivo.** Cambiar la formación durante el partido e intercambiar la posición de dos jugadores
 del campo sin hacer un cambio.
@@ -1042,7 +1094,7 @@ del campo sin hacer un cambio.
 - Forma segura sin conexión (D-12): id generado por quien crea el evento y reintento idempotente. Funciona con el flujo en vivo actual y servirá al almacén local de la Fase 4.
 - Gestos de D.4: el intercambio no se confunde con el cambio con el banquillo.
 
-**Depende de.** 2.2.
+**Depende de.** 2.3.
 
 **Revisar.**
 - En un partido en vivo, cambiar la formación y comprobar que los imanes se recolocan y los minutos no cambian.
@@ -1053,7 +1105,7 @@ del campo sin hacer un cambio.
 
 ```text
 /gentle-sdd-new live-tactics
-Paso 2.3 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md, D-43 de
+Paso 2.4 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md, D-43 de
 docs/DECISIONS.md y las Notas de D.4 de docs/DESIGN-ROADMAP.md.
 Trabaja en la rama de la Fase 2: feature-2-tactics.
 Objetivo: cambiar la formación durante el partido e intercambiar la posición de dos jugadores del
@@ -1459,3 +1511,5 @@ completa, incluidos Revisar y Prompt de arranque.
 | 2026-12-15 | D.3 | El paso D.3 (paleta deportiva) se completa dentro del PR `-closeout` de la Fase 1, con un cambio de tamaño superior al presupuesto de revisión (excepción autorizada de antemano). Ver las Notas de D.3 y el registro de `docs/DESIGN-ROADMAP.md`. | La paleta «Estadio» (D-42) sustituye los colores de D.1/D.2; la Fase 1 queda lista para cerrarse. |
 | 2026-12-15 | 1.11 | El apaño de `docs/BACKUPS.md` §8a (exportar `SUPABASE_PROJECT_ID=gestiona-equipo`) se sustituye por la causa: una línea `SUPABASE_PROJECT_ID` con la referencia del proyecto alojado en `.env.local`. El CLI lee los `.env*` del proyecto y esa variable sobrescribe el `project_id` local de `supabase/config.toml`, así que `supabase status` (y `scripts/local-supabase-env.ts`, y con él la preparación del e2e) buscaba contenedores con otro nombre. Se borró la línea y se corrigió §8a. | No era un `supabase link` (no hay `supabase/.temp/project-ref`). La referencia alojada solo se usa con `--project-ref`, como hace `migrations.yml`. |
 | 2026-12-15 | Fases 2–5 | Se inserta la Fase 2 «Táctica en el campo» (rama `feature-2-tactics`, pasos 2.1 Formaciones, 2.2 Formación en la alineación y 2.3 Táctica en directo) tras la Fase 1, con el paso D.4 (campo por formación) en `docs/DESIGN-ROADMAP.md`. Las fases siguientes se renumeran: el importador de la RFAF pasa a Fase 3 (pasos 3.1–3.3, rama `feature-3-rfaf-importer`), sin conexión y PWA a Fase 4 (4.1–4.3, `feature-4-offline-pwa`) y familias y estadísticas a Fase 5 (5.1–5.2, `feature-5-families-stats`). Las filas fechadas de este registro, las Notas y el contenido de los pasos cerrados y las decisiones tomadas conservan la numeración antigua. | Decisión del usuario (D-43): elegir la formación al poner la alineación, cambiarla durante el partido e intercambiar posiciones sin hacer un cambio son vitales para el entrenador. La planificación viaja en el PR `-closeout` de la Fase 1. |
+| 2026-12-15 | 2.1 | El paso 2.1 se hace con `size:exception` en un solo PR con un commit por unidad de trabajo: la previsión de líneas (750 a 1.000) podía pasar del presupuesto de 800 y el resultado final queda en unas 760. | Excepción autorizada de antemano en «Cómo trabajamos» (D-01); el cambio es un módulo de dominio nuevo con muchos tests y documentos. |
+| 2026-12-15 | 2.2 | Se inserta el paso 2.2 «Formato de partido: 7, 8 u 11 jugadores» (cambio `match-format-limits`) antes de la formación en la alineación y se renumeran los pasos abiertos: la formación en la alineación pasa de 2.2 a 2.3 y la táctica en directo de 2.3 a 2.4. Las referencias vivas (títulos, «Depende de», prompts de arranque, D.4 en `docs/DESIGN-ROADMAP.md`) usan la numeración nueva; las filas fechadas, las Notas y D-43 conservan la antigua. | Decisión del usuario tomada al revisar el diseño del 2.1: solo 7, 8 y 11 jugadores tienen formaciones, así que el formato debe limitarse a esos valores (enmienda de D-09). |
