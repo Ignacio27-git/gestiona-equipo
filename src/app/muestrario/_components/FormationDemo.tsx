@@ -108,7 +108,7 @@ export function FormationDemo() {
           <button
             key={count}
             type="button"
-            className="action type-action min-h-14"
+            className="action type-action min-h-16"
             data-tone="outline"
             aria-pressed={format === count}
             onClick={() => chooseFormat(count)}

@@ -45,7 +45,7 @@ for (const viewport of VIEWPORTS) {
         expect(box!.height, `button ${i} height`).toBeGreaterThanOrEqual(44);
       }
 
-      for (const selector of ['[data-tone]', 'button[aria-label$="el reloj"]', '[data-place="pitch"]']) {
+      for (const selector of ['[data-tone]', 'button[aria-label$="el reloj"]', '[data-place="pitch"]:not([data-density="compact"])']) {
         const targets = page.locator(selector);
         const total = await targets.count();
         expect(total, `${selector} present`).toBeGreaterThan(0);
@@ -54,6 +54,14 @@ for (const viewport of VIEWPORTS) {
           expect(box!.width, `${selector} ${i} width`).toBeGreaterThanOrEqual(64);
           expect(box!.height, `${selector} ${i} height`).toBeGreaterThanOrEqual(64);
         }
+      }
+
+      // Dense formations (F11) use compact magnets: exempt from the 64px rule, held to the 44px minimum.
+      const compact = page.locator('[data-density="compact"]');
+      for (let i = 0; i < (await compact.count()); i++) {
+        const box = await compact.nth(i).boundingBox();
+        expect(box!.width, `compact magnet ${i} width`).toBeGreaterThanOrEqual(44);
+        expect(box!.height, `compact magnet ${i} height`).toBeGreaterThanOrEqual(44);
       }
 
       const bench = page.locator('[data-place="bench"]');
