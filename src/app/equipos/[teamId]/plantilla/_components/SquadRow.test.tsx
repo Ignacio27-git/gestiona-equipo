@@ -67,6 +67,14 @@ describe("SquadRow", () => {
     expect(screen.queryByText("Dorsal repetido")).toBeNull();
   });
 
+  it("outlines the duplicate-number badge in ink instead of filling it with the needs-minutes marker", () => {
+    renderRow({ clash: true });
+
+    const badge = screen.getByText("Dorsal repetido");
+    expect(badge).toHaveClass("text-ink", "shadow-[inset_0_0_0_1.5px_var(--ink)]");
+    expect(badge.className).not.toMatch(/marker/);
+  });
+
   it("offers Subir and Bajar only in the manual order, each naming the player", () => {
     const { container, unmount } = renderRow({ reorder: { canMoveUp: true, canMoveDown: true } });
 
