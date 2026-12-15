@@ -9,7 +9,7 @@
  * tokens for that pair (the focus ring turns white on the felt pitch).
  *
  * Deliberately NOT listed: the red/blue ring of a bench magnet in the dark
- * theme (2.3-2.8:1). It is a supporting cue; the dorsal, the section heading
+ * theme (3.50:1 red, 2.70:1 goalkeeper blue; only the blue stays under 3). It is a supporting cue; the dorsal, the section heading
  * and the visible "PT" mark identify the role (confirmed decision 4).
  */
 export type ContrastPair = {
