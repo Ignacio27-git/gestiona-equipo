@@ -393,7 +393,7 @@ con conexión y compartir el informe de minutos. Antes de cargar datos reales de
 producción tienen que estar hechos el acceso con RLS (1.5) y las copias de seguridad (1.11).
 
 Antes de cerrar la fase se hace el paso D.3 de `docs/DESIGN-ROADMAP.md` (paleta deportiva), en el PR
-`-closeout` de la Fase 1 (rama `feature-1-core-closeout`).
+`-closeout` de la Fase 1 (rama `feature-1-core-closeout`). Hecho el 2026-12-15 (paleta «Estadio», D-42): solo cambia la paleta y el amarillo `marker` queda exclusivo de «necesita minutos»; los pasos de la Fase 1 no cambian.
 
 ## [x] 1.1 · Equipo, formato y reglas de cambios
 
@@ -1308,3 +1308,4 @@ completa, incluidos Revisar y Prompt de arranque.
 | 2026-12-14 | 1.11 | Las tareas del ensayo inicial 3.5 y 5.5 se fundieron en la primera ejecución en `main` (copia n.º 2 correcta con escritura de actividad). | Consecuencia de la desviación anterior que movió el ensayo tras la fusión; no hizo falta `skip_keepalive`. |
 | 2026-12-15 | 1.11 | El ensayo (b) se hizo en su variante local (copia y clave reales restauradas en el Supabase local) y no en un proyecto temporal alojado. Queda **sin probar la restauración completa** (`roles.sql`, `schema.sql` y `data.sql`) en un proyecto alojado vacío: hacerla antes de cargar datos reales de menores. Solo se probó la clave principal. | El plan Free solo admite dos proyectos activos y el usuario no pausa su otro proyecto, que está en uso. La copia solo contenía la cuenta del administrador, sin datos de menores. |
 | 2026-12-15 | Fase 1 | La Fase 1 no se cierra tras el paso 1.11: antes se hace el paso D.3 (paleta deportiva) de `docs/DESIGN-ROADMAP.md`, dentro del PR `-closeout` de la fase. | Decisión del usuario: los colores actuales no pegan con la app ni parecen deportivos. |
+| 2026-12-15 | D.3 | El paso D.3 (paleta deportiva) se completa dentro del PR `-closeout` de la Fase 1, con un cambio de tamaño superior al presupuesto de revisión (excepción autorizada de antemano). Ver las Notas de D.3 y el registro de `docs/DESIGN-ROADMAP.md`. | La paleta «Estadio» (D-42) sustituye los colores de D.1/D.2; la Fase 1 queda lista para cerrarse. |

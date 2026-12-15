@@ -133,7 +133,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
-## [ ] D.3 · Paleta deportiva
+## [x] D.3 · Paleta deportiva
 
 **Objetivo.** Sustituir la paleta de D.1 y D.2 por una con aire deportivo, que pegue con la app, sin cambiar la dirección «Pizarra táctica» (D-29), la tipografía ni la maquetación.
 
@@ -173,6 +173,16 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 ```
 
 **Notas:**
+- 2026-12-15. Rama `feature-1-core-closeout` (PR `-closeout` de la Fase 1), cambio SDD `sporty-palette` (solo en Engram). El usuario eligió el candidato A «Estadio» el 2026-12-15 tras comparar varias paletas; el detalle está en D-42.
+- Construido:
+  - Valores nuevos de los 21 tokens de color en `src/app/globals.css` (claro, `prefers-color-scheme: dark` y `[data-theme="dark"]`, estos dos idénticos) y en el frontmatter de `DESIGN.md`; el tema oscuro es azul marino nocturno. Los nombres, la forma de los tokens de sombra (solo cambia su color) y las utilidades no cambian. `themeColor` de `layout.tsx` igual a `--board` de cada tema.
+  - Amarillo `marker` exclusivo de «necesita minutos»: 15 avisos pasan de `border-marker` a `border-line-strong` con texto de tinta, y «Dorsal repetido» (`SquadRow`) pasa a contorno interior de 1,5 px de tinta sin relleno.
+  - Dos pruebas de guarda nuevas: `src/app/marker-exclusivity.test.ts` (el amarillo solo en `globals.css`, `DeltaBadge` y `PlayerRow`) y una comprobación en `globals.contrast.test.ts` de que los colores de `DESIGN.md` coinciden con `globals.css`. Constantes de `tests/e2e/muestrario.spec.ts` actualizadas.
+  - Contraste: los 24 pares cumplen su umbral en los dos temas sin tocar ningún umbral (margen mínimo +0,23 en claro y +0,67 en oscuro). El aro rojo del banquillo en oscuro sube a 3,50:1 y el azul a 2,70:1 (sigue fuera de la lista).
+  - Documentos: `DESIGN.md` (tabla de contraste medida de nuevo con `contrastRatio`, justificación «Por qué esta paleta», sección de avisos), `.impeccable/design.json` (`colorMeta` regenerado en OKLCH, sombras y regla del amarillo) y `docs/DECISIONS.md` (D-42 y enmiendas en D-29 y D-30).
+- Pruebas (Strict TDD): 2607 tests de Vitest en 229 archivos y 92 de Playwright en verde (con el Supabase local); lint, typecheck y build limpios. El ciclo rojo-verde de cada cambio está en el informe de aplicación del cambio SDD.
+- Revisión con el MCP de Playwright sobre el servidor de desarrollo, en claro y oscuro a 390 y 1440 px: 20 capturas `docs/design/evidence/d3-{muestrario|equipos|plantilla|directo|informe}-{390|1440}-{light|dark}.png` (el muestrario con `?theme=` y las pantallas reales con `emulateMedia`).
+- Fuera de alcance, sin cambios: el informe PDF, el manifiesto de la PWA y los iconos; el velo de la hoja inferior (`rgba(5,10,6,.55)` en `DESIGN.md`, no es un token) sigue igual.
 
 ---
 
@@ -312,3 +322,7 @@ Botones del informe en la consola y en la página del partido, y el PDF (cambio 
 | 2026-12-14 | 1.10 | La comprobación con el MCP de Playwright no se pudo hacer desde la ejecución del agente. Se usaron las pruebas de diseño del e2e a 360 y 390 px y las capturas revisadas una a una; el PDF solo se comprobó por contenido. | Herramienta externa fuera del control del cambio (como en los pasos 1.8 y 1.9). La pasada con el MCP la hizo después el orquestador (capturas y PDF dibujado con pdf.js). Pendiente: abrir el PDF en el móvil. |
 | 2026-12-14 | 1.10 | `ReportButton` no usa iconos y no sigue la lista de D.2; se añade como componente de pantalla. | D.2 no tiene iconos de compartir ni descargar y no se justificaba ampliar el conjunto por dos botones con etiqueta clara. |
 | 2026-12-15 | D.3 | Se añade el paso D.3 (paleta deportiva) antes de cerrar la Fase 1. Entra en el PR `-closeout` de la Fase 1, no en la rama de la Fase D. | Al usuario le gusta el diseño, pero no los colores: no pegan con la app ni parecen deportivos. Así se revisan antes de cerrar la fase. |
+| 2026-12-15 | D.3 | El amarillo `marker` pasa a ser exclusivo de «necesita minutos» en todo el código: 15 avisos y la insignia «Dorsal repetido» dejan de usarlo, con una prueba de guarda. | Amplía el alcance del paso (solo paleta) por decisión del diseño: con un acento llamativo, el amarillo en avisos le quitaba el significado. Cambio de una palabra por aviso, sin tokens nuevos ni cambios de diseño. |
+| 2026-12-15 | D.3 | El cambio supera el presupuesto de revisión de 800 líneas (documentos y capturas binarias) y va en un único PR. | Excepción de tamaño autorizada de antemano (`exception-ok`): los cambios de código son pocos (unas 250 líneas) y lo demás es documentación y 20 capturas; dividirlo no ayudaba a revisarlo. |
+| 2026-12-15 | D.3 | Las capturas se llaman `d3-<pantalla>-<ancho en px>-<tema>.png` (por ejemplo `d3-equipos-390-dark.png`), no con `mobile` ni `desktop` como en D.2 y en la especificación del cambio. | Los nombres indican el ancho exacto y se pueden emparejar con las capturas de D.2. Las pantallas reales se tomaron con el MCP de Playwright y `emulateMedia` (no con el e2e). |
+| 2026-12-15 | D.3 | Las rampas tonales de `colorMeta` se derivaron de cada color con factores de croma fijos (0,42; 0,79; 1; 1; 1; 0,84; 0,47; 0,16) y no con el recorte de gama de la herramienta original. Los valores canónicos coinciden con los que da la herramienta. | El JSON ya se mantenía a mano desde D.2; así la conversión es reproducible y sin dependencias. |
