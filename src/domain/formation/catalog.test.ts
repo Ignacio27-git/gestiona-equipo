@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defaultFormationFor, FORMATIONS, formationsFor } from "./catalog";
 import { validateFormation } from "./formation";
+import { PLAYERS_ON_FIELD_OPTIONS } from "@/domain/team/match-format";
 
 /** Stable contract (append-only): formation id -> slot ids in order. Adding an entry is a deliberate edit here. */
 const EXPECTED_IDS: readonly (readonly [string, string])[] = [
@@ -42,6 +43,13 @@ describe("catalog ids", () => {
       expect(formation.id).toMatch(/^[a-z0-9-]+$/);
       for (const slot of formation.slots) expect(slot.id).toMatch(/^[a-z0-9-]+$/);
     }
+  });
+});
+
+describe("catalog and allowed team sizes", () => {
+  it("covers exactly the players-on-field options a team can choose", () => {
+    const sizes = [...new Set(FORMATIONS.map((f) => f.playersOnField))].sort((a, b) => a - b);
+    expect(sizes).toEqual([...PLAYERS_ON_FIELD_OPTIONS]);
   });
 });
 

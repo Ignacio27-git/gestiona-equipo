@@ -24,7 +24,7 @@ describe("toTeamSummary", () => {
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error).toContainEqual({ field: "id", code: "required" });
-    expect(result.error).toContainEqual({ field: "playersOnField", code: "out-of-range", min: 1, max: 11 });
+    expect(result.error).toContainEqual({ field: "playersOnField", code: "not-allowed", allowed: [7, 8, 11] });
   });
 
   it("rejects a row that is not an object", () => {

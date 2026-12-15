@@ -7,6 +7,7 @@ import {
   COMPETITION_MAX_LENGTH,
   FORMAT_BOUNDS,
   NAME_MAX_LENGTH,
+  PLAYERS_ON_FIELD_OPTIONS,
   POSITIONS,
   ROUND_BOUNDS,
   SHIRT_NUMBER_BOUNDS,
@@ -16,6 +17,7 @@ import {
 describe("team presentation module", () => {
   it("re-exports the runtime bounds the UI renders (D-24)", () => {
     expect(FORMAT_BOUNDS.periodMinutes).toEqual({ min: 1, max: 60 });
+    expect(PLAYERS_ON_FIELD_OPTIONS).toEqual([7, 8, 11]);
     expect(SHIRT_NUMBER_BOUNDS).toEqual({ min: 1, max: 99 });
     expect(NAME_MAX_LENGTH).toBe(60);
     expect(POSITIONS).toEqual(["GK", "DEF", "MID", "FWD"]);

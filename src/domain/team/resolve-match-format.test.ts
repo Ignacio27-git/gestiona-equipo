@@ -64,7 +64,7 @@ describe("resolveMatchFormat", () => {
     const result = resolveMatchFormat(f7, { playersOnField: 12 });
     expect(result).toEqual({
       ok: false,
-      error: [{ field: "playersOnField", code: "out-of-range", min: 1, max: 11 }],
+      error: [{ field: "playersOnField", code: "not-allowed", allowed: [7, 8, 11] }],
     });
     expect(f7.playersOnField).toBe(7);
   });

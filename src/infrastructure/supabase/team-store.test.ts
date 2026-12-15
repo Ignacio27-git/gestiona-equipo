@@ -58,6 +58,22 @@ describe("createTeamStore.load", () => {
   });
 });
 
+describe("createTeamStore.load stored players on field", () => {
+  it.each([7, 8, 11])("loads a stored format with %i players on the field", async (playersOnField) => {
+    const format = { ...FORMAT_PRESETS.F7, playersOnField };
+    const { client } = store({ team: { ...teamRow, format } });
+
+    expect((await createTeamStore(client).load(TEAM))?.format).toEqual(format);
+  });
+
+  it("rejects a stored format outside 7, 8 and 11 like any malformed team row", async () => {
+    const format = { ...FORMAT_PRESETS.F7, playersOnField: 9 };
+    const { client } = store({ team: { ...teamRow, format } });
+
+    await expect(createTeamStore(client).load(TEAM)).rejects.toThrow("Malformed team row");
+  });
+});
+
 describe("createTeamStore.updateSettings", () => {
   const settings = { name: "Alevín", format: FORMAT_PRESETS.F8 };
 

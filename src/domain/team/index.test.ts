@@ -21,6 +21,7 @@ describe("team public entry", () => {
     expect(team.FORMAT_PRESET_IDS).toEqual(["F7", "F8", "F11"]);
     expect(team.FORMAT_PRESETS.F8.playersOnField).toBe(8);
     expect(team.FORMAT_BOUNDS.periodMinutes).toEqual({ min: 1, max: 60 });
+    expect(team.PLAYERS_ON_FIELD_OPTIONS).toEqual([7, 8, 11]);
   });
 
   it("works end to end through the entry point", () => {
