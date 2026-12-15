@@ -139,3 +139,17 @@ export function selectionView(
 export function activeBar(state: PitchSelection): "swap" | "substitution" | null {
   return state.kind === "swap" || state.kind === "substitution" ? state.kind : null;
 }
+
+/** The magnet that should get the focus back when the draft is cancelled: the first one the coach chose. */
+export function anchorOf(state: PitchSelection): PlayerId | null {
+  switch (state.kind) {
+    case "idle":
+      return null;
+    case "one":
+      return state.pick.playerId;
+    case "swap":
+      return state.first;
+    case "substitution":
+      return state.out;
+  }
+}

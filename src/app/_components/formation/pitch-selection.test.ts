@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import {
   activeBar,
+  anchorOf,
   IDLE,
   pitchSelection,
   selectionView,
@@ -220,5 +221,21 @@ describe("activeBar", () => {
       bars.push(activeBar(state));
     }
     expect(bars).toEqual([null, "swap", "substitution", "substitution", "substitution", "substitution"]);
+  });
+});
+
+describe("anchorOf", () => {
+  test("idle has no magnet to return the focus to", () => {
+    expect(anchorOf(IDLE)).toBeNull();
+  });
+
+  test("a single selection returns to the selected player", () => {
+    expect(anchorOf(run(IDLE, tap(pitch("a"))))).toBe("a");
+    expect(anchorOf(run(IDLE, tap(bench("z"))))).toBe("z");
+  });
+
+  test("a swap returns to the first player and a substitution to the one leaving the pitch", () => {
+    expect(anchorOf(run(IDLE, tap(pitch("a")), tap(pitch("b"))))).toBe("a");
+    expect(anchorOf(run(IDLE, tap(bench("z")), tap(pitch("a"))))).toBe("a");
   });
 });
