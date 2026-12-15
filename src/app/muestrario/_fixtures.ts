@@ -42,3 +42,44 @@ export const MATCH = {
 };
 
 export const LONG_NAME = "Bartolomé Fernández de la Vega y Montenegro";
+
+/** Players of the interactive formation demo: eleven on the pitch (the first N of a smaller format) and three on the bench. */
+type DemoPlayer = {
+  id: string;
+  number: number;
+  name: string;
+  minutes: number;
+  delta: number;
+  owed: boolean;
+  goalkeeper: boolean;
+};
+
+const demo = (id: string, number: number, name: string, minutes: number, delta: number, owed = false, goalkeeper = false): DemoPlayer => ({
+  id,
+  number,
+  name,
+  minutes,
+  delta,
+  owed,
+  goalkeeper,
+});
+
+export const FORMATION_PITCH: DemoPlayer[] = [
+  demo("d1", 1, "Hugo R.", 21, 1, false, true),
+  demo("d2", 2, "Adrián B.", 20, 0),
+  demo("d3", 3, "Martín C.", 21, 2),
+  demo("d4", 4, "Leo M.", 21, 1),
+  demo("d5", 5, "Nico F.", 18, 0),
+  demo("d6", 6, "Iker L.", 17, -1),
+  demo("d7", 7, "Mateo G.", 20, 0),
+  demo("d8", 8, "Lucas V.", 21, 3),
+  demo("d9", 9, "Dani S.", 18, 0),
+  demo("d10", 10, "Álex P.", 12, -2, true),
+  demo("d11", 11, "Pablo T.", 15, 2),
+];
+
+export const FORMATION_BENCH: DemoPlayer[] = [
+  demo("b12", 12, "Bruno H.", 4, -5, true),
+  demo("b13", 13, "Sergio D.", 6, -3),
+  demo("b14", 14, "Dario N.", 9, -1),
+];
