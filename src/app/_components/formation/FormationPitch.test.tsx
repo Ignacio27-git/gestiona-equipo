@@ -79,12 +79,13 @@ describe("FormationPitch", () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
-  test("F11 uses compact magnets; F7 uses regular ones (S1.2)", () => {
+  test("F11 marks its magnets dense (CSS shrinks them on a narrow pitch); F7 uses regular ones (S1.2)", () => {
     const f11 = formation("f11-4-4-2");
     const { unmount } = render(<FormationPitch {...base} formation={f11} occupants={fill(f11)} />);
-    const compact = screen.getAllByRole("button");
-    expect(compact).toHaveLength(11);
-    for (const magnet of compact) expect(magnet).toHaveAttribute("data-density", "compact");
+    const dense = screen.getAllByRole("button");
+    expect(dense).toHaveLength(11);
+    for (const magnet of dense) expect(magnet).toHaveAttribute("data-density", "dense");
+    expect(document.querySelector(".formation-pitch")).toHaveAttribute("data-density", "dense");
     unmount();
 
     const f7 = formation("f7-3-2-1");

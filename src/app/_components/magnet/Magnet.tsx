@@ -14,8 +14,8 @@ type MagnetProps = {
   owed: boolean;
   goalkeeper: boolean;
   selected?: boolean;
-  /** Dense variant for crowded pitches (F11): smaller disc, still at least 44 px. */
-  compact?: boolean;
+  /** Crowded pitch (F11): the stylesheet shrinks the magnet to a 44 px disc while the pitch is narrow. */
+  dense?: boolean;
   /** Possible swap partner while another pitch magnet is selected (pulses; motion only). */
   candidate?: boolean;
   onPress?: () => void;
@@ -28,7 +28,7 @@ function describeDelta(delta: number): string {
 }
 
 /** Player magnet. The ring colour is a supporting cue: the dorsal, the label and the «PT» mark carry the role. */
-export function Magnet({ place, playerId, number, name, minutes, delta, owed, goalkeeper, selected, compact, candidate, onPress }: MagnetProps) {
+export function Magnet({ place, playerId, number, name, minutes, delta, owed, goalkeeper, selected, dense, candidate, onPress }: MagnetProps) {
   const label = [
     name,
     number === null ? "sin dorsal" : `dorsal ${number}`,
@@ -47,7 +47,7 @@ export function Magnet({ place, playerId, number, name, minutes, delta, owed, go
       data-player-id={playerId}
       data-owed={owed ? "" : undefined}
       data-gk={goalkeeper ? "" : undefined}
-      data-density={compact ? "compact" : undefined}
+      data-density={dense ? "dense" : undefined}
       data-candidate={candidate ? "" : undefined}
       aria-pressed={Boolean(selected)}
       aria-label={label}
@@ -55,9 +55,9 @@ export function Magnet({ place, playerId, number, name, minutes, delta, owed, go
     >
       <span className="magnet-disc">
         <span className="type-magnet-number">{number ?? "–"}</span>
-        <span className={compact ? "type-magnet-minutes-compact" : "type-magnet-minutes"}>{`${minutes}'`}</span>
+        <span className="magnet-minutes type-magnet-minutes">{`${minutes}'`}</span>
       </span>
-      <span className={`magnet-name ${compact ? "type-name-compact" : "type-name"}`}>{name}</span>
+      <span className="magnet-name type-name">{name}</span>
       {goalkeeper ? <span className="magnet-pt">PT</span> : null}
       <span className="magnet-delta">
         <DeltaBadge delta={delta} owed={owed} />

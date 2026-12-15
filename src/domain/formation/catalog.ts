@@ -4,7 +4,7 @@ import type { Formation, FormationSlot } from "./formation";
 
 type Row = readonly [Exclude<Position, "GK">, number];
 
-const GK_SLOT: FormationSlot = { id: "gk", role: "GK", x: 0.5, y: 0.92 };
+const GK_SLOT: FormationSlot = { id: "gk", role: "GK", x: 0.5, y: 0.94 };
 const ROW_Y: Readonly<Record<number, readonly number[]>> = {
   3: [0.68, 0.44, 0.2],
   4: [0.76, 0.58, 0.4, 0.22],

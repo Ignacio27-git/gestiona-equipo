@@ -3,20 +3,21 @@ import type { CSSProperties } from "react";
 import type { Formation, FormationSlot } from "@/domain/formation";
 import type { Position } from "@/domain/player";
 
-export type PitchDensity = "regular" | "compact";
+/** «dense» pitches get compact magnets only while the pitch is narrow (CSS container query, not decided here). */
+export type PitchDensity = "regular" | "dense";
 
 /** A row this long, or this many rows, no longer fits regular magnets on a phone-wide pitch. */
 const COMPACT_ROW_LENGTH = 4;
 const COMPACT_ROW_COUNT = 4;
 
-/** Whole-pitch density: compact when any outfield row holds four or more players or there are four outfield rows. */
+/** Whole-pitch density: dense when any outfield row holds four or more players or there are four outfield rows. */
 export function pitchDensity(formation: Formation): PitchDensity {
   const rows = new Map<number, number>();
   for (const slot of formation.slots) {
     if (slot.role !== "GK") rows.set(slot.y, (rows.get(slot.y) ?? 0) + 1);
   }
   const longest = Math.max(0, ...rows.values());
-  return longest >= COMPACT_ROW_LENGTH || rows.size >= COMPACT_ROW_COUNT ? "compact" : "regular";
+  return longest >= COMPACT_ROW_LENGTH || rows.size >= COMPACT_ROW_COUNT ? "dense" : "regular";
 }
 
 const ROLE_LABELS: Readonly<Record<Position, { short: string; name: string }>> = {

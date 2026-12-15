@@ -35,7 +35,8 @@ export function SwapBar({ firstName, secondName, disabled = false, focusOnReady 
         <span>{secondName}</span>
       </p>
 
-      <div className="grid grid-cols-2 gap-2">
+      {/* Unequal columns: «Intercambiar» is the longest label and must fit its button at 360 px. */}
+      <div className="grid grid-cols-[2fr_3fr] gap-2">
         <button type="button" className="action type-action min-h-16" data-tone="outline" onClick={onCancel}>
           <Icon name="x" />
           <span>Cancelar</span>

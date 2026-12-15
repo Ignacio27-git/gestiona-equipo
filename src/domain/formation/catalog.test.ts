@@ -104,7 +104,7 @@ describe("catalog coordinates", () => {
       name: "3-2-1",
       playersOnField: 7,
       slots: [
-        { id: "gk", role: "GK", x: 0.5, y: 0.92 },
+        { id: "gk", role: "GK", x: 0.5, y: 0.94 },
         { id: "def-1", role: "DEF", x: 0.17, y: 0.68 },
         { id: "def-2", role: "DEF", x: 0.5, y: 0.68 },
         { id: "def-3", role: "DEF", x: 0.83, y: 0.68 },
@@ -121,7 +121,7 @@ describe("catalog coordinates", () => {
       name: "4-2-3-1",
       playersOnField: 11,
       slots: [
-        { id: "gk", role: "GK", x: 0.5, y: 0.92 },
+        { id: "gk", role: "GK", x: 0.5, y: 0.94 },
         { id: "def-1", role: "DEF", x: 0.2, y: 0.76 },
         { id: "def-2", role: "DEF", x: 0.4, y: 0.76 },
         { id: "def-3", role: "DEF", x: 0.6, y: 0.76 },
@@ -167,10 +167,10 @@ describe("catalog coordinates", () => {
     const outfield = formation.slots.filter((s) => s.role !== "GK");
     const ys = (role: string) => formation.slots.filter((s) => s.role === role).map((s) => s.y);
 
-    it("puts the goalkeeper at (0.5, 0.92), lower than everyone else", () => {
+    it("puts the goalkeeper at (0.5, 0.94), lower than everyone else", () => {
       const gk = formation.slots.filter((s) => s.role === "GK");
-      expect(gk).toEqual([{ id: "gk", role: "GK", x: 0.5, y: 0.92 }]);
-      expect(Math.max(...outfield.map((s) => s.y))).toBeLessThan(0.92);
+      expect(gk).toEqual([{ id: "gk", role: "GK", x: 0.5, y: 0.94 }]);
+      expect(Math.max(...outfield.map((s) => s.y))).toBeLessThan(0.94);
     });
 
     it("orders the lines DEF below MID below FWD", () => {

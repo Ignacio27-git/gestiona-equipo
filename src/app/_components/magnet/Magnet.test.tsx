@@ -117,25 +117,24 @@ describe("Magnet", () => {
     expect(screen.getByRole("button")).not.toHaveAttribute("data-player-id");
   });
 
-  test("compact marks the magnet as dense for crowded pitches and is absent otherwise", () => {
-    const { rerender } = render(<Magnet {...base} compact />);
-    expect(screen.getByRole("button")).toHaveAttribute("data-density", "compact");
+  test("dense marks the magnet for crowded pitches and is absent otherwise", () => {
+    const { rerender } = render(<Magnet {...base} dense />);
+    expect(screen.getByRole("button")).toHaveAttribute("data-density", "dense");
 
     rerender(<Magnet {...base} />);
     expect(screen.getByRole("button")).not.toHaveAttribute("data-density");
 
-    rerender(<Magnet {...base} compact={false} />);
+    rerender(<Magnet {...base} dense={false} />);
     expect(screen.getByRole("button")).not.toHaveAttribute("data-density");
   });
 
-  test("compact swaps the minutes and name for the small type roles; the regular ones stay large", () => {
-    const { rerender } = render(<Magnet {...base} compact />);
-    expect(screen.getByText("12'")).toHaveClass("type-magnet-minutes-compact");
-    expect(screen.getByText("12'")).not.toHaveClass("type-magnet-minutes");
-    expect(screen.getByText("Álex P.")).toHaveClass("magnet-name", "type-name-compact");
+  test("minutes and name carry the hooks the narrow-pitch container query shrinks, dense or not", () => {
+    const { rerender } = render(<Magnet {...base} dense />);
+    expect(screen.getByText("12'")).toHaveClass("magnet-minutes", "type-magnet-minutes");
+    expect(screen.getByText("Álex P.")).toHaveClass("magnet-name", "type-name");
 
     rerender(<Magnet {...base} />);
-    expect(screen.getByText("12'")).toHaveClass("type-magnet-minutes");
+    expect(screen.getByText("12'")).toHaveClass("magnet-minutes", "type-magnet-minutes");
     expect(screen.getByText("Álex P.")).toHaveClass("magnet-name", "type-name");
   });
 
@@ -147,8 +146,8 @@ describe("Magnet", () => {
     expect(screen.getByRole("button")).not.toHaveAttribute("data-candidate");
   });
 
-  test("compact and candidate keep the place, player id and pressed locators unchanged", () => {
-    render(<Magnet {...base} playerId="p-9" compact candidate selected />);
+  test("dense and candidate keep the place, player id and pressed locators unchanged", () => {
+    render(<Magnet {...base} playerId="p-9" dense candidate selected />);
     const button = screen.getByRole("button");
     expect(button).toHaveAttribute("data-place", "pitch");
     expect(button).toHaveAttribute("data-player-id", "p-9");

@@ -33,17 +33,17 @@ type FormationPitchProps = {
 const SWAP_HINT = "Toca a otro jugador del campo para intercambiarlos, o al mismo para cancelar.";
 
 /**
- * Presentational pitch: one magnet per slot at the slot's x/y on a fixed-aspect field, regular or compact by
- * formation. Empty slots show their role and are not press targets yet (moving to a free slot comes with 2.3).
+ * Presentational pitch: one magnet per slot at the slot's x/y on a fixed-aspect field, regular or dense by
+ * formation (a dense pitch shrinks its magnets only while it is narrow, by container query). Empty slots show their role and are not press targets yet (moving to a free slot comes with 2.3).
  * Motion is CSS only (slot transitions and the candidate pulse), so reduced motion switches it off globally.
  */
 export function FormationPitch({ formation, occupants, selected, candidates, draggingId, label, onPress }: FormationPitchProps) {
-  const compact = pitchDensity(formation) === "compact";
+  const dense = pitchDensity(formation) === "dense";
   const slots = new Map(formation.slots.map((slot) => [slot.id, slot]));
   const taken = new Set(occupants.map((occupant) => occupant.slotId));
 
   return (
-    <div className="formation-pitch pitch" data-density={compact ? "compact" : "regular"}>
+    <div className="formation-pitch pitch" data-density={dense ? "dense" : "regular"}>
       <ul className="formation-slots" aria-label={label}>
         {occupants.map(({ slotId, player }) => {
           const slot = slots.get(slotId);
@@ -67,7 +67,7 @@ export function FormationPitch({ formation, occupants, selected, candidates, dra
                 goalkeeper={player.goalkeeper}
                 selected={selected.has(player.id)}
                 candidate={candidates.has(player.id)}
-                compact={compact}
+                dense={dense}
                 onPress={() => onPress?.(player.id)}
               />
             </li>

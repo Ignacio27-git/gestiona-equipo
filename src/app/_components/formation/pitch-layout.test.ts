@@ -13,23 +13,23 @@ const byId = (id: string): Formation => {
 
 describe("pitchDensity", () => {
   test.each(["f11-4-4-2", "f11-4-2-3-1", "f11-3-5-2", "f11-5-3-2", "f11-3-6-1", "f11-3-4-3"])(
-    "%s is compact: a row of four or more players",
+    "%s is dense: a row of four or more players",
     (id) => {
-      expect(pitchDensity(byId(id))).toBe("compact");
+      expect(pitchDensity(byId(id))).toBe("dense");
     },
   );
 
-  test("every F11 formation is compact", () => {
+  test("every F11 formation is dense", () => {
     const f11 = formationsFor(11);
     expect(f11).toHaveLength(9);
-    for (const formation of f11) expect(pitchDensity(formation)).toBe("compact");
+    for (const formation of f11) expect(pitchDensity(formation)).toBe("dense");
   });
 
   test.each(["f7-3-2-1", "f7-2-2-2", "f8-3-3-1", "f8-3-1-3"])("%s stays regular: three rows of at most three", (id) => {
     expect(pitchDensity(byId(id))).toBe("regular");
   });
 
-  test("four outfield rows make a pitch compact even when no row has four players", () => {
+  test("four outfield rows make a pitch dense even when no row has four players", () => {
     const fourRows: Formation = {
       id: "x",
       name: "x",
@@ -42,7 +42,7 @@ describe("pitchDensity", () => {
         { id: "fwd-1", role: "FWD", x: 0.5, y: 0.22 },
       ],
     };
-    expect(pitchDensity(fourRows)).toBe("compact");
+    expect(pitchDensity(fourRows)).toBe("dense");
   });
 });
 
@@ -61,7 +61,7 @@ describe("role labels", () => {
 describe("slotStyle", () => {
   test("exposes the slot coordinates as unitless custom properties (y = 1 is the own goal)", () => {
     const slots = byId("f7-3-2-1").slots;
-    expect(slots.map((slot) => slotStyle(slot))).toContainEqual({ "--slot-x": 0.5, "--slot-y": 0.92 });
+    expect(slots.map((slot) => slotStyle(slot))).toContainEqual({ "--slot-x": 0.5, "--slot-y": 0.94 });
     expect(slotStyle(slots.find((slot) => slot.id === "fwd-1") as Formation["slots"][number])).toEqual({
       "--slot-x": 0.5,
       "--slot-y": 0.2,

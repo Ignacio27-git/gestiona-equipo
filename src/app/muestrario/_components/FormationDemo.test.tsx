@@ -28,11 +28,11 @@ describe("FormationDemo", () => {
     expect(within(screen.getByRole("combobox", { name: "Formación" })).getAllByRole("option")).toHaveLength(formations);
   });
 
-  test("F11 magnets are compact, F7 magnets are regular", () => {
+  test("F11 magnets are dense (compact only on a narrow pitch), F7 magnets are regular", () => {
     render(<FormationDemo />);
     for (const element of pitchMagnets()) expect(element).not.toHaveAttribute("data-density");
     fireEvent.click(screen.getByRole("button", { name: "Fútbol 11" }));
-    for (const element of pitchMagnets()) expect(element).toHaveAttribute("data-density", "compact");
+    for (const element of pitchMagnets()) expect(element).toHaveAttribute("data-density", "dense");
   });
 
   test("changing the formation re-slots the same players by slot index (S10.1)", () => {

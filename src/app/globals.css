@@ -171,18 +171,6 @@
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
-/* Compact magnet (F11): small text, held to the 4.5:1 pair of on-magnet on magnet (the large-text exception does not apply). */
-@utility type-magnet-minutes-compact {
-  font-size: 13px;
-  font-weight: 800;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-@utility type-name-compact {
-  font-size: 11px;
-  font-weight: 650;
-  line-height: 1.1;
-}
 @utility type-title {
   font-size: 17px;
   font-weight: 800;
@@ -454,14 +442,6 @@
       var(--lift);
   }
 
-  /* Compact magnet for crowded pitches (F11): 44px disc, never below the 44px touch target. */
-  .magnet[data-place][data-density="compact"] {
-    --magnet-size: 44px;
-    --magnet-number-size: 20px;
-    gap: 2px;
-    width: 48px;
-  }
-
   /* Formation pitch (D.4): slots sit at x/y of the catalog, scaled by the slot layer's container size. */
   .formation-pitch {
     position: relative;
@@ -476,7 +456,7 @@
     margin: 0;
     padding: 0;
     list-style: none;
-    container-type: size;
+    container: pitch / size;
   }
   .formation-slot {
     position: absolute;
@@ -501,9 +481,41 @@
     font-weight: 700;
     letter-spacing: 0.06em;
   }
-  .formation-pitch[data-density="compact"] .formation-slot-empty {
-    width: 44px;
-    height: 44px;
+  /*
+   * Compact magnets for dense formations (F11) on a narrow pitch: layout-driven by the pitch's own width, so a
+   * phone gets 44px discs and a wide pitch (about 480px of slots and up) keeps the regular magnet. The 44px disc is
+   * never below the touch target. The delta badge sits beside the disc, clear of the dorsal and minutes; the owed
+   * ring is tighter (3px offset plus 3px line) and the gap to the name matches it, so the ring never reaches the name.
+   */
+  @container pitch (max-width: 479px) {
+    .magnet[data-place][data-density="dense"] {
+      --magnet-size: 44px;
+      --magnet-number-size: 20px;
+      gap: 6px;
+      width: 48px;
+    }
+    .magnet[data-place][data-density="dense"] .magnet-minutes {
+      font-size: 13px;
+    }
+    .magnet[data-place][data-density="dense"] .magnet-name {
+      font-size: 11px;
+    }
+    .magnet[data-place][data-density="dense"] .magnet-delta {
+      top: -8px;
+      right: auto;
+      left: 38px;
+    }
+    .magnet[data-place][data-density="dense"] .magnet-pt {
+      top: -8px;
+      left: -16px;
+    }
+    .magnet[data-place][data-density="dense"][data-owed] .magnet-disc {
+      outline-offset: 3px;
+    }
+    .formation-pitch[data-density="dense"] .formation-slot-empty {
+      width: 44px;
+      height: 44px;
+    }
   }
   /* Candidate pulse: transform only, no colour, so the One Accent Rule holds. Reduced motion turns it off globally. */
   .magnet[data-candidate] .magnet-disc {

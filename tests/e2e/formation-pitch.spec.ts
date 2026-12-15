@@ -15,7 +15,11 @@ const FORMATS = [7, 8, 11] as const;
 // Screenshots are evidence for docs/design/evidence: written only when asked.
 const EVIDENCE_DIR = path.join(__dirname, "..", "..", "docs", "design", "evidence");
 async function shot(target: Locator, name: string) {
-  if (process.env.E2E_EVIDENCE) await target.screenshot({ path: path.join(EVIDENCE_DIR, `${name}.png`) });
+  // Slots slide for 220 ms and the selected magnet lifts for 160 ms: shoot once they settle.
+  if (process.env.E2E_EVIDENCE) {
+    await target.page().waitForTimeout(350);
+    await target.screenshot({ path: path.join(EVIDENCE_DIR, `${name}.png`) });
+  }
 }
 
 const demo = (page: Page) => page.getByRole("group", { name: "Formato" }).locator("..");
@@ -88,6 +92,38 @@ async function checkLayout(page: Page, label: string, minSize: number) {
   expect(scrollWidth, `${label} overflow`).toBeLessThanOrEqual(clientWidth);
 }
 
+/** Compact magnets (dense pitch, narrow): the badge stays off the dorsal and minutes; the owed ring stays off the name. */
+async function checkCompactDetails(page: Page, label: string) {
+  const total = await magnets(page).count();
+  let owedSeen = 0;
+  for (let i = 0; i < total; i++) {
+    const item = magnets(page).nth(i);
+    const id = (await item.getAttribute("data-player-id")) ?? String(i);
+    const disc = await boxOf(item.locator(".magnet-disc"));
+    expect(Math.round(disc.width), `${label} ${id} compact disc`).toBe(44);
+    for (const mark of [".magnet-delta", ".magnet-pt"]) {
+      if ((await item.locator(mark).count()) === 0) continue;
+      const badge = await boxOf(item.locator(mark));
+      for (const part of [".type-magnet-number", ".magnet-minutes"]) {
+        const text = await boxOf(item.locator(part));
+        const overlaps = badge.x < text.x + text.width && text.x < badge.x + badge.width && badge.y < text.y + text.height && text.y < badge.y + badge.height;
+        expect(overlaps, `${label} ${id}: ${mark} covers ${part}`).toBe(false);
+      }
+    }
+    if ((await item.getAttribute("data-owed")) !== null) {
+      owedSeen++;
+      const ring = await item.locator(".magnet-disc").evaluate((el) => {
+        const style = getComputedStyle(el);
+        return { offset: Number.parseFloat(style.outlineOffset), width: Number.parseFloat(style.outlineWidth), style: style.outlineStyle };
+      });
+      expect(ring.style, `${label} ${id} owed ring`).toBe("dashed");
+      const name = await boxOf(item.locator(".magnet-name"));
+      expect(name.y, `${label} ${id}: owed ring touches the name`).toBeGreaterThanOrEqual(disc.y + disc.height + ring.offset + ring.width);
+    }
+  }
+  return owedSeen;
+}
+
 async function formationIds(page: Page): Promise<string[]> {
   return page.getByRole("combobox", { name: "Formación" }).locator("option").evaluateAll((options) => options.map((o) => (o as HTMLOptionElement).value));
 }
@@ -104,10 +140,43 @@ for (const size of VIEWPORTS) {
           expect(ids.length, `formations for F${format}`).toBeGreaterThan(0);
           for (const id of ids) {
             await select.selectOption(id);
-            const compact = (await pitch(page).getAttribute("data-density")) === "compact";
-            expect(compact, `${id} density`).toBe(format === 11);
+            await expect(pitch(page), `${id} density`).toHaveAttribute("data-density", format === 11 ? "dense" : "regular");
+            // Dense formations shrink only while the pitch is narrow: compact at 360/390, regular magnets at 1440.
+            const compact = format === 11 && size.width < 1440;
             await checkLayout(page, id, compact ? 44 : 64);
+            if (compact) await checkCompactDetails(page, id);
+            else expect(Math.round((await boxOf(magnets(page).first().locator(".magnet-disc"))).width), `${id} regular disc`).toBeGreaterThanOrEqual(58);
           }
+        }
+      });
+
+      if (size.width < 1440) {
+        test("the compact F11 pitch has owed magnets, and their ring stays off the name", async ({ page }) => {
+          await open(page, theme, size);
+          await chooseFormat(page, 11);
+          await page.waitForTimeout(350);
+          expect(await checkCompactDetails(page, "f11"), "owed magnets in the demo").toBeGreaterThan(0);
+        });
+      }
+
+      test("the swap bar labels fit their buttons", async ({ page }) => {
+        await open(page, theme, size);
+        await magnet(page, "d2").click();
+        await magnet(page, "d3").click();
+        await expect(swapBar(page)).toBeVisible();
+        for (const name of ["Cancelar", "Intercambiar"]) {
+          const button = swapBar(page).getByRole("button", { name });
+          const box = await boxOf(button);
+          expect(box.height, `${name} target height`).toBeGreaterThanOrEqual(44);
+          const fit = await button.evaluate((el) => {
+            const label = el.querySelector("span") as HTMLElement;
+            const r = label.getBoundingClientRect();
+            const b = el.getBoundingClientRect();
+            return { scroll: el.scrollWidth, client: el.clientWidth, left: r.left - b.left, right: b.right - r.right };
+          });
+          expect(fit.scroll, `${name} button scrollWidth`).toBeLessThanOrEqual(fit.client);
+          expect(fit.left, `${name} label left gap`).toBeGreaterThanOrEqual(4);
+          expect(fit.right, `${name} label right gap`).toBeGreaterThanOrEqual(4);
         }
       });
 
@@ -287,7 +356,7 @@ test.describe("pitch evidence", () => {
         await shot(demo(page), `d4-f8-${size.width}-${theme}`);
         await chooseFormat(page, 11);
         await shot(demo(page), `d4-f11-${size.width}-${theme}`);
-        await expect(pitch(page)).toHaveAttribute("data-density", "compact");
+        await expect(pitch(page)).toHaveAttribute("data-density", "dense");
         if (size.width === 390) {
           await magnet(page, "d2").click();
           await shot(demo(page), `d4-select-${size.width}-${theme}`);
