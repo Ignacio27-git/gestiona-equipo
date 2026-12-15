@@ -392,6 +392,9 @@ Al terminar esta fase un entrenador puede gestionar su equipo, registrar un part
 con conexión y compartir el informe de minutos. Antes de cargar datos reales de menores en
 producción tienen que estar hechos el acceso con RLS (1.5) y las copias de seguridad (1.11).
 
+Antes de cerrar la fase se hace el paso D.3 de `docs/DESIGN-ROADMAP.md` (paleta deportiva), en el PR
+`-closeout` de la Fase 1 (rama `feature-1-core-closeout`).
+
 ## [x] 1.1 · Equipo, formato y reglas de cambios
 
 **Objetivo.** Modelo puro del equipo con su formato de partido y sus reglas de cambios
@@ -1304,3 +1307,4 @@ completa, incluidos Revisar y Prompt de arranque.
 | 2026-12-14 | 1.11 | `SUPABASE_SECRET_KEY` faltaba en Vercel desde el paso 1.5; se añade ahora, solo en Producción y como sensible. | Las pantallas de administración la necesitan en producción; no se había notado porque hasta ahora solo se probaban en local. |
 | 2026-12-14 | 1.11 | Las tareas del ensayo inicial 3.5 y 5.5 se fundieron en la primera ejecución en `main` (copia n.º 2 correcta con escritura de actividad). | Consecuencia de la desviación anterior que movió el ensayo tras la fusión; no hizo falta `skip_keepalive`. |
 | 2026-12-15 | 1.11 | El ensayo (b) se hizo en su variante local (copia y clave reales restauradas en el Supabase local) y no en un proyecto temporal alojado. Queda **sin probar la restauración completa** (`roles.sql`, `schema.sql` y `data.sql`) en un proyecto alojado vacío: hacerla antes de cargar datos reales de menores. Solo se probó la clave principal. | El plan Free solo admite dos proyectos activos y el usuario no pausa su otro proyecto, que está en uso. La copia solo contenía la cuenta del administrador, sin datos de menores. |
+| 2026-12-15 | Fase 1 | La Fase 1 no se cierra tras el paso 1.11: antes se hace el paso D.3 (paleta deportiva) de `docs/DESIGN-ROADMAP.md`, dentro del PR `-closeout` de la fase. | Decisión del usuario: los colores actuales no pegan con la app ni parecen deportivos. |

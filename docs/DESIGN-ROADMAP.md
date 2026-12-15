@@ -133,6 +133,49 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
+## [ ] D.3 · Paleta deportiva
+
+**Objetivo.** Sustituir la paleta de D.1 y D.2 por una con aire deportivo, que pegue con la app, sin cambiar la dirección «Pizarra táctica» (D-29), la tipografía ni la maquetación.
+
+**Cambio SDD.** `sporty-palette`
+
+**Entregables.**
+- Varias paletas alternativas, con `impeccable`, para que elija el usuario, cada una con tema claro y oscuro.
+- La elegida en `DESIGN.md` (y `.impeccable/design.json`) con su justificación, y en los tokens de `src/app/globals.css`.
+- Contraste AA comprobado en los dos temas: las pruebas de contraste de `src/app/_design/` actualizadas y en verde.
+- El significado de los colores se mantiene: «necesita minutos» con su color reservado y su señal que no depende del color; foco visible; `theme-color` de los dos temas.
+- Comprobación con el MCP de Playwright en tema claro y oscuro, a 390 y 1440 px, del muestrario y de las pantallas reales (equipos, plantilla, partido en vivo, informe), con capturas en `docs/design/evidence/d3-*.png`.
+
+**Depende de.** D.2, 1.10. Se hace antes de cerrar la Fase 1 y entra en el PR `-closeout` de la Fase 1 (rama `feature-1-core-closeout`).
+
+**Revisar.**
+- Abrir la app en el móvil, a pleno sol si es posible, y comprobar que se lee el partido en vivo (reloj, minutos, «necesita minutos»).
+- Cambiar entre tema claro y oscuro en el muestrario y en las pantallas reales.
+- Comparar las capturas `d3-*` con las de `d2-*` y confirmar que la paleta elegida es la que escogí.
+- Ejecutar `pnpm test` y ver en verde las pruebas de contraste.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new sporty-palette
+Paso D.3 de docs/DESIGN-ROADMAP.md: paleta deportiva. Lee antes los documentos de «Antes de empezar» de CLAUDE.md,
+y también PRODUCT.md, DESIGN.md, las Notas de D.1 y D.2 y D-29 y D-30 de docs/DECISIONS.md.
+Trabaja en la rama feature-1-core-closeout: entra en el PR -closeout de la Fase 1, que sigue abierto.
+Usa la skill impeccable. Motivo: el diseño gusta, pero los colores no pegan con la app y no parecen deportivos.
+Alcance: solo la paleta (tema claro y oscuro). Se mantienen la dirección «Pizarra táctica», la tipografía, la
+maquetación, el color reservado para «necesita minutos» con su señal que no depende del color y el contraste AA.
+Antes de nada, propónme varias paletas alternativas (con muestras en las pantallas reales) para que elija yo.
+Entregables: la paleta elegida en DESIGN.md, .impeccable/design.json y los tokens de src/app/globals.css; las
+pruebas de contraste actualizadas y en verde; y comprobación con el MCP de Playwright en claro y oscuro a 390 y
+1440 px del muestrario y de las pantallas reales, con capturas en docs/design/evidence/d3-*.png.
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+
+---
+
 ## Interfaz del paso 1.6 · Equipo y plantilla
 
 Primera interfaz de gestión, construida con el sistema de D.2 (cambio SDD `team-management`, un PR con `size:exception`). Decisiones: D-36 (y D-24 cerrada). Aquí solo se anota lo visual.
@@ -268,3 +311,4 @@ Botones del informe en la consola y en la página del partido, y el PDF (cambio 
 | 2026-12-14 | 1.10 | La página del partido no tiene marcador, así que el informe va en una sección propia bajo la cabecera, con el resultado en una línea, y no «bajo el marcador». | El diseño suponía un marcador que esa página nunca tuvo; se mantuvo la intención (el informe sigue lo primero que se ve en el partido terminado). |
 | 2026-12-14 | 1.10 | La comprobación con el MCP de Playwright no se pudo hacer desde la ejecución del agente. Se usaron las pruebas de diseño del e2e a 360 y 390 px y las capturas revisadas una a una; el PDF solo se comprobó por contenido. | Herramienta externa fuera del control del cambio (como en los pasos 1.8 y 1.9). La pasada con el MCP la hizo después el orquestador (capturas y PDF dibujado con pdf.js). Pendiente: abrir el PDF en el móvil. |
 | 2026-12-14 | 1.10 | `ReportButton` no usa iconos y no sigue la lista de D.2; se añade como componente de pantalla. | D.2 no tiene iconos de compartir ni descargar y no se justificaba ampliar el conjunto por dos botones con etiqueta clara. |
+| 2026-12-15 | D.3 | Se añade el paso D.3 (paleta deportiva) antes de cerrar la Fase 1. Entra en el PR `-closeout` de la Fase 1, no en la rama de la Fase D. | Al usuario le gusta el diseño, pero no los colores: no pegan con la app ni parecen deportivos. Así se revisan antes de cerrar la fase. |
