@@ -83,7 +83,7 @@ export function LateGoalForm({ groups, periods, state, warnings, disabled, onCha
           <p className="type-body font-bold">{summary}</p>
           <p className="type-body text-ink-2">{`Periodo ${state.period}, minuto ${state.minute.trim()}`}</p>
           {warnings.length > 0 ? (
-            <ul role="status" className="flex flex-col gap-1 border-l-4 border-marker pl-3">
+            <ul role="status" className="flex flex-col gap-1 border-l-4 border-line-strong pl-3">
               {warnings.map((warning, index) => (
                 <li key={`${warning.code}-${index}`} className="type-body">
                   {warningMessage(warning)}

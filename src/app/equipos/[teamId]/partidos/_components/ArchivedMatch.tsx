@@ -10,7 +10,7 @@ type ArchivedMatchProps = { teamId: string; match: Match; kitName: string | null
 export function ArchivedMatch({ teamId, match, kitName }: ArchivedMatchProps) {
   return (
     <div className="flex flex-col gap-4">
-      <p className="type-body border-l-4 border-marker bg-board-2 px-3 py-2">Este partido está archivado. Recupéralo para poder editarlo.</p>
+      <p className="type-body border-l-4 border-line-strong bg-board-2 px-3 py-2">Este partido está archivado. Recupéralo para poder editarlo.</p>
       <ul aria-label="Datos del partido" className="flex flex-col gap-2 rounded-lg border-2 border-line-strong bg-board p-3">
         <li className="type-body">{kickoffLabel(match)}</li>
         <li className="type-label">{match.isHome ? "Local" : "Visitante"}</li>

@@ -35,7 +35,7 @@ export default async function CoachPage({ params, searchParams }: PageProps<"/ad
       <FormMessage error={errorForCode(error)} notice={noticeForCode(aviso)} />
 
       {account.isAdmin ? (
-        <p className="type-body border-l-4 border-marker bg-board-2 px-3 py-2">
+        <p className="type-body border-l-4 border-line-strong bg-board-2 px-3 py-2">
           Las cuentas de administrador no se pueden cambiar desde aquí.
         </p>
       ) : (

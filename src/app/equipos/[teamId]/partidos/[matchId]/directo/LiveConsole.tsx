@@ -378,7 +378,7 @@ export function LiveConsole({ teamId, matchId, ownName, opponent, isHome, format
           </h2>
           <ul className="flex flex-col gap-1">
             {view.warnings.map((warning, index) => (
-              <li key={`${warning.eventId}-${warning.code}-${index}`} className="type-body border-l-4 border-marker pl-3">
+              <li key={`${warning.eventId}-${warning.code}-${index}`} className="type-body border-l-4 border-line-strong pl-3">
                 {warningMessage(warning)}
               </li>
             ))}

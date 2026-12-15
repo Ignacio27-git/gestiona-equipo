@@ -29,7 +29,7 @@ export function CorrectionList({ entries, disabled, onVoid }: CorrectionListProp
               <span data-description className={entry.voided ? "line-through" : undefined}>
                 {label}
               </span>
-              {entry.voided ? <span className="type-label ml-2 border-l-4 border-marker pl-2 font-bold">Anulado</span> : null}
+              {entry.voided ? <span className="type-label ml-2 border-l-4 border-line-strong pl-2 font-bold">Anulado</span> : null}
             </p>
             {/* shrink-0: a long description must wrap, never squeeze the button (its label was clipped at 360px) */}
             {restore ? (

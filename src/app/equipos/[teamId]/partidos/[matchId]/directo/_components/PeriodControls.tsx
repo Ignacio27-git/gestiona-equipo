@@ -70,7 +70,7 @@ export function PeriodControls({ next, period, canUndo, disabled, onStart, onEnd
       {next === "ended" ? <p className="type-title text-center">Partido terminado</p> : null}
 
       {canUndo ? (
-        <div role="status" className="flex items-center justify-between gap-3 rounded-md border-l-4 border-marker bg-board-2 px-3 py-2">
+        <div role="status" className="flex items-center justify-between gap-3 rounded-md border-l-4 border-line-strong bg-board-2 px-3 py-2">
           <span className="type-body font-bold">{`Periodo ${period} terminado.`}</span>
           <ActionButton tone="outline" label="Deshacer" hug disabled={disabled} onPress={onUndo} />
         </div>

@@ -114,7 +114,7 @@ export function LineupEditor({ teamId, matchId, format, candidates, initial }: L
       {starters.length === 0 ? (
         <p className="type-body">Elige al menos un titular.</p>
       ) : starters.length !== format.playersOnField ? (
-        <p role="status" className="type-body border-l-4 border-marker bg-board-2 px-3 py-2">
+        <p role="status" className="type-body border-l-4 border-line-strong bg-board-2 px-3 py-2">
           {`El formato pide ${format.playersOnField} titulares. Puedes guardar igualmente.`}
         </p>
       ) : null}

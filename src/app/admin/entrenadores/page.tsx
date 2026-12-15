@@ -20,7 +20,7 @@ export default async function CoachesPage({ searchParams }: PageProps<"/admin/en
       <FormMessage notice={noticeForCode(aviso)} />
       <LinkButton href="/admin/entrenadores/nuevo" tone="primary" label="Nuevo entrenador" />
       {result.value.length === 0 ? (
-        <section className="flex flex-col gap-1 border-l-4 border-marker bg-board-2 px-4 py-3">
+        <section className="flex flex-col gap-1 border-l-4 border-line-strong bg-board-2 px-4 py-3">
           <h2 className="type-title">Todavía no hay entrenadores</h2>
           <p className="type-body text-ink-2">Crea la primera cuenta con el botón de arriba.</p>
         </section>

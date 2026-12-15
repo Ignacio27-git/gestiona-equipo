@@ -14,7 +14,7 @@ export function FormMessage({ error, notice }: FormMessageProps) {
   }
   if (notice) {
     return (
-      <p role="status" className="type-body border-l-4 border-marker bg-board-2 px-3 py-2">
+      <p role="status" className="type-body border-l-4 border-line-strong bg-board-2 px-3 py-2">
         {notice}
       </p>
     );
