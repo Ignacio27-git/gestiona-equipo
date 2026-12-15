@@ -942,7 +942,7 @@ hacer un cambio (D-43). Los minutos y el marcador no cambian: siguen derivándos
 El paso D.4 de `docs/DESIGN-ROADMAP.md` (campo por formación) se hace en esta rama, después del
 2.1 y antes de la interfaz del 2.3, como D.1 y D.2 antes del paso 1.6.
 
-## [ ] 2.1 · Formaciones
+## [x] 2.1 · Formaciones
 
 **Objetivo.** Catálogo de formaciones predefinidas por formato en el dominio puro (D-04, D-43).
 
@@ -982,7 +982,7 @@ Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
 ```
 
-**Notas:** 2026-12-15 · Implementado en `feature-2-tactics` (cambio SDD `formations`, un único PR con `size:exception`); pendiente de la verificación y del archivo del cambio, por eso el paso sigue sin marcar.
+**Notas:** 2026-12-15 · Implementado en `feature-2-tactics` (cambio SDD `formations`, un único PR con `size:exception`).
 - Construido: `src/domain/formation/` (TypeScript puro, D-04) con `formation.ts` (`Formation`, `FormationSlot`, `validateFormation`), `catalog.ts` (`FORMATIONS`, `formationsFor`, `defaultFormationFor`), `suggest.ts` (`suggestedSlots`) y `index.ts` como entrada pública. `FieldPath` gana `slots`, `slots.id`, `slots.role`, `slots.x` y `slots.y`, sin códigos de error nuevos.
 - Catálogo (17 formaciones, en este orden; la primera de cada formato es la inicial, sin campo extra): F7 3-2-1, 2-3-1, 3-1-2, 2-2-2; F8 3-3-1, 3-2-2, 2-3-2, 3-1-3; F11 4-4-2, 4-3-3, 4-2-3-1, 3-5-2, 3-6-1, 3-4-3, 5-3-2, 5-4-1, 5-2-3.
 - Los identificadores son estables y solo se añaden: la formación es `f{jugadores}-{líneas}` (por ejemplo `f7-3-2-1`) y el hueco, `gk` y `def-N`, `mid-N`, `fwd-N` numerados desde 1 de izquierda a derecha (en el 4-2-3-1, `mid-1` y `mid-2` son la banda baja y `mid-3` a `mid-5`, la alta). El paso siguiente que guarde formaciones persistirá el par (formación, hueco). Un test con la lista literal de ids falla si se renombra o quita alguno.
@@ -991,6 +991,9 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - `suggestedSlots` nunca rechaza: la posición del jugador (D-08) solo ordena la sugerencia; si no queda hueco libre de su rol devuelve todos los libres, y solo es vacío si no queda ninguno.
 - Tamaño: unas 760 líneas con los documentos (la previsión era de 750 a 1.000), en un solo PR con un commit por unidad de trabajo; se pidió `size:exception` por precaución, autorizada de antemano en «Cómo trabajamos» y anotada en el registro de desviaciones.
 - Documentos actualizados: `docs/ROADMAP.md` (estas Notas, el paso nuevo 2.2 y la renumeración), `docs/DESIGN-ROADMAP.md` (referencias vivas de D.4), `docs/DECISIONS.md` (nota en D-43) y `docs/ARCHITECTURE.md` (mapa de carpetas y sección «Formaciones»).
+- Verificación final (2026-12-15, `sdd-verify` sobre `formations`): PASS con avisos, sin críticos; `pnpm lint` y `pnpm typecheck` limpios, `pnpm test` 2773 en verde.
+- Avisos: evidencia RED→GREEN en prosa y RED de «módulo no encontrado» en las unidades 2–4.
+- Cambio SDD `formations` archivado el 2026-12-15.
 
 ---
 
