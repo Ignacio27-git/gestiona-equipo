@@ -77,6 +77,17 @@ describe("saveTeamSettings", () => {
     expect((await team.load(teamId))?.name).toBe("Benjamín");
   });
 
+  it.each([9, Number.NaN])("refuses %s players on the field as a field error and persists nothing", async (playersOnField) => {
+    const { deps, teamId, team } = await setup();
+
+    const result = await saveTeamSettings(deps, admin, { teamId, name: "Alevín", format: { ...format, playersOnField } });
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toMatchObject({ kind: "invalid", issues: [{ field: "playersOnField" }] });
+    expect((await team.load(teamId))?.name).toBe("Benjamín");
+  });
+
   it("aggregates a missing name with a missing format", async () => {
     const { deps, teamId } = await setup();
 

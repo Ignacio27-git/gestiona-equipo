@@ -1,17 +1,16 @@
 import { saveFormatAction } from "@/app/equipos/[teamId]/actions";
 import { ActionButton } from "@/app/_components/action-button/ActionButton";
+import { ChoiceField } from "@/app/_components/choice-field/ChoiceField";
 import { LimitField } from "@/app/_components/limit-field/LimitField";
 import { NumberField } from "@/app/_components/number-field/NumberField";
 import { SwitchField } from "@/app/_components/switch-field/SwitchField";
 import { TextField } from "@/app/_components/text-field/TextField";
 import type { TeamDetails } from "@/application/team/ports";
-import { FORMAT_BOUNDS } from "@/application/team/presentation";
+import { playersOnFieldOptions } from "@/application/access/format-options";
 
 export const FORMAT_NOTE = "Los partidos ya creados conservan el formato con el que se crearon.";
 
 type FormatFormProps = { team: Pick<TeamDetails, "id" | "name" | "format"> };
-
-const range = ({ min, max }: { min: number; max: number }) => `Entre ${min} y ${max}.`;
 
 /** Name, numbers and substitution rules of one team (club admin only; the page and the action enforce it). */
 export function FormatForm({ team }: FormatFormProps) {
@@ -21,11 +20,10 @@ export function FormatForm({ team }: FormatFormProps) {
     <form action={saveFormatAction} className="flex flex-col gap-4">
       <input type="hidden" name="teamId" value={team.id} />
       <TextField label="Nombre del equipo" name="name" autoComplete="off" required defaultValue={team.name} />
-      <NumberField
-        label="Jugadores en el campo"
+      <ChoiceField
+        legend="Jugadores en el campo"
         name="playersOnField"
-        required
-        hint={range(FORMAT_BOUNDS.playersOnField)}
+        options={playersOnFieldOptions().map(({ value, label }) => ({ id: String(value), label }))}
         defaultValue={String(format.playersOnField)}
       />
       <div className="grid grid-cols-2 gap-3">
