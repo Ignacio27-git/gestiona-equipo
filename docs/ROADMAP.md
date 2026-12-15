@@ -409,7 +409,7 @@ El PR `-closeout` de la Fase 1 lleva también la planificación de la nueva Fase
 **Cambio SDD.** `team-domain`
 
 **Entregables.**
-- Formato (jugadores en el campo, periodos, duración) con sugerencias F7, F8 y F11, validado con límites (1–11 jugadores, 1–4 periodos, 1–60 minutos).
+- Formato (jugadores en el campo, periodos, duración) con sugerencias F7, F8 y F11, validado con límites (1–11 jugadores, 1–4 periodos, 1–60 minutos; los jugadores en el campo pasan a ser solo 7, 8 u 11 en el paso 2.2).
 - Reglas de cambios (reentrada, máximo) con sus valores por defecto; el límite puede ser ilimitado, un máximo o «sin fijar».
 - Equipo con nombre (máximo 60 caracteres) y formato explícito, sin formato por defecto; renombrar y cambiar el formato devuelven un equipo nuevo.
 - `resolveMatchFormat`: instantánea del formato de un partido (formato del equipo más cambios puntuales) para que el paso 1.7 la guarde.
@@ -1006,8 +1006,8 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 **Entregables.**
 - `validateMatchFormat` solo acepta 7, 8 u 11 jugadores en el campo (hoy admite de 1 a 11, `FORMAT_BOUNDS`); el resto se rechaza con un error de campo y sin lanzar.
 - Los presets F7, F8 y F11 no cambian; el formato de un partido se sigue congelando con `resolveMatchFormat` (D-31, D-37).
-- Los formularios del equipo y del partido ofrecen solo esas tres opciones para los jugadores en el campo.
-- Qué pasa con un equipo o un partido ya guardado con otro número de jugadores se pregunta al usuario en el paso: decisión de producto abierta.
+- El formulario del equipo ofrece solo esas tres opciones (tres botones de opción) para los jugadores en el campo; el formulario del partido ya no ofrece ese campo y el partido toma siempre el número del equipo (periodos y minutos por periodo siguen siendo modificables por partido).
+- Qué pasa con un equipo o un partido ya guardado con otro número de jugadores: se decidió con el usuario el 2026-12-15 (lectura estricta, sin migración ni restricción en la base de datos).
 - Enmienda de D-09 en `docs/DECISIONS.md`: los jugadores en el campo ya no son libres, y los valores predefinidos dejan de ser solo sugerencias para ese campo.
 - TypeScript puro en el dominio (D-04), con Strict TDD. Los minutos y el marcador no cambian.
 
@@ -1017,6 +1017,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - Ejecutar `pnpm test` y ver en verde los tests del formato con 7, 8 y 11 y con valores rechazados (por ejemplo 6, 9 y 12).
 - En el móvil, abrir el formulario del equipo y comprobar que solo ofrece 7, 8 u 11 jugadores en el campo.
 - Abrir un partido ya guardado y comprobar que se ve y se calcula como antes.
+- Abrir el formulario del partido y comprobar que ya no ofrece los jugadores en el campo.
 
 **Prompt de arranque.**
 
@@ -1028,16 +1029,22 @@ Trabaja en la rama de la Fase 2: feature-2-tactics.
 Objetivo: limitar los jugadores en el campo del formato del equipo y del partido a 7, 8 u 11 (D-43)
 y enmendar D-09.
 Entregables: validateMatchFormat solo acepta 7, 8 u 11 jugadores en el campo y rechaza el resto con
-un error de campo; los presets y resolveMatchFormat no cambian (D-31, D-37); los formularios del
-equipo y del partido ofrecen solo esas tres opciones; enmienda de D-09 en docs/DECISIONS.md. Los
-minutos y el marcador no cambian. TypeScript puro en el dominio (D-04); Strict TDD.
+un error de campo; los presets y resolveMatchFormat no cambian (D-31, D-37); el formulario del
+equipo ofrece solo esas tres opciones y el del partido ya no ofrece el campo (el partido toma el
+número del equipo); enmienda de D-09 en docs/DECISIONS.md. Los minutos y el marcador no cambian.
+TypeScript puro en el dominio (D-04); Strict TDD.
 Antes de la propuesta, pregúntame qué hacer con un equipo o un partido ya guardado con otro número
 de jugadores: es una decisión de producto abierta y no la decides tú.
 Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
 ```
 
-**Notas:**
+**Notas:** 2026-12-15 · Implementado en `feature-2-tactics` (cambio SDD `match-format-limits`, un único PR con un commit por unidad de trabajo). Enmienda de D-09 y notas en D-31 y D-37. El paso sigue sin cerrar: no se marca `[x]` hasta archivar el cambio.
+- Decisiones del usuario (2026-12-15): lectura y escritura estrictas (solo 7, 8 u 11); sin migración y sin restricción `CHECK` en la base de datos (una fila guardada con otro número falla al leerse como cualquier formato guardado inválido); en el formulario del equipo, tres botones de opción («Fútbol 7», «Fútbol 8» y «Fútbol 11») que solo cambian los jugadores en el campo; el formulario del partido pierde el campo y no muestra una línea de solo lectura con el número del equipo; `saveMatch` ignora en silencio un `playersOnField` enviado a mano en lugar de rechazarlo.
+- Construido: `FieldError` gana el código `not-allowed` y el campo opcional `allowed`; `PLAYERS_ON_FIELD_OPTIONS` (`[7, 8, 11]`) sustituye a `FORMAT_BOUNDS.playersOnField` y se reexporta por `@/domain/team` y `@/application/team/presentation`; un valor entero fuera del conjunto da `not-allowed` y uno no entero sigue dando `not-integer`. `playersOnFieldLabel` y `playersOnFieldOptions` en `format-options.ts`; mensaje «Jugadores en el campo: elige 7, 8 u 11.»; `MatchForm`, `parseMatchForm` y `saveMatch` dejan de leer `playersOnField` (el número sale del equipo al crear y de la instantánea del partido al editar). Un test del catálogo de formaciones comprueba que sus tamaños coinciden con `PLAYERS_ON_FIELD_OPTIONS`.
+- `resolveMatchFormat`, los presets, los minutos y el marcador no cambian (solo se ajustaron expectativas de tests que usaban 12 o 40 jugadores).
+- Documentos actualizados: `docs/DECISIONS.md` (enmienda de D-09 y notas en D-31, D-37 y D-43), `docs/ROADMAP.md` (estas Notas, los entregables y el prompt de arranque del paso, y la mención de los límites en el paso 1.1), `docs/ARCHITECTURE.md` (mapa de carpetas) y `docs/DESIGN-ROADMAP.md` (descripción de `MatchForm`).
+- Verificación (2026-12-15, apply): `pnpm lint` y `pnpm typecheck` limpios, `pnpm test` 2812 en verde. La comprobación visual con Playwright (360, 390 y 768 px) queda para la verificación.
 
 ---
 
