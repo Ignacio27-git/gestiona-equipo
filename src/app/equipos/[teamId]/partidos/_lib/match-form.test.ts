@@ -35,8 +35,14 @@ describe("parseMatchForm", () => {
       kitId: "k-home",
       round: 7,
       competition: "Liga",
-      format: { playersOnField: 7, periods: 2, periodMinutes: 25 },
+      format: { periods: 2, periodMinutes: 25 },
     });
+  });
+
+  it("never reads the players on the field: the team decides it, even if the field is sent", () => {
+    const input = parseMatchForm(form({ ...FULL, playersOnField: "11" }));
+    expect(input.format).toEqual({ periods: 2, periodMinutes: 25 });
+    expect(Object.keys(input.format)).not.toContain("playersOnField");
   });
 
   it("reads the away venue and the id of a match being edited", () => {
@@ -62,7 +68,7 @@ describe("parseMatchForm", () => {
     for (const bad of ["x", "1.5", "-1", "7a"]) {
       const input = parseMatchForm(form({ ...FULL, round: bad, periods: bad, playersOnField: bad, periodMinutes: bad }));
       expect(input.round).toBeNaN();
-      expect(input.format).toEqual({ playersOnField: Number.NaN, periods: Number.NaN, periodMinutes: Number.NaN });
+      expect(input.format).toEqual({ periods: Number.NaN, periodMinutes: Number.NaN });
     }
     expect(parseMatchForm(form({ ...FULL, round: "0" })).round).toBe(0);
   });

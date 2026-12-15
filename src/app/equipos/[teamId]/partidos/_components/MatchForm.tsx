@@ -5,7 +5,7 @@ import { TextField } from "@/app/_components/text-field/TextField";
 import { archiveMatchAction, saveMatchAction } from "@/app/equipos/[teamId]/partidos/actions";
 import { initialKitId } from "@/app/equipos/[teamId]/partidos/_lib/match-form";
 import { utcToMadrid } from "@/application/match/madrid-time";
-import { FORMAT_BOUNDS, ROUND_BOUNDS } from "@/application/team/presentation";
+import { ROUND_BOUNDS } from "@/application/team/presentation";
 import type { Match } from "@/domain/match";
 import type { MatchFormat } from "@/domain/team";
 
@@ -29,8 +29,9 @@ const VENUES = [
 const range = ({ min, max }: { min: number; max: number }) => `Entre ${min} y ${max}.`;
 
 /**
- * Rival, venue, Madrid date and optional time, kit, round, competition and the three format numbers of this
- * match (D-09). The format starts from the team's on create and from the match's own snapshot on edit.
+ * Rival, venue, Madrid date and optional time, kit, round, competition and the periods and minutes of this
+ * match (D-09). The players on the field are not offered: the team's count applies. The format starts from
+ * the team's on create and from the match's own snapshot on edit.
  * Archiving is a separate form so it never submits the fields above.
  */
 export function MatchForm({ team, match }: MatchFormProps) {
@@ -70,13 +71,6 @@ export function MatchForm({ team, match }: MatchFormProps) {
         <TextField label="Competición" name="competition" autoComplete="off" defaultValue={match?.competition ?? undefined} />
         <fieldset className="flex flex-col gap-3">
           <legend className="type-label mb-1.5 text-ink-2">Formato de este partido</legend>
-          <NumberField
-            label="Jugadores en el campo"
-            name="playersOnField"
-            required
-            hint={range(FORMAT_BOUNDS.playersOnField)}
-            defaultValue={String(format.playersOnField)}
-          />
           <div className="grid grid-cols-2 gap-3">
             <NumberField label="Periodos" name="periods" required defaultValue={String(format.periods)} />
             <NumberField label="Minutos por periodo" name="periodMinutes" required defaultValue={String(format.periodMinutes)} />

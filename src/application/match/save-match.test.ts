@@ -193,6 +193,48 @@ describe("saveMatch format snapshot", () => {
     expect(match.format.substitutions).toEqual(F7_2X25.substitutions);
   });
 
+  it("takes the players on the field from the team on create (MFL-R6.S2)", async () => {
+    const s = await matchSetup();
+    await s.team.updateSettings(s.teamId, { name: "Benjamín", format: { ...F7_2X25, playersOnField: 8 } });
+
+    const match = await create(s, { format: { periodMinutes: 20 } });
+
+    expect(match.format).toEqual({ ...F7_2X25, playersOnField: 8, periodMinutes: 20 });
+  });
+
+  it("keeps the match count on edit even when the team later plays with 11 (MFL-R6.S3)", async () => {
+    const s = await matchSetup();
+    await s.team.updateSettings(s.teamId, { name: "Benjamín", format: { ...F7_2X25, playersOnField: 8 } });
+    const match = await create(s);
+    await s.team.updateSettings(s.teamId, { name: "Benjamín", format: { ...F7_2X25, playersOnField: 11 } });
+
+    const edited = await saveMatch(s.deps, COACH, { ...base(s), matchId: match.id, format: { periodMinutes: 20 } });
+
+    expect(edited.ok && edited.value.format.playersOnField).toBe(8);
+    expect((await create(s)).format.playersOnField).toBe(11);
+  });
+
+  it("silently ignores a crafted players-on-field override and keeps the team's count (MFL-R7.S1, S4)", async () => {
+    const s = await matchSetup();
+
+    const crafted = await create(s, { format: { playersOnField: 11, periodMinutes: 20 } });
+
+    expect(crafted.format.playersOnField).toBe(7);
+    expect(crafted.format.periodMinutes).toBe(20);
+    expect((await s.matches.find(s.teamId, crafted.id))?.match.format.playersOnField).toBe(7);
+  });
+
+  it("ignores an override on edit too and an invalid crafted value never fails the save (MFL-R7.S3)", async () => {
+    const s = await matchSetup();
+    const match = await create(s);
+
+    const same = await saveMatch(s.deps, COACH, { ...base(s), matchId: match.id, format: { playersOnField: 7 } as object });
+    const invalid = await saveMatch(s.deps, COACH, { ...base(s), matchId: match.id, format: { playersOnField: 9 } as object });
+
+    expect(same.ok && same.value.format.playersOnField).toBe(7);
+    expect(invalid.ok && invalid.value.format.playersOnField).toBe(7);
+  });
+
   it("keeps an existing snapshot when the team format changes later (S9.3)", async () => {
     const s = await matchSetup();
     const match = await create(s);

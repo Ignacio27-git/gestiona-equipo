@@ -13,7 +13,8 @@ import type { MatchDeps } from "./ports";
 
 /**
  * What the form submits. Everything is `unknown` on purpose: the domain validates and answers with closed
- * codes. `matchId` present means edit; absent means create. Only the D-09 format fields can be overridden.
+ * codes. `matchId` present means edit; absent means create. Only periods and minutes can be overridden:
+ * the players on the field always come from the team (or the match snapshot) and a crafted value is ignored.
  */
 export interface SaveMatchInput {
   readonly teamId: unknown;
@@ -27,7 +28,7 @@ export interface SaveMatchInput {
   readonly kitId?: unknown;
   readonly round?: unknown;
   readonly competition?: unknown;
-  readonly format?: { playersOnField?: unknown; periods?: unknown; periodMinutes?: unknown };
+  readonly format?: { periods?: unknown; periodMinutes?: unknown };
 }
 
 /** The kit the create form starts with: the team's only active kit, otherwise none (S3.1-S3.3). */
@@ -39,7 +40,6 @@ const NOT_FOUND = err({ kind: "not-found" as const });
 
 function formatOverride(format: SaveMatchInput["format"]): MatchFormatOverride {
   return {
-    ...(format?.playersOnField !== undefined && { playersOnField: format.playersOnField as number }),
     ...(format?.periods !== undefined && { periods: format.periods as number }),
     ...(format?.periodMinutes !== undefined && { periodMinutes: format.periodMinutes as number }),
   };

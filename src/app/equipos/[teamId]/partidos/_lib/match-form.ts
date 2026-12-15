@@ -22,7 +22,8 @@ function isHomeOf(venue: string): boolean | undefined {
 
 /**
  * Reads the match form into what `saveMatch` validates. Nothing is validated here: the shape is built from
- * the raw fields and the domain says which are wrong. The team id is read by the action, not here.
+ * the raw fields and the domain says which are wrong. The team id is read by the action, not here. The players
+ * on the field are never read: the team decides them.
  */
 export function parseMatchForm(data: FormData) {
   return {
@@ -35,7 +36,6 @@ export function parseMatchForm(data: FormData) {
     round: optionalWholeNumber(text(data, "round")),
     competition: text(data, "competition"),
     format: {
-      playersOnField: wholeNumber(text(data, "playersOnField")),
       periods: wholeNumber(text(data, "periods")),
       periodMinutes: wholeNumber(text(data, "periodMinutes")),
     },

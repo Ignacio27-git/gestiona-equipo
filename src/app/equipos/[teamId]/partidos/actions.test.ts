@@ -64,8 +64,16 @@ describe("match actions", () => {
         kitId: null,
         round: 3,
         competition: "Liga",
-        format: { playersOnField: 7, periods: 2, periodMinutes: 25 },
+        format: { periods: 2, periodMinutes: 25 },
       });
+    });
+
+    it("passes only periods and minutes as the format, even if players on the field is sent", async () => {
+      composition.saveMatchAs.mockResolvedValue(saved);
+
+      await expect(saveMatchAction(form({ ...FIELDS, playersOnField: "11" }))).rejects.toThrow(`NEXT_REDIRECT:${CALENDAR}?aviso=creado`);
+
+      expect(composition.saveMatchAs).toHaveBeenCalledWith(expect.objectContaining({ format: { periods: 2, periodMinutes: 25 } }));
     });
 
     it("edits when the form carries a match id and says it was saved", async () => {
