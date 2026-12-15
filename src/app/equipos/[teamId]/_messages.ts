@@ -14,7 +14,7 @@ import {
  * print arbitrary content, and nothing here repeats text from the backend.
  */
 
-const { playersOnField, periods, periodMinutes } = FORMAT_BOUNDS;
+const { periods, periodMinutes } = FORMAT_BOUNDS;
 const between = (label: string, bounds: { min: number; max: number }) =>
   `${label}: un número entero entre ${bounds.min} y ${bounds.max}.`;
 
@@ -30,7 +30,7 @@ const ERRORS = {
   "equipacion-repetida": "Ya hay una equipación activa con ese nombre.",
   "ultima-equipacion": "El equipo necesita al menos una equipación activa.",
   "sin-equipacion": "Esa equipación ya no existe.",
-  "jugadores-invalido": between("Jugadores en el campo", playersOnField),
+  "jugadores-invalido": "Jugadores en el campo: elige 7, 8 u 11.",
   "periodos-invalido": between("Periodos", periods),
   "minutos-invalido": between("Minutos por periodo", periodMinutes),
   "limite-invalido": "Límite de cambios: elige una opción y, si es limitado, un número entero de 1 en adelante.",

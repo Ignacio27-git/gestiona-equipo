@@ -1,8 +1,29 @@
-import { FORMAT_PRESET_IDS, getFormatPreset, type FormatPresetId, type MatchFormat } from "@/domain/team";
+import {
+  FORMAT_PRESET_IDS,
+  getFormatPreset,
+  PLAYERS_ON_FIELD_OPTIONS,
+  type FormatPresetId,
+  type MatchFormat,
+} from "@/domain/team";
+
+/** "Fútbol 7": how a team size is named wherever it is read or chosen. */
+export function playersOnFieldLabel(playersOnField: number): string {
+  return `Fútbol ${playersOnField}`;
+}
+
+export interface PlayersOnFieldOption {
+  readonly value: number;
+  readonly label: string;
+}
+
+/** The team sizes a team can choose (7, 8 and 11), each with its label. */
+export function playersOnFieldOptions(): PlayersOnFieldOption[] {
+  return PLAYERS_ON_FIELD_OPTIONS.map((value) => ({ value, label: playersOnFieldLabel(value) }));
+}
 
 /** "Fútbol 7 · 2 × 30 min": how a team's format is read on every access screen. */
 export function formatLabel({ playersOnField, periods, periodMinutes }: MatchFormat): string {
-  return `Fútbol ${playersOnField} · ${periods} × ${periodMinutes} min`;
+  return `${playersOnFieldLabel(playersOnField)} · ${periods} × ${periodMinutes} min`;
 }
 
 export interface FormatOption {

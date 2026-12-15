@@ -43,10 +43,18 @@ describe("team management messages", () => {
 
   it("writes the bounds into the text of a field that has them", () => {
     expect(errorForCode("periodos-invalido")).toBe("Periodos: un número entero entre 1 y 4.");
-    expect(errorForCode("jugadores-invalido")).toBe("Jugadores en el campo: un número entero entre 1 y 11.");
     expect(errorForCode("minutos-invalido")).toBe("Minutos por periodo: un número entero entre 1 y 60.");
     expect(errorForCode("ultima-equipacion")).toBe("El equipo necesita al menos una equipación activa.");
     expect(errorForCode("equipacion-repetida")).toBe("Ya hay una equipación activa con ese nombre.");
+  });
+
+  it("tells that only 7, 8 or 11 players on the field are allowed", () => {
+    const message = "Jugadores en el campo: elige 7, 8 u 11.";
+    expect(errorForCode("jugadores-invalido")).toBe(message);
+    expect(message).toContain("7, 8 u 11");
+    expect(message).not.toMatch(/1-11|Entre 1 y 11|entre 1 y 11/);
+    expect(failureCode(invalid({ field: "playersOnField", code: "not-allowed", allowed: [7, 8, 11] }))).toBe("jugadores-invalido");
+    expect(failureCode(invalid({ field: "playersOnField", code: "not-integer" }))).toBe("jugadores-invalido");
   });
 
   it("names the match field a validation issue is about (6.2)", () => {
