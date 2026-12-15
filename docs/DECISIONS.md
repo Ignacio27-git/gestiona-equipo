@@ -51,6 +51,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 | D-39 | Goles en vivo y correcciones manuales (paso 1.9) | Tomada | 2026-12-11 |
 | D-40 | Librería de PDF del informe de minutos (paso 1.10) | Tomada | 2026-12-14 |
 | D-41 | Copias de seguridad cifradas fuera de la plataforma (paso 1.11) | Tomada | 2026-12-14 |
+| D-42 | Paleta deportiva «Estadio» (paso D.3) | Tomada | 2026-12-15 |
 
 ---
 
@@ -294,7 +295,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
   - «Talonario de cupones».
   - «Panel de salidas».
   - El estándar de la categoría: app oscura de tarjetas con acento lima, que sufre a pleno sol.
-- **Consecuencias.** D.2 convierte los tokens de `DESIGN.md` en el sistema de diseño de la aplicación, con contraste AA comprobado. La aplicación usará Archivo alojada en el propio proyecto (cómo cargarla en Next.js se decide en D.2). El umbral de «necesita minutos» queda provisional hasta el paso 1.8.
+- **Consecuencias.** D.2 convierte los tokens de `DESIGN.md` en el sistema de diseño de la aplicación, con contraste AA comprobado. La aplicación usará Archivo alojada en el propio proyecto (cómo cargarla en Next.js se decide en D.2). El umbral de «necesita minutos» queda provisional hasta el paso 1.8. **Enmendada el 2026-12-15 (D-42):** la dirección, la tipografía y la disposición no cambian; sí las partes de paleta: el tema oscuro pasa de gris verdoso a azul marino nocturno y el amarillo se declara exclusivo de «necesita minutos» también para avisos e insignias.
 
 ### D-30 · Sistema de diseño: tokens, tema, fuente y muestrario (paso D.2)
 
@@ -310,10 +311,10 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
     1. Foco blanco (`on-felt`) dentro del campo; azul fuera. El azul medía 1:1 contra el fieltro claro.
     2. Nuevo token `--line-strong` (claro `#7d877e`, oscuro `#7f8a84`) para los contornos de control; `--line` queda para separadores.
     3. Los minutos del imán (19 px, peso 800) se aceptan como texto grande con AAA (5,25:1 y 6,63:1); un test bloquea ≥ 19 px y peso ≥ 700. No se oscurecen los imanes.
-    4. El aro de los imanes del banquillo en oscuro (2,32 a 2,79:1) es solo una señal de apoyo; el portero lleva además la marca «PT». Se mantiene la regla de los mismos imanes en ambos temas.
+    4. El aro de los imanes del banquillo en oscuro (2,32 a 2,79:1; con D-42, 3,50:1 el rojo y 2,70:1 el azul) es solo una señal de apoyo; el portero lleva además la marca «PT». Se mantiene la regla de los mismos imanes en ambos temas.
   - **Botón de cambio.** El rótulo es siempre «Cambio»; el estado armado se comunica con `aria-pressed` y el aspecto (corrige `DESIGN.md`, que decía «Cancelar»).
 - **Alternativas descartadas.** `next/font/local` (sin `unicode-range` por archivo ni eje de anchura); `light-dark()` (no cubre sombras); CSS Modules para los imanes; poner `data-theme` en `html` desde un efecto (parpadeo); `useSearchParams` (exige Suspense); oscurecer los imanes para un AAA de 7:1; subir `--line` en lugar de crear `--line-strong` (engrosaría separadores y marco).
-- **Consecuencias.** Cualquier cambio de token que baje un par del umbral rompe `pnpm test`. Los pasos siguientes usan `src/app/_components/` y los tokens, no la referencia. El tema no se guarda hasta que haya ajustes. El botón de fin de periodo del reloj se pospone al paso 1.6.
+- **Consecuencias.** **Enmendada el 2026-12-15 (D-42):** los valores de los tokens de color cambian (`--line-strong` pasa a `#707e94` en claro y `#6d7f9b` en oscuro, y los ratios de las cuatro decisiones de contraste se miden de nuevo; ver `DESIGN.md`); los nombres, el mecanismo de tema, la fuente y el muestrario siguen igual. Cualquier cambio de token que baje un par del umbral rompe `pnpm test`. Los pasos siguientes usan `src/app/_components/` y los tokens, no la referencia. El tema no se guarda hasta que haya ajustes. El botón de fin de periodo del reloj se pospone al paso 1.6.
 
 ### D-31 · Equipo, formato y reglas de cambios en el dominio (paso 1.1)
 
@@ -492,6 +493,16 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
   - Coste: 0 dólares dentro de los 10 GB gratuitos de B2; sin tarjeta no se puede generar ningún cargo. La región de la cuenta (UE Central) se elige al crear la cuenta y no se puede cambiar después.
   - Enmienda a D-27: no se exige Pro antes de datos reales de menores; la puerta es esta copia más una restauración probada (ensayos de `docs/BACKUPS.md`). D-17 sigue abierta.
   - La primera ejecución real (spike) se hace desde `feature-1-core` con el Environment ampliado temporalmente y `skip_keepalive`; la escritura de actividad se verifica tras fusionar. Ver el registro de desviaciones del ROADMAP.
+
+### D-42 · Paleta deportiva «Estadio» (paso D.3)
+
+- **Contexto.** Paso D.3, antes de cerrar la fase 1. Los colores de D.1/D.2 (pizarra blanquecina, tinta verdosa y oscuro gris verdoso) no transmitían un aire deportivo. Además, el amarillo `marker` se había colado en avisos y en la insignia «Dorsal repetido», diluyendo su significado de «necesita minutos». El usuario eligió el candidato A «Estadio» el 2026-12-15 tras comparar varias paletas.
+- **Decisión.**
+  - **Valores.** Se sustituyen los valores de los 21 tokens de color (nombres, tipografía, disposición y forma de los tokens de sombra no cambian). Claro: `board` `#f5f8fb`, `board-2` `#e2e9f1`, `ink` y `primary` `#0d1421`, `ink-2` `#46546a`, `line` `#c6d0dc`, `line-strong` `#707e94`, `felt` `#10853a`, `felt-2` `#0d7632`, `magnet` `#d7192a`, `magnet-gk` y `focus` `#1b4fd6`. Oscuro: azul marino nocturno (`board` `#0d1626`, `board-2` `#162238`), `ink` `#eef3fa`, `line-strong` `#6d7f9b`, `felt` `#0f7031`, `focus` `#8fb4ff`. El amarillo `marker` (`#ffd21f`) y los imanes siguen iguales en los dos temas. Los valores completos están en `DESIGN.md` y `src/app/globals.css`; las sombras cambian solo de color.
+  - **Amarillo exclusivo.** `marker` solo significa «necesita minutos». Los avisos pasan a raya lateral `line-strong` con texto de tinta (15 avisos) y «Dorsal repetido» a contorno interior de 1,5 px de tinta, sin relleno.
+  - **Dos pruebas de guarda.** `src/app/marker-exclusivity.test.ts` impide usar `marker` fuera de una lista permitida de componentes de «necesita minutos» y `src/app/globals.contrast.test.ts` comprueba que los colores de `DESIGN.md` coinciden con `globals.css`.
+- **Alternativas descartadas.** Los otros candidatos de la comparación; un token nuevo `notice` para los avisos; recolorear los imanes o el amarillo; una regla de ESLint o un componente `<Notice>` (se mantiene el cambio de una palabra en cada aviso; el test impide la regresión).
+- **Consecuencias.** Enmienda las partes de paleta de D-29 (el oscuro es azul marino) y de D-30 (valores de `--line-strong` y ratios de las decisiones de contraste). Los 24 pares de contraste cumplen su umbral en ambos temas sin bajar ninguno. El PDF del informe, el manifiesto de la PWA y los iconos no cambian. Revertir es deshacer los commits de D.3: los nombres de token no cambian.
 
 ---
 
