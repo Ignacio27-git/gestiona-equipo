@@ -217,7 +217,7 @@ Densidad alta pero jerárquica: el reloj es el elemento más grande de la pantal
 - Archivo variable con anchos estrechos (70–85 %) para cifras y rótulos, cifras tabulares en todo.
 - Minutos jugados como dato principal y diferencia con el reparto justo como dato secundario, siempre en minutos enteros mostrados.
 - Amarillo fosforito exclusivo para «necesita minutos», nunca solo: anillo discontinuo, orden y cifra lo acompañan.
-- Objetivos táctiles grandes (44 px mínimo, 64 px en acciones del partido).
+- Objetivos táctiles grandes (44 px mínimo, 64 px en acciones del partido; los imanes compactos del campo denso y estrecho, 44 px).
 
 ## Colors
 
@@ -323,6 +323,8 @@ Profundidad física y corta: los imanes y los botones redondos proyectan una som
 
 ## Shapes
 
+**Campo por formación (D.4, D-44).** Con formación, cada imán se coloca en el hueco que le toca por sus coordenadas (`x` de izquierda a derecha, `y` con la portería propia en 1), en un campo de proporción 4:5 y 560 px como máximo. El portero va en y 0,94. En un campo estrecho (el ancho de los huecos, 479 px o menos, medido con una consulta de contenedor y no con el ancho de la pantalla) las filas de 5 o 6 jugadores se dibujan como dos subfilas alineadas en las mismas columnas (6 como 3 + 3 en x 0,17, 0,5 y 0,83; 5 como 3 + 2, con los 2 centrados entre columnas) y las franjas se reparten por igual a lo largo de todo el alto del campo. Es solo disposición: el catálogo no cambia.
+
 Los imanes y los botones de reloj son círculos perfectos. El resto son rectángulos de esquina suave: 10 px para el campo, la bandeja y las opciones; 12 px para los botones de la barra del pulgar; 8 px para el aviso de cambio y los botones internos; 16 px solo en las esquinas superiores de la hoja inferior; 4 px para la cifra marcada en la tabla. La insignia de diferencia es una píldora (radio 11 px sobre 22 px de alto). Los contornos se dibujan con sombras interiores de 2–3 px, no con bordes. El campo lleva sus marcas de terreno (línea central, círculo central, áreas) con líneas de 2 px de `felt-line`.
 
 ## Components
@@ -336,6 +338,17 @@ Un botón con forma de imán: círculo con dorsal y minutos, nombre debajo e ins
 - **Necesita minutos:** anillo de 4 px en `marker` más un contorno discontinuo de 3 px separado 6 px (`on-felt` en el campo, `ink` en el banquillo); la insignia pasa a `marker`.
 - **Seleccionado:** sube 3 px, doble anillo (pizarra y tinta) y sombra de imán levantado. Mientras hay un imán del banquillo seleccionado, los imanes del campo laten suavemente (escala 1,04, 1 s, alterno) para pedir el segundo toque.
 - **Cambio:** los imanes intercambian sitio con un deslizamiento FLIP de 220 ms (`cubic-bezier(.2,.9,.3,1)`).
+- **Compacto (campo denso y estrecho, D-44):** enmienda la regla de 64 px para las acciones del partido. En un campo estrecho (ancho de huecos de 479 px o menos) con formación densa (alguna fila de 4 o más jugadores, o cuatro filas, es decir toda F11), el imán del campo es un disco de 44 px (el mínimo táctil) en una caja de 48 px, con dorsal de 20 px, minutos de 13 px y nombre de 11 px. La insignia de diferencia va al lado del disco, sin tapar el dorsal; el anillo de «necesita minutos» se separa 3 px. En un campo ancho (por ejemplo F11 a 1440 px) se usa el imán normal. Los imanes de las subfilas también son compactos: los normales no caben (franjas de unos 67 px frente a 84 px). Se activa con `data-density="dense"` y la consulta de contenedor; no hay tokens de tipografía compactos aparte.
+- **Candidato:** con un imán del campo seleccionado para intercambiar, los otros jugadores del campo laten (escala 1,06, 1,2 s, solo transformación y sin color) para pedir el segundo toque. Se apaga con movimiento reducido.
+
+### Hueco libre
+Anillo discontinuo de 2 px en `felt-line` (56 px; 44 px en un campo denso y estrecho) con el rol en texto `on-felt`: POR, DEF, MED o DEL (12 px, peso 700). Solo los huecos libres llevan el rol; un imán ocupado no lo muestra. Para lectores de pantalla: «Puesto libre: defensa». No es un objetivo táctil y no captura el desplazamiento de la página; moverle un jugador queda para el paso 2.3.
+
+### Barra de intercambio
+Banda en `primary` bajo el campo, como el aviso de cambio. Grupo «Confirmar el intercambio» con «X ↔ Y» (la flecha es decorativa; para lectores de pantalla, «intercambia con»), «Cancelar» subrayado e «Intercambiar» como botón primario con el icono `exchange` (dos flechas opuestas). Al abrirse el foco va a «Intercambiar»; Escape cancela y devuelve el foco al imán seleccionado. Con un solo imán seleccionado no hay barra. Nunca se muestra a la vez que el aviso de cambio: si se toca un imán del banquillo, pasa a «Sale B · Entra …». No usa `marker` (D-42).
+
+### Selector de formación
+Un `<select>` nativo de 16 px (evita el zoom de iOS) y 56 px de alto, con las formaciones del formato del partido en el orden del catálogo.
 
 ### Insignia de diferencia
 Píldora de 22 px de alto con la diferencia frente al reparto justo en minutos enteros (+3, 0, −4; el signo menos es U+2212). Fondo `board`, texto `ink`; en «necesita minutos», fondo `marker`.
@@ -372,7 +385,7 @@ Contorno de 3 px en `focus` separado 3 px en todos los controles. Dentro del cam
 - **Do** acompañar siempre el amarillo `marker` con el anillo discontinuo, el orden (quien menos lleva, primero) y la cifra de diferencia. El umbral de «necesita minutos» (40 % del reparto justo, mínimo 2') es provisional y se decide en el paso 1.8.
 - **Do** mantener el reloj como el elemento más grande de la pantalla en todos los anchos.
 - **Do** usar cifras tabulares y el eje de ancho de Archivo para las cifras de mando.
-- **Do** dar a todo control táctil al menos 44 px; las acciones del partido, 64 px.
+- **Do** dar a todo control táctil al menos 44 px; las acciones del partido, 64 px (salvo los imanes compactos del campo denso y estrecho, que mantienen los 44 px).
 - **Do** respetar `prefers-reduced-motion`: sin transiciones ni animaciones.
 
 ### Don't:
