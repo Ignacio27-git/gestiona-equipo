@@ -166,10 +166,22 @@
   font-variant-numeric: tabular-nums;
 }
 @utility type-magnet-minutes {
-  font-size: var(--magnet-minutes-size, 19px);
+  font-size: 19px;
   font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
+}
+/* Compact magnet (F11): small text, held to the 4.5:1 pair of on-magnet on magnet (the large-text exception does not apply). */
+@utility type-magnet-minutes-compact {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+@utility type-name-compact {
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.1;
 }
 @utility type-title {
   font-size: 17px;
@@ -200,7 +212,7 @@
   font-variant-numeric: tabular-nums;
 }
 @utility type-name {
-  font-size: var(--magnet-name-size, 13px);
+  font-size: 13px;
   font-weight: 650;
   line-height: 1.1;
 }
@@ -446,8 +458,6 @@
   .magnet[data-place][data-density="compact"] {
     --magnet-size: 44px;
     --magnet-number-size: 20px;
-    --magnet-minutes-size: 13px;
-    --magnet-name-size: 11px;
     gap: 2px;
     width: 48px;
   }

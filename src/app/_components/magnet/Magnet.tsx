@@ -55,9 +55,9 @@ export function Magnet({ place, playerId, number, name, minutes, delta, owed, go
     >
       <span className="magnet-disc">
         <span className="type-magnet-number">{number ?? "–"}</span>
-        <span className="type-magnet-minutes">{`${minutes}'`}</span>
+        <span className={compact ? "type-magnet-minutes-compact" : "type-magnet-minutes"}>{`${minutes}'`}</span>
       </span>
-      <span className="magnet-name type-name">{name}</span>
+      <span className={`magnet-name ${compact ? "type-name-compact" : "type-name"}`}>{name}</span>
       {goalkeeper ? <span className="magnet-pt">PT</span> : null}
       <span className="magnet-delta">
         <DeltaBadge delta={delta} owed={owed} />

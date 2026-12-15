@@ -128,6 +128,17 @@ describe("Magnet", () => {
     expect(screen.getByRole("button")).not.toHaveAttribute("data-density");
   });
 
+  test("compact swaps the minutes and name for the small type roles; the regular ones stay large", () => {
+    const { rerender } = render(<Magnet {...base} compact />);
+    expect(screen.getByText("12'")).toHaveClass("type-magnet-minutes-compact");
+    expect(screen.getByText("12'")).not.toHaveClass("type-magnet-minutes");
+    expect(screen.getByText("Álex P.")).toHaveClass("magnet-name", "type-name-compact");
+
+    rerender(<Magnet {...base} />);
+    expect(screen.getByText("12'")).toHaveClass("type-magnet-minutes");
+    expect(screen.getByText("Álex P.")).toHaveClass("magnet-name", "type-name");
+  });
+
   test("candidate flags a possible swap partner and is absent otherwise", () => {
     const { rerender } = render(<Magnet {...base} candidate />);
     expect(screen.getByRole("button")).toHaveAttribute("data-candidate");
