@@ -127,6 +127,18 @@ Solo datos inventados (nombres claramente falsos); nunca datos reales de menores
 3. Ejecutar todas las comprobaciones de la sección 10 sobre el proyecto temporal.
 4. **Borrar el proyecto temporal** y todos los ficheros en claro (volcados, `.tar.gz`, clave temporal). Anotar en `ROADMAP.md` el resultado y que se borraron.
 
+El plan Free solo admite dos proyectos activos; si no hay hueco, la variante local (abajo) prueba la copia y la clave reales, pero no la restauración completa (roles y esquema) en un proyecto alojado.
+
+### Variante local del ensayo (b): copia real en Supabase local
+
+Solo cuando la copia no contenga datos de menores (p. ej., antes de cargarlos), porque deja datos reales en el equipo durante el ensayo.
+
+1. Descargar el objeto desde la web de B2 («Browse Files» → `daily/` → «Descargar»). La web lo guarda con el prefijo de la carpeta: `daily_backup-…tar.gz.age`.
+2. En una carpeta fuera del repositorio, descifrar (sección 5) con cada clave privada, una tras otra, y borrar el fichero de la clave después de cada uso. Que las dos descifren comprueba la custodia.
+3. `pnpm db:reset` y restaurar solo `data.sql` como en el ensayo (a). En local Storage está desactivado (D-25), así que las tablas `storage.*` no existen: comprobar que sus bloques `COPY` están vacíos y quitarlos antes de restaurar (sección 7). En Git Bash, `docker exec` con rutas `/tmp/...` necesita `MSYS_NO_PATHCONV=1`.
+4. Comparar los recuentos de la sección 10 con los de producción (consultas en el SQL Editor del proyecto).
+5. `pnpm db:reset` para quitar los datos reales de la base local, borrar los ficheros del contenedor y la carpeta entera.
+
 ## 9. Proyecto pausado y riesgo de 60 días
 
 - **Proyecto pausado (Free).** Supabase pausa el proyecto tras un periodo de inactividad; la escritura de actividad diaria lo evita, pero si pese a ello se pausa (fallo del trabajo, pausa manual), hay que reanudarlo en el panel antes de que pasen los días de gracia de Supabase. La copia que ya está en B2 sigue válida.
