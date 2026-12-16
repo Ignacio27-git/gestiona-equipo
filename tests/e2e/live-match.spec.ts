@@ -80,6 +80,19 @@ async function expectLayout(page: Page, label: string) {
 }
 
 const clock = (page: Page) => page.getByLabel("Tiempo de juego");
+
+/** Any lineup editor magnet (pitch, bench or «No viene») by the start of its spoken label. */
+const lineupMagnet = (page: Page, name: string) => page.getByRole("button", { name: new RegExp(`^${name},`) });
+const freeSlots = (page: Page) => page.locator("[data-free-slot]");
+/** The lineup editor's pitch list (the console's read-only pitch is another list). */
+const slotOn = (page: Page, slotId: string) => page.locator(`li[data-slot="${slotId}"]`);
+
+/** Convoke a player and stand them in the first free slot by taps: «Convocar», the bench magnet, then the slot. */
+async function placeByTap(page: Page, name: string) {
+  await page.getByRole("button", { name: `Convocar a ${name}` }).click();
+  await lineupMagnet(page, name).click();
+  await freeSlots(page).first().click();
+}
 const pitchMagnet = (page: Page, name: string) => page.locator('button[data-place="pitch"]', { hasText: name });
 const benchMagnet = (page: Page, name: string) => page.locator('button[data-place="bench"]', { hasText: name });
 
@@ -96,6 +109,7 @@ test.describe.serial("a coach runs a live match", () => {
   let flowMatchId = "";
   let midMatchId = "";
   let lineupMatchId = "";
+  let legacyMatchId = "";
   const playerIds = new Map<string, string>();
 
   const matchUrl = (matchId: string, screen: "alineacion" | "directo") => `/equipos/${teamId}/partidos/${matchId}/${screen}`;
@@ -132,7 +146,7 @@ test.describe.serial("a coach runs a live match", () => {
     const matches = await admin
       .from("matches")
       .insert(
-        ["Flujo", "Mitad", "Alineacion"].map((opponent) => ({
+        ["Flujo", "Mitad", "Alineacion", "Legado"].map((opponent) => ({
           team_id: teamId,
           opponent: `${opponent} ${stamp}`,
           is_home: true,
@@ -147,6 +161,7 @@ test.describe.serial("a coach runs a live match", () => {
     flowMatchId = idOf("Flujo");
     midMatchId = idOf("Mitad");
     lineupMatchId = idOf("Alineacion");
+    legacyMatchId = idOf("Legado");
 
     // A match already 12:30 into the first period, written straight to the log with its instants (S4.2): the clock
     // must come from them, whatever the browser does. Ten called up (one guest), three on the bench.
@@ -162,6 +177,18 @@ test.describe.serial("a coach runs a live match", () => {
       const stored = await admin.from("match_events").insert({ match_id: midMatchId, team_id: teamId, event_id: event.id, sequence: index + 1, at: event.at, event });
       expect(stored.error).toBeNull();
     }
+    // A legacy lineup (no formation), written as before step 2.3: seven starters and two on the bench.
+    const legacy = {
+      id: `legacy-lineup-${stamp}`,
+      at: Date.now() - 60_000,
+      type: "lineup-set",
+      starters: STARTERS.map((name) => playerIds.get(name)),
+      bench: ["Hugo", "Irene"].map((name) => playerIds.get(name)),
+    };
+    const legacyStored = await admin
+      .from("match_events")
+      .insert({ match_id: legacyMatchId, team_id: teamId, event_id: legacy.id, sequence: 1, at: legacy.at, event: legacy });
+    expect(legacyStored.error).toBeNull();
     // The lineup screen of the third match offers a guest too.
     const lineupGuest = await admin.from("match_guests").insert({ team_id: teamId, match_id: lineupMatchId, name: GUEST.name, shirt_number: Number(GUEST.shirt) });
     expect(lineupGuest.error).toBeNull();
@@ -180,7 +207,7 @@ test.describe.serial("a coach runs a live match", () => {
     await page.context().close();
   });
 
-  test("the lineup takes a guest and the called-up players, then opens the console (S2.1, R4.4)", async () => {
+  test("the lineup takes a guest, places the starters on the pitch by tap and by drag, then opens the console (S2.1, R4.4)", async () => {
     await page.goto(matchUrl(flowMatchId, "alineacion"));
     await expect(page.getByRole("heading", { level: 1, name: `Alineación · Flujo ${stamp}` })).toBeVisible();
 
@@ -188,17 +215,37 @@ test.describe.serial("a coach runs a live match", () => {
     await page.getByLabel("Dorsal (opcional)").fill(GUEST.shirt);
     await page.getByRole("button", { name: "Añadir invitado" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Añadido correctamente." })).toBeVisible();
-    await expect(page.getByRole("group", { name: `${GUEST.name}, dorsal ${GUEST.shirt}, invitado` })).toBeVisible();
+    await expect(page.getByRole("button", { name: new RegExp(`^${GUEST.name}, dorsal ${GUEST.shirt}.*invitado`) })).toBeVisible();
 
-    const role = (name: string) => page.getByRole("group", { name: new RegExp(`^${name},`) });
-    for (const name of STARTERS) await role(name).getByText("Titular", { exact: true }).click();
-    for (const name of ["Hugo", "Irene", GUEST.name]) await role(name).getByText("Banquillo", { exact: true }).click();
+    // A new lineup: the default formation, seven free slots, everybody in «No viene», nothing to save yet.
+    await expect(page.getByLabel("Formación")).toHaveValue("f7-3-2-1");
+    await expect(freeSlots(page)).toHaveCount(7);
+    await expect(page.getByRole("button", { name: "Guardar alineación" })).toBeDisabled();
+
+    // Six starters by tap, the seventh dragged from «No viene» onto a free slot.
+    for (const name of STARTERS.slice(0, 6)) await placeByTap(page, name);
+    await lineupMagnet(page, STARTERS[6]).dragTo(freeSlots(page).first());
+    await expect(freeSlots(page)).toHaveCount(0);
+    for (const name of ["Hugo", "Irene", GUEST.name]) await page.getByRole("button", { name: `Convocar a ${name}` }).click();
     await expect(page.getByText("Titulares: 7 de 7 · Convocados: 10")).toBeVisible();
     await expectLayout(page, "lineup before saving");
 
     await page.getByRole("button", { name: "Guardar alineación" }).click();
     await expect(page).toHaveURL(new RegExp(`/partidos/${flowMatchId}/directo$`));
     await expect(page.getByRole("button", { name: "Empezar partido" })).toBeVisible();
+  });
+
+  test("before kickoff the console shows the saved formation as a read-only pitch (S36)", async () => {
+    const pitch = page.getByRole("list", { name: "Alineación en el campo" });
+    await expect(pitch).toBeVisible();
+    await expect(pitch.locator("li[data-slot]")).toHaveCount(7);
+    await expect(pitch.locator("li[data-slot] .magnet")).toHaveCount(7);
+    await expect(slotOn(page, "gk")).toContainText("Lucía");
+    await expect(page.locator("[data-free-slot]")).toHaveCount(0);
+    // Read-only: a tap selects nothing and no substitution bar appears.
+    await pitch.getByRole("button", { name: /^Mario,/ }).click();
+    await expect(pitch.getByRole("button", { name: /^Mario,/ })).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByRole("group", { name: "Confirmar el cambio" })).toHaveCount(0);
   });
 
   test("the console has no guest or bench-add control and shows the guest on the bench (S2.6, S4.20)", async () => {
@@ -350,16 +397,41 @@ test.describe.serial("a coach runs a live match", () => {
     }
   }
 
+  test("a legacy lineup opens auto-placed in the editor, shows no pitch in the console, and saves with a formation (R-C3, S29, S37)", async () => {
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    // The stored lineup has no formation: the console shows it as before (no pitch list).
+    await page.goto(matchUrl(legacyMatchId, "directo"));
+    await expect(page.getByRole("button", { name: "Empezar partido" })).toBeVisible();
+    await expect(page.getByRole("list", { name: "Alineación en el campo" })).toHaveCount(0);
+    await expect(pitchMagnet(page, "Lucía")).toHaveCount(1);
+
+    // The editor opens it auto-placed in the default formation; the goalkeeper took the goalkeeper slot.
+    await page.goto(matchUrl(legacyMatchId, "alineacion"));
+    await expect(page.getByLabel("Formación")).toHaveValue("f7-3-2-1");
+    await expect(page.getByText("Titulares: 7 de 7 · Convocados: 9")).toBeVisible();
+    await expect(freeSlots(page)).toHaveCount(0);
+    await expect(slotOn(page, "gk")).toContainText("Lucía");
+
+    await page.getByRole("button", { name: "Guardar alineación" }).click();
+    await expect(page).toHaveURL(new RegExp(`/partidos/${legacyMatchId}/directo$`));
+    const pitch = page.getByRole("list", { name: "Alineación en el campo" });
+    await expect(pitch.locator("li[data-slot] .magnet")).toHaveCount(7);
+    await expect(slotOn(page, "gk")).toContainText("Lucía");
+  });
+
   for (const scheme of SCHEMES) {
     test(`the lineup screen fits 360px in the ${scheme} theme and counts the starters (R4.4)`, async () => {
       await page.emulateMedia({ colorScheme: scheme });
       await page.setViewportSize({ width: 360, height: 740 });
       await page.goto(matchUrl(lineupMatchId, "alineacion"));
       await expect(page.getByText("Elige al menos un titular.")).toBeVisible();
+      await expectLayout(page, `empty lineup 360 ${scheme}`);
 
-      await page.getByRole("group", { name: /^Lucía,/ }).getByText("Titular", { exact: true }).click();
-      await page.getByRole("group", { name: /^Mario,/ }).getByText("Titular", { exact: true }).click();
-      await page.getByRole("group", { name: /^Pablo,/ }).getByText("Banquillo", { exact: true }).click();
+      await placeByTap(page, "Lucía");
+      await placeByTap(page, "Mario");
+      await page.getByRole("button", { name: `Convocar a ${GUEST.name}` }).click();
       // A count different from the format only informs (D-10): saving stays possible.
       await expect(page.getByText("El formato pide 7 titulares. Puedes guardar igualmente.")).toBeVisible();
       await expect(page.getByRole("button", { name: "Guardar alineación" })).toBeEnabled();
