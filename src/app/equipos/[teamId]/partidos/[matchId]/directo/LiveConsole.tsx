@@ -113,14 +113,13 @@ export function LiveConsole({ teamId, matchId, ownName, opponent, isHome, format
     dispatch({ type: "sync", pitch: new Set(pitchKey.split("|")), bench: new Set(benchKey.split("|")) });
   }, [pitchKey, benchKey]);
 
-  // Before kickoff, a lineup with a formation shows as a read-only pitch (step 2.3): nothing can be dropped on it.
+  // Before kickoff, a lineup with a formation shows as a pitch with no tap or swap gesture (step 2.3); the 1.8 bench-to-pitch drag is unchanged.
   const lineupFormation = view && view.clock.state === "not-started" ? view.lineupFormation : null;
   const formation = lineupFormation ? findFormation(lineupFormation.formationId, format.playersOnField) : undefined;
   const readOnlyPitch = lineupFormation !== null && formation !== undefined;
 
   const { containerProps, draggingId } = useMagnetDrag({
     onDrop: (from, onto) => dispatch({ type: "drop", from, onto }),
-    accepts: readOnlyPitch ? () => false : undefined,
   });
 
   if (!view) return <p role="alert" className="type-body border-l-4 border-magnet bg-board-2 px-3 py-2">No se ha podido leer el partido. Inténtalo de nuevo.</p>;

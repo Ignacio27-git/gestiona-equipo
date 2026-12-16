@@ -619,16 +619,32 @@ describe("LiveConsole", () => {
       expect(recordLiveEventAction).not.toHaveBeenCalled();
     });
 
-    test("a pitch magnet cannot be dragged: a bench magnet dropped on it drafts no substitution (S36)", () => {
+    const dragOnto = (source: HTMLElement, over: Element) => {
       const original = document.elementFromPoint;
-      renderF7([WITH_FORMATION]);
-      document.elementFromPoint = () => magnet("Jugador2");
-      const source = magnet("Jugador8");
+      document.elementFromPoint = () => over;
       fireEvent.pointerDown(source, { pointerId: 1, clientX: 0, clientY: 0, button: 0, isPrimary: true });
       fireEvent.pointerMove(source, { pointerId: 1, clientX: 30, clientY: 30 });
       fireEvent.pointerUp(source, { pointerId: 1, clientX: 40, clientY: 40 });
       document.elementFromPoint = original;
+    };
+
+    test("the pre-kickoff drag of 1.8 still works: a bench magnet dropped on a pitch magnet prepares the substitution (S36)", () => {
+      renderF7([WITH_FORMATION]);
+      dragOnto(magnet("Jugador8"), magnet("Jugador2"));
+      const bar = screen.getByRole("group", { name: "Confirmar el cambio" });
+      expect(bar).toHaveTextContent("Sale Jugador2");
+      expect(bar).toHaveTextContent("Entra Jugador8");
+      expect(recordLiveEventAction).not.toHaveBeenCalled();
+    });
+
+    test("and the reverse: a pitch magnet dropped on a bench magnet prepares the same substitution; pitch onto pitch drafts nothing", () => {
+      renderF7([WITH_FORMATION]);
+      dragOnto(magnet("Jugador3"), magnet("Jugador4"));
       expect(screen.queryByRole("group", { name: "Confirmar el cambio" })).not.toBeInTheDocument();
+      dragOnto(magnet("Jugador3"), magnet("Jugador9"));
+      const bar = screen.getByRole("group", { name: "Confirmar el cambio" });
+      expect(bar).toHaveTextContent("Sale Jugador3");
+      expect(bar).toHaveTextContent("Entra Jugador9");
     });
 
     test("a legacy lineup before kickoff renders as today, with no formation pitch (S37)", () => {
