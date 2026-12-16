@@ -170,6 +170,30 @@ describe("LineupEditor moves by tap (S27, S43, S44, S45)", () => {
     expect(screen.getByText("Titulares: 0 de 7 · Convocados: 0")).toBeInTheDocument();
   });
 
+  test("a «No viene» magnet tapped, then an occupied slot: the player takes it and the occupant goes to the bench (R-C1b, S44)", () => {
+    renderEditor();
+    place("Marta", "portero");
+    press("Lola");
+    expect(placeOf("Lola")).toBe("out");
+    expect(magnet("Lola")).toHaveAttribute("aria-pressed", "true");
+    press("Marta");
+    expect(slotOf("Lola")).toBe("gk");
+    expect(placeOf("Marta")).toBe("bench");
+    expect(substitutionBar()).not.toBeInTheDocument();
+    expect(recordLiveEventAction).not.toHaveBeenCalled();
+  });
+
+  test("a «No viene» magnet tapped, then a free slot: the player is placed; tapping it twice lifts nothing", () => {
+    renderEditor();
+    press("Lola");
+    fireEvent.click(freeSlot("delantero"));
+    expect(slotOf("Lola")).toBe("fwd-1");
+    press("Nora");
+    press("Nora");
+    expect(magnet("Nora")).toHaveAttribute("aria-pressed", "false");
+    expect(placeOf("Nora")).toBe("out");
+  });
+
   test("«Cancelar» and Escape drop the selection", () => {
     renderEditor();
     callUp("Marta");
@@ -247,14 +271,26 @@ describe("LineupEditor moves by drag (S39-S42)", () => {
     expect(swapBar()).not.toBeInTheDocument();
   });
 
-  test("refused drops change nothing: a list onto its own list, «No viene» onto a pitch magnet", () => {
+  test("a «No viene» magnet dragged onto an occupied slot takes it and the occupant goes to the bench (R-C1b)", () => {
+    renderEditor();
+    place("Marta", "portero");
+    drag(magnet("Lola"), magnet("Marta"));
+    expect(slotOf("Lola")).toBe("gk");
+    expect(placeOf("Marta")).toBe("bench");
+    expect(within(zone("Banquillo")).getByRole("button", { name: /^Marta,/ })).toBeInTheDocument();
+    expect(screen.getByText("Titulares: 1 de 7 · Convocados: 2")).toBeInTheDocument();
+    expect(recordLiveEventAction).not.toHaveBeenCalled();
+  });
+
+  test("refused drops change nothing: a list onto its own list, «No viene» onto a bench magnet", () => {
     renderEditor();
     place("Marta", "portero");
     callUp("Nora");
     drag(magnet("Nora"), zone("Banquillo"));
     expect(placeOf("Nora")).toBe("bench");
-    drag(magnet("Lola"), magnet("Marta"));
+    drag(magnet("Lola"), magnet("Nora"));
     expect(placeOf("Lola")).toBe("out");
+    expect(placeOf("Nora")).toBe("bench");
     expect(slotOf("Marta")).toBe("gk");
     drag(magnet("Lola"), zone("No viene"));
     expect(placeOf("Lola")).toBe("out");

@@ -107,6 +107,18 @@ export function moveToSlot(board: LineupBoard, playerId: PlayerId, slotId: SlotI
   return { ...rest, slots: [...rest.slots, { slotId, playerId }] };
 }
 
+/** A «No viene» player takes the slot of a pitch player, who goes to the end of the bench. Anyone else changes nothing. */
+export function callUpOver(board: LineupBoard, playerId: PlayerId, occupantId: PlayerId): LineupBoard {
+  const seat = slotOf(board, occupantId);
+  const absent = !slotOf(board, playerId) && !board.bench.includes(playerId);
+  if (!seat || !absent || playerId === occupantId) return board;
+  return {
+    ...board,
+    slots: board.slots.map((slot) => (slot.slotId === seat.slotId ? { slotId: slot.slotId, playerId } : slot)),
+    bench: [...board.bench, occupantId],
+  };
+}
+
 /** To the end of the bench: from the pitch (the slot is freed) or from «No viene» (called up). Already benched: no-op. */
 export function toBench(board: LineupBoard, playerId: PlayerId): LineupBoard {
   if (board.bench.includes(playerId)) return board;

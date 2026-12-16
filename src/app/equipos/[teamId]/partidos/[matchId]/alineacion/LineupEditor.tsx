@@ -20,6 +20,7 @@ import { useMagnetDrag, type DropTarget, type MagnetPick } from "@/app/_componen
 import { PlacementBar } from "@/app/equipos/[teamId]/partidos/[matchId]/alineacion/_components/PlacementBar";
 import {
   applyDraft,
+  callUpOver,
   changeFormation,
   initialBoard,
   listsOf,
@@ -69,7 +70,7 @@ const toPitchPlayer = (candidate: LineupCandidate): PitchPlayer => ({
   goalkeeper: candidate.position === "GK",
 });
 
-/** Which drops the editor allows: never onto the source's own list, never an «out» player onto an occupied slot. */
+/** Which drops the editor allows: never onto the source's own list; a «No viene» player may take an occupied slot (the occupant goes to the bench). */
 function accepts(from: MagnetPick, onto: DropTarget): boolean {
   switch (onto.place) {
     case "slot":
@@ -77,7 +78,7 @@ function accepts(from: MagnetPick, onto: DropTarget): boolean {
     case "zone":
       return onto.zone === "bench" ? from.place !== "bench" : from.place !== "out";
     case "pitch":
-      return from.place !== "out";
+      return true;
     case "bench":
       return from.place === "pitch";
     case "out":
@@ -97,6 +98,8 @@ export function LineupEditor({ teamId, matchId, format, candidates, initial }: L
   const ids = useId();
   const [board, setBoard] = useState<LineupBoard | null>(() => initialBoard(format.playersOnField, candidates, initial));
   const [selection, dispatch] = useReducer(pitchSelection, IDLE);
+  /** A «No viene» player lifted by a tap: the next tap on a slot or a pitch magnet places them there. */
+  const [lifted, setLifted] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const attempt = useRef<{ key: string; event: MatchEvent } | null>(null);
@@ -117,10 +120,12 @@ export function LineupEditor({ teamId, matchId, format, candidates, initial }: L
 
   const edit = (next: LineupBoard) => {
     setBoard(next);
+    setLifted(null);
     dispatch({ type: "cancel" });
   };
   const cancel = () => {
-    const anchor = anchorOf(selection);
+    const anchor = anchorOf(selection) ?? lifted;
+    setLifted(null);
     dispatch({ type: "cancel" });
     if (anchor) document.querySelector<HTMLElement>(`[data-player-id="${anchor}"]`)?.focus();
   };
@@ -130,12 +135,24 @@ export function LineupEditor({ teamId, matchId, format, candidates, initial }: L
     if (next.kind === "swap" || next.kind === "substitution" || next.kind === "move") edit(applyDraft(board, next));
     else dispatch(action);
   };
-  const press = (pick: Pick) => run({ type: "tap", pick });
+  const press = (pick: Pick) => {
+    if (lifted && pick.place === "pitch") return edit(callUpOver(board, lifted, pick.playerId));
+    setLifted(null);
+    run({ type: "tap", pick });
+  };
+  const pressSlot = (slotId: string) => (lifted ? edit(moveToSlot(board, lifted, slotId)) : run({ type: "tap", pick: { place: "slot", slotId } }));
+  const lift = (id: string) => {
+    dispatch({ type: "cancel" });
+    setLifted(lifted === id ? null : id);
+  };
 
   function drop(from: MagnetPick, onto: DropTarget) {
     if (!board) return;
     if (onto.place === "zone") return edit(onto.zone === "bench" ? toBench(board, from.playerId) : toAbsent(board, from.playerId));
-    if (from.place === "out") return onto.place === "slot" ? edit(moveToSlot(board, from.playerId, onto.slotId)) : undefined;
+    if (from.place === "out") {
+      if (onto.place === "slot") return edit(moveToSlot(board, from.playerId, onto.slotId));
+      return onto.place === "pitch" ? edit(callUpOver(board, from.playerId, onto.playerId)) : undefined;
+    }
     const pick = { place: from.place, playerId: from.playerId };
     if (onto.place === "slot") run({ type: "drop", from: pick, onto });
     else if (onto.place === "pitch" || onto.place === "bench") run({ type: "drop", from: pick, onto: { place: onto.place, playerId: onto.playerId } });
@@ -179,7 +196,7 @@ export function LineupEditor({ teamId, matchId, format, candidates, initial }: L
         owed={false}
         goalkeeper={player.goalkeeper}
         note={candidate.guest ? "invitado" : undefined}
-        selected={view.selected.has(id)}
+        selected={view.selected.has(id) || lifted === id}
         onPress={onPress}
       />
     );
@@ -212,7 +229,7 @@ export function LineupEditor({ teamId, matchId, format, candidates, initial }: L
         candidates={view.candidates}
         draggingId={draggingId}
         onPress={(id) => press({ place: "pitch", playerId: id })}
-        onPressSlot={(slotId) => run({ type: "tap", pick: { place: "slot", slotId } })}
+        onPressSlot={pressSlot}
       />
 
       {selected ? (
@@ -249,7 +266,7 @@ export function LineupEditor({ teamId, matchId, format, candidates, initial }: L
           <ul aria-label="Jugadores que no vienen" className="flex flex-wrap gap-x-3 gap-y-6 px-0.5 pt-2">
             {lists.out.map((id) => (
               <li key={id} className={draggingId === id ? "flex flex-col items-center gap-2 opacity-60" : "flex flex-col items-center gap-2"}>
-                {magnetOf("out", id, () => edit(toBench(board, id)))}
+                {magnetOf("out", id, () => lift(id))}
                 <button
                   type="button"
                   className="action type-action min-h-11 px-3"

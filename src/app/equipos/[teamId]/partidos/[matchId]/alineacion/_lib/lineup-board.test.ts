@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import {
   applyDraft,
+  callUpOver,
   changeFormation,
   exchange,
   initialBoard,
@@ -124,6 +125,22 @@ describe("ops (immediate, immutable)", () => {
   test("moveToSlot onto an occupied slot, or into a slot of another formation, changes nothing", () => {
     expect(moveToSlot(base, "m2", "def-1")).toBe(base);
     expect(moveToSlot(base, "m2", "does-not-exist")).toBe(base);
+  });
+
+  test("callUpOver puts a «No viene» player in an occupied slot and sends the occupant to the bench (R-C1b)", () => {
+    const b = callUpOver(base, "x", "d1");
+    expect(placed(b)).toEqual({ gk: "k", "def-1": "x", "mid-1": "m1" });
+    expect(b.bench).toEqual(["m2", "d1"]);
+    expect(JSON.stringify(base)).toBe(snapshot);
+    const second = callUpOver(base, "f1", "k");
+    expect(placed(second).gk).toBe("f1");
+    expect(second.bench).toEqual(["m2", "k"]);
+  });
+
+  test("callUpOver changes nothing when the occupant is not on the pitch or the player already is", () => {
+    expect(callUpOver(base, "x", "m2")).toBe(base);
+    expect(callUpOver(base, "x", "f2")).toBe(base);
+    expect(callUpOver(base, "d1", "k")).toBe(base);
   });
 
   test("a full pitch has no free slot: the bench player can only swap (S32)", () => {
