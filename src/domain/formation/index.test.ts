@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import * as formation from "@/domain/formation";
 
 describe("formation public entry", () => {
-  it.each(["formationsFor", "defaultFormationFor", "validateFormation", "suggestedSlots"])(
+  it.each(["formationsFor", "defaultFormationFor", "findFormation", "remapToFormation", "validateFormation", "suggestedSlots"])(
     "exports the function %s",
     (name) => {
       expect(typeof (formation as Record<string, unknown>)[name]).toBe("function");
@@ -17,7 +17,7 @@ describe("formation public entry", () => {
 
   it("exports exactly the documented runtime names", () => {
     expect(Object.keys(formation).sort()).toEqual(
-      ["FORMATIONS", "defaultFormationFor", "formationsFor", "suggestedSlots", "validateFormation"].sort(),
+      ["FORMATIONS", "defaultFormationFor", "findFormation", "formationsFor", "remapToFormation", "suggestedSlots", "validateFormation"].sort(),
     );
   });
 
@@ -36,7 +36,7 @@ describe("formation purity", () => {
     .map((file) => [file, readFileSync(join(dir, file), "utf8")] as const);
 
   it("scans the module sources", () => {
-    expect(sources.map(([file]) => file).sort()).toEqual(["catalog.ts", "formation.ts", "index.ts", "suggest.ts"]);
+    expect(sources.map(([file]) => file).sort()).toEqual(["catalog.ts", "formation.ts", "index.ts", "remap.ts", "suggest.ts"]);
   });
 
   it.each(sources)("%s imports no framework", (_file, text) => {

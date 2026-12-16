@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultFormationFor, FORMATIONS, formationsFor } from "./catalog";
+import { defaultFormationFor, FORMATIONS, findFormation, formationsFor } from "./catalog";
 import { validateFormation } from "./formation";
 import { PLAYERS_ON_FIELD_OPTIONS } from "@/domain/team/match-format";
 
@@ -230,5 +230,17 @@ describe("catalog immutability", () => {
       (formation.slots[0] as { x: number }).x = 0;
     }).toThrow(TypeError);
     expect(FORMATIONS[0]?.name).toBe("3-2-1");
+  });
+});
+
+describe("findFormation", () => {
+  it("finds a catalog entry by id for its player count", () => {
+    expect(findFormation("f7-2-3-1", 7)).toBe(formationsFor(7)[1]);
+  });
+
+  it("is undefined for an unknown id or a formation of another player count", () => {
+    expect(findFormation("nope", 7)).toBeUndefined();
+    expect(findFormation("f8-3-3-1", 7)).toBeUndefined();
+    expect(findFormation("f7-3-2-1", 99)).toBeUndefined();
   });
 });

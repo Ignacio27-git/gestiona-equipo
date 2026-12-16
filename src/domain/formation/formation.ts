@@ -1,10 +1,16 @@
-import { POSITIONS, type Position } from "@/domain/player";
+import { POSITIONS, type PlayerId, type Position } from "@/domain/player";
 import type { FieldError } from "@/domain/shared/field-error";
 import { err, ok, type Result } from "@/domain/shared/result";
 import { validateId, validateName } from "@/domain/shared/text-fields";
 
 export type FormationId = string;
 export type SlotId = string;
+
+/** One player placed in one formation slot of a lineup. */
+export interface LineupSlot {
+  readonly slotId: SlotId;
+  readonly playerId: PlayerId;
+}
 
 /** A place on the pitch: a role plus normalized coordinates (y = 1 is the own goal, x runs left to right). */
 export interface FormationSlot {

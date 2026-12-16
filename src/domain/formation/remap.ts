@@ -1,0 +1,48 @@
+import type { PlayerId, Position } from "@/domain/player";
+import type { Formation, LineupSlot } from "./formation";
+
+/** A player to place and the role hint used to pick a slot (null when there is none). */
+export interface RemapPlayer {
+  readonly playerId: PlayerId;
+  readonly role: Position | null;
+}
+
+export interface RemapResult {
+  readonly slots: LineupSlot[];
+  /** Players beyond the slot count, in input order; always empty for N or fewer players. */
+  readonly unplaced: PlayerId[];
+}
+
+/**
+ * Places players into a formation: the goalkeeper-role player takes the gk slot, then players take free slots of
+ * their role (input order against slot order) and the rest fill the remaining free slots in slot order.
+ * Pure and deterministic; the result lists slots in formation slot order.
+ */
+export function remapToFormation(target: Formation, players: readonly RemapPlayer[]): RemapResult {
+  const free = [...target.slots];
+  const placed = new Map<PlayerId, string>();
+  const take = (player: RemapPlayer, slotIndex: number): void => {
+    const [slot] = free.splice(slotIndex, 1);
+    if (slot) placed.set(player.playerId, slot.id);
+  };
+
+  const keeper = players.find((player) => player.role === "GK");
+  const keeperSlot = free.findIndex((slot) => slot.role === "GK");
+  if (keeper && keeperSlot >= 0) take(keeper, keeperSlot);
+
+  for (const player of players) {
+    if (placed.has(player.playerId) || player.role === null) continue;
+    const index = free.findIndex((slot) => slot.role === player.role);
+    if (index >= 0) take(player, index);
+  }
+  for (const player of players) {
+    if (placed.has(player.playerId) || free.length === 0) continue;
+    take(player, 0);
+  }
+
+  const order = new Map(target.slots.map((slot, index) => [slot.id, index]));
+  const slots = [...placed].map(([playerId, slotId]) => ({ slotId, playerId }));
+  slots.sort((a, b) => (order.get(a.slotId) as number) - (order.get(b.slotId) as number));
+  const unplaced = players.filter((player) => !placed.has(player.playerId)).map((player) => player.playerId);
+  return { slots, unplaced };
+}

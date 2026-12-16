@@ -1,6 +1,6 @@
 import type { Position } from "@/domain/player";
 import { deepFreeze } from "@/domain/shared/deep-freeze";
-import type { Formation, FormationSlot } from "./formation";
+import type { Formation, FormationId, FormationSlot } from "./formation";
 
 type Row = readonly [Exclude<Position, "GK">, number];
 
@@ -84,4 +84,9 @@ export function formationsFor(playersOnField: number): readonly Formation[] {
 /** The first formation of the count, or undefined when the count has none. */
 export function defaultFormationFor(playersOnField: number): Formation | undefined {
   return formationsFor(playersOnField)[0];
+}
+
+/** The catalog entry with this id among the formations of the given player count, or undefined. */
+export function findFormation(id: FormationId, playersOnField: number): Formation | undefined {
+  return formationsFor(playersOnField).find((formation) => formation.id === id);
 }
