@@ -5,6 +5,7 @@ import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { ActionButton } from "@/app/_components/action-button/ActionButton";
 import { LinkButton } from "@/app/_components/link-button/LinkButton";
 import { MatchClock } from "@/app/_components/match-clock/MatchClock";
+import { FormationPitch } from "@/app/_components/formation/FormationPitch";
 import { Magnet } from "@/app/_components/magnet/Magnet";
 import { PlayerRow } from "@/app/_components/player-row/PlayerRow";
 import { Scoreboard } from "@/app/_components/scoreboard/Scoreboard";
@@ -30,6 +31,7 @@ import { warningMessage } from "@/app/equipos/[teamId]/partidos/[matchId]/direct
 import { recordLiveEventAction } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/actions";
 import { buildLiveView, type LiveRosterEntry } from "@/application/match/live-view";
 import { buildMinutesReport } from "@/application/match/minutes-report";
+import { findFormation } from "@/application/team/presentation";
 import type { LocalDate, RecordedEvent } from "@/domain/match";
 import type { MatchFormat } from "@/domain/team";
 
@@ -111,8 +113,14 @@ export function LiveConsole({ teamId, matchId, ownName, opponent, isHome, format
     dispatch({ type: "sync", pitch: new Set(pitchKey.split("|")), bench: new Set(benchKey.split("|")) });
   }, [pitchKey, benchKey]);
 
+  // Before kickoff, a lineup with a formation shows as a read-only pitch (step 2.3): nothing can be dropped on it.
+  const lineupFormation = view && view.clock.state === "not-started" ? view.lineupFormation : null;
+  const formation = lineupFormation ? findFormation(lineupFormation.formationId, format.playersOnField) : undefined;
+  const readOnlyPitch = lineupFormation !== null && formation !== undefined;
+
   const { containerProps, draggingId } = useMagnetDrag({
     onDrop: (from, onto) => dispatch({ type: "drop", from, onto }),
+    accepts: readOnlyPitch ? () => false : undefined,
   });
 
   if (!view) return <p role="alert" className="type-body border-l-4 border-magnet bg-board-2 px-3 py-2">No se ha podido leer el partido. Inténtalo de nuevo.</p>;
@@ -287,7 +295,20 @@ export function LiveConsole({ teamId, matchId, ownName, opponent, isHome, format
           <h2 id="pitch-heading" ref={pitchHeading} tabIndex={-1} className="type-label">
             En el campo
           </h2>
-          <ul className="pitch flex flex-wrap justify-center gap-x-3 gap-y-6 px-2 pt-6 pb-4">{view.pitch.map((row) => renderMagnet("pitch", row))}</ul>
+          {readOnlyPitch && formation && lineupFormation ? (
+            <FormationPitch
+              formation={formation}
+              label="Alineación en el campo"
+              occupants={lineupFormation.slots.flatMap((slot) => {
+                const row = view.pitch.find((candidate) => candidate.id === slot.playerId);
+                return row ? [{ slotId: slot.slotId, player: row }] : [];
+              })}
+              selected={new Set()}
+              candidates={new Set()}
+            />
+          ) : (
+            <ul className="pitch flex flex-wrap justify-center gap-x-3 gap-y-6 px-2 pt-6 pb-4">{view.pitch.map((row) => renderMagnet("pitch", row))}</ul>
+          )}
         </section>
         <section aria-labelledby="bench-heading" className="flex flex-col gap-2">
           <h2 id="bench-heading" className="type-label">

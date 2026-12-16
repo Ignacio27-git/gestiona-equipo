@@ -574,6 +574,80 @@ describe("LiveConsole", () => {
     });
   });
 
+  describe("read-only formation pitch before kickoff (S36-S38)", () => {
+    const F7 = { ...FORMAT, playersOnField: 7 };
+    const SQUAD = Array.from({ length: 9 }, (_, index) => ({
+      id: `p${index + 1}`,
+      name: `Jugador${index + 1}`,
+      number: index + 1,
+      goalkeeper: index === 0,
+      guest: false,
+    }));
+    const SLOT_IDS = ["gk", "def-1", "def-2", "def-3", "mid-1", "mid-2", "fwd-1"];
+    const STARTERS = SQUAD.slice(0, 7).map((player) => player.id);
+    const WITH_FORMATION: RecordedEvent = {
+      id: "lf",
+      at: T0,
+      type: "lineup-set",
+      starters: STARTERS,
+      bench: ["p8", "p9"],
+      formationId: "f7-3-2-1",
+      slots: SLOT_IDS.map((slotId, index) => ({ slotId, playerId: STARTERS[index]! })),
+      sequence: 1,
+    };
+    const LEGACY_F7: RecordedEvent = { id: "ll", at: T0, type: "lineup-set", starters: STARTERS, bench: ["p8", "p9"], sequence: 1 };
+    const slotOf = (name: string) => magnet(name).closest("li")?.getAttribute("data-slot");
+    const renderF7 = (log: RecordedEvent[], renderedAt = T0) => renderConsole(log, renderedAt, { format: F7, roster: SQUAD });
+
+    test("a formation lineup before kickoff puts each starter in their slot (S36)", () => {
+      renderF7([WITH_FORMATION]);
+      expect(screen.getByRole("list", { name: "Alineación en el campo" })).toBeInTheDocument();
+      expect(slotOf("Jugador1")).toBe("gk");
+      expect(slotOf("Jugador5")).toBe("mid-1");
+      expect(slotOf("Jugador7")).toBe("fwd-1");
+      expect(magnet("Jugador8")).toHaveAccessibleName(/en el banquillo/);
+    });
+
+    test("the pitch is read-only: a tap selects nothing and shows no bar (S36)", () => {
+      renderF7([WITH_FORMATION]);
+      fireEvent.click(magnet("Jugador2"));
+      fireEvent.click(magnet("Jugador8"));
+      expect(magnet("Jugador2")).toHaveAttribute("aria-pressed", "false");
+      expect(magnet("Jugador8")).toHaveAttribute("aria-pressed", "false");
+      expect(screen.queryByRole("group", { name: "Confirmar el cambio" })).not.toBeInTheDocument();
+      expect(document.querySelectorAll("[data-free-slot]")).toHaveLength(0);
+      expect(recordLiveEventAction).not.toHaveBeenCalled();
+    });
+
+    test("a pitch magnet cannot be dragged: a bench magnet dropped on it drafts no substitution (S36)", () => {
+      const original = document.elementFromPoint;
+      renderF7([WITH_FORMATION]);
+      document.elementFromPoint = () => magnet("Jugador2");
+      const source = magnet("Jugador8");
+      fireEvent.pointerDown(source, { pointerId: 1, clientX: 0, clientY: 0, button: 0, isPrimary: true });
+      fireEvent.pointerMove(source, { pointerId: 1, clientX: 30, clientY: 30 });
+      fireEvent.pointerUp(source, { pointerId: 1, clientX: 40, clientY: 40 });
+      document.elementFromPoint = original;
+      expect(screen.queryByRole("group", { name: "Confirmar el cambio" })).not.toBeInTheDocument();
+    });
+
+    test("a legacy lineup before kickoff renders as today, with no formation pitch (S37)", () => {
+      renderF7([LEGACY_F7]);
+      expect(screen.queryByRole("list", { name: "Alineación en el campo" })).not.toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "En el campo" })).toBeInTheDocument();
+      expect(magnet("Jugador1").closest("li")?.getAttribute("data-slot")).toBeNull();
+    });
+
+    test("after kickoff the 1.8 pitch and the two-tap substitution are unchanged (S38)", () => {
+      fakeServer([WITH_FORMATION]);
+      renderF7([WITH_FORMATION, { id: "s7", at: T0, type: "period-started", sequence: 2 }], T0 + 5 * MIN);
+      expect(screen.queryByRole("list", { name: "Alineación en el campo" })).not.toBeInTheDocument();
+      fireEvent.click(magnet("Jugador2"));
+      fireEvent.click(magnet("Jugador8"));
+      expect(screen.getByRole("group", { name: "Confirmar el cambio" })).toHaveTextContent("Sale Jugador2");
+    });
+  });
+
   test("a log the projection cannot read shows a message instead of the console", () => {
     const broken: RecordedEvent[] = [LINEUP, { id: "p", at: T0, type: "period-started", sequence: 2 }, { id: "p", at: T0, type: "period-started", sequence: 3 }];
     renderConsole(broken);
