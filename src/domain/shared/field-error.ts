@@ -36,6 +36,9 @@ export type FieldPath =
   | "starters"
   | "bench"
   | "slots"
+  | "formationId"
+  | "slots.slotId"
+  | "slots.playerId"
   | "slots.id"
   | "slots.role"
   | "slots.x"
@@ -59,7 +62,9 @@ export type ErrorCode =
   | "invalid-date"
   | "invalid-time"
   | "nonexistent-time"
-  | "unknown-player";
+  | "unknown-player"
+  | "unknown-formation"
+  | "unknown-slot";
 
 /**
  * A single validation failure; `min`/`max` are set for `out-of-range` and

@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { checkAppend } from "@/domain/match/check-append";
+import { checkAppend as checkAppendIn } from "@/domain/match/check-append";
 import type { MatchEvent } from "@/domain/match/events";
 import { recorded } from "@/domain/match/test-helpers";
+import type { FieldError } from "@/domain/shared/field-error";
+import { getFormatPreset } from "@/domain/team";
+
+const F7 = getFormatPreset("F7");
+const checkAppend = (log: Parameters<typeof checkAppendIn>[0], event: MatchEvent) => checkAppendIn(log, event, F7);
 
 const start = (id: string, at: number): MatchEvent => ({ id, at, type: "period-started" });
 const end = (id: string, at: number): MatchEvent => ({ id, at, type: "period-ended" });
@@ -327,5 +332,108 @@ describe("checkAppend void of a late substitution", () => {
       ok: false,
       error: [{ field: "targetId", code: "unknown-event", eventId: "ghost" }],
     });
+  });
+});
+
+describe("checkAppend lineup formation pair and starters cap", () => {
+  const SEVEN = ["a", "b", "c", "d", "e", "f", "g"];
+  const SLOTS_321 = ["gk", "def-1", "def-2", "def-3", "mid-1", "mid-2", "fwd-1"];
+  const pair = (players: readonly string[], slotIds: readonly string[] = SLOTS_321) =>
+    players.map((playerId, index) => ({ slotId: slotIds[index] as string, playerId }));
+  const withPair = (
+    starters: readonly string[],
+    extra: { formationId?: string; slots?: readonly { slotId: string; playerId: string }[] },
+    bench: readonly string[] = [],
+  ): MatchEvent => ({ id: "l", at: 0, type: "lineup-set", starters, bench, ...extra });
+  const errorsOf = (event: MatchEvent): FieldError[] => {
+    const result = checkAppend([], event);
+    if (result.ok) throw new Error("expected rejection");
+    return result.error;
+  };
+
+  it("rejects a partial pair in both directions (S3, S4)", () => {
+    expect(errorsOf(withPair(["a"], { formationId: "f7-3-2-1" }))).toEqual([{ field: "slots", code: "required", eventId: "l" }]);
+    expect(errorsOf(withPair(["a"], { slots: pair(["a"]) }))).toEqual([{ field: "formationId", code: "required", eventId: "l" }]);
+  });
+
+  it("accepts an empty pair with no starters (S5)", () => {
+    expect(checkAppend([], withPair([], { formationId: "f7-3-2-1", slots: [] })).ok).toBe(true);
+  });
+
+  it("rejects a formation of another player count (S6) and an unknown formation id", () => {
+    expect(errorsOf(withPair(["a"], { formationId: "f8-3-3-1", slots: pair(["a"]) }))).toEqual([
+      { field: "formationId", code: "unknown-formation", eventId: "l" },
+    ]);
+    expect(errorsOf(withPair(["a"], { formationId: "nope", slots: pair(["a"]) }))).toEqual([
+      { field: "formationId", code: "unknown-formation", eventId: "l" },
+    ]);
+  });
+
+  it("rejects a slot id that is not in the formation (S7)", () => {
+    expect(errorsOf(withPair(["a"], { formationId: "f7-3-2-1", slots: [{ slotId: "xyz", playerId: "a" }] }))).toEqual([
+      { field: "slots.slotId", code: "unknown-slot", eventId: "l", index: 0 },
+    ]);
+  });
+
+  it("rejects a repeated slot or a repeated player (S8)", () => {
+    const sameSlot = withPair(["a", "b"], {
+      formationId: "f7-3-2-1",
+      slots: [
+        { slotId: "gk", playerId: "a" },
+        { slotId: "gk", playerId: "b" },
+      ],
+    });
+    expect(errorsOf(sameSlot)).toEqual([{ field: "slots.slotId", code: "duplicate", eventId: "l", index: 1 }]);
+    const samePlayer = withPair(["a"], {
+      formationId: "f7-3-2-1",
+      slots: [
+        { slotId: "gk", playerId: "a" },
+        { slotId: "def-1", playerId: "a" },
+      ],
+    });
+    expect(errorsOf(samePlayer)).toContainEqual({ field: "slots.playerId", code: "duplicate", eventId: "l", index: 1 });
+  });
+
+  it("rejects a slot player that is not a starter (S9) and a starter without a slot (S9b)", () => {
+    expect(errorsOf(withPair(["a"], { formationId: "f7-3-2-1", slots: pair(["z"]) }))).toEqual([
+      { field: "slots", code: "mismatch", eventId: "l" },
+    ]);
+    expect(errorsOf(withPair(["a", "b"], { formationId: "f7-3-2-1", slots: pair(["a"]) }))).toEqual([
+      { field: "slots", code: "mismatch", eventId: "l" },
+    ]);
+  });
+
+  it("rejects more starters than slots even with a pair (S10)", () => {
+    const eight = [...SEVEN, "h"];
+    expect(errorsOf(withPair(eight, { formationId: "f7-3-2-1", slots: pair(SEVEN) }))).toContainEqual({
+      field: "starters",
+      code: "out-of-range",
+      max: 7,
+      eventId: "l",
+    });
+  });
+
+  it("accepts fewer starters than slots when they match the slot entries (S11)", () => {
+    const five = SEVEN.slice(0, 5);
+    expect(checkAppend([], withPair(five, { formationId: "f7-3-2-1", slots: pair(five) })).ok).toBe(true);
+  });
+
+  it("accepts a valid full pair unchanged (S12)", () => {
+    const event = withPair(SEVEN, { formationId: "f7-3-2-1", slots: pair(SEVEN) }, ["x"]);
+    expect(checkAppend([], event)).toEqual({ ok: true, value: event });
+  });
+
+  it("applies the starters cap to a new legacy-shaped lineup (S13)", () => {
+    expect(errorsOf(lineup("l", 0, [...SEVEN, "h"], []))).toEqual([{ field: "starters", code: "out-of-range", max: 7, eventId: "l" }]);
+  });
+
+  it("accepts a legacy-shaped lineup with N or fewer starters (S13b)", () => {
+    expect(checkAppend([], lineup("l", 0, SEVEN, ["x"])).ok).toBe(true);
+    expect(checkAppend([], lineup("l", 0, ["a"], [])).ok).toBe(true);
+  });
+
+  it("never re-validates a stored legacy lineup with more starters than N (S13c)", () => {
+    const stored = recorded([lineup("old", 0, [...SEVEN, "h", "i"], [])]);
+    expect(checkAppend(stored, start("s1", 10)).ok).toBe(true);
   });
 });

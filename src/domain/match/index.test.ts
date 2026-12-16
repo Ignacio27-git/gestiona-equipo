@@ -51,7 +51,7 @@ describe("match public entry", () => {
 
   it("works end to end: validate an append, then project the log", () => {
     const first: MatchEvent = { id: "l", at: 0, type: "lineup-set", starters: ["a"], bench: [] };
-    const checked = match.checkAppend([], first);
+    const checked = match.checkAppend([], first, getFormatPreset("F7"));
     expect(checked).toEqual({ ok: true, value: first });
     const projected = match.projectMatch([{ ...first, sequence: 1 }], getFormatPreset("F7"), 0);
     if (!projected.ok) throw new Error("expected ok");

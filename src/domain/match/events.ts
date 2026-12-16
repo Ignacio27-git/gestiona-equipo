@@ -1,3 +1,4 @@
+import type { FormationId, LineupSlot } from "@/domain/formation";
 import type { PlayerId } from "@/domain/player";
 
 /** Caller-generated opaque id, unique inside one match. */
@@ -25,7 +26,14 @@ export type GoalMinute = ManualMinute;
 
 export type MatchEvent = EventBase &
   (
-    | { readonly type: "lineup-set"; readonly starters: readonly PlayerId[]; readonly bench: readonly PlayerId[] }
+    | {
+        readonly type: "lineup-set";
+        readonly starters: readonly PlayerId[];
+        readonly bench: readonly PlayerId[];
+        /** Optional pair (present together or absent together): the formation and who stands in each slot. */
+        readonly formationId?: FormationId;
+        readonly slots?: readonly LineupSlot[];
+      }
     | { readonly type: "bench-player-added" | "bench-player-removed"; readonly playerId: PlayerId }
     | { readonly type: "period-started" | "clock-paused" | "clock-resumed" | "period-ended" }
     | { readonly type: "substitution"; readonly outPlayerId: PlayerId; readonly inPlayerId: PlayerId }

@@ -109,6 +109,21 @@ describe("projectMatch acceptance: full seven-a-side match", () => {
   });
 });
 
+describe("projectMatch formation invariance (S16)", () => {
+  const withPair: MatchEvent = {
+    ...LINEUP,
+    formationId: "f7-3-2-1",
+    slots: STARTERS.map((playerId, index) => ({ slotId: ["gk", "def-1", "def-2", "def-3", "mid-1", "mid-2", "fwd-1"][index] as string, playerId })),
+  };
+  const rest = [start("s1", 0), pause("p1", 10), resume("r1", 12), end("e1", 30)];
+
+  it("derives identical minutes, score and warnings with and without the formation pair", () => {
+    const plain = projectOk(recorded([LINEUP, ...rest]), at(40));
+    const formed = projectOk(recorded([withPair, ...rest]), at(40));
+    expect(formed).toEqual(plain);
+  });
+});
+
 describe("projectMatch open match", () => {
   it("uses now only to close the running segment", () => {
     const log = recorded([LINEUP, start("p1", 0)]);
