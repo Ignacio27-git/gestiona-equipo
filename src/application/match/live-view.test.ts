@@ -164,6 +164,27 @@ describe("buildLiveView", () => {
   });
 });
 
+describe("lineupFormation", () => {
+  const slots = [{ slotId: "gk", playerId: "a" }];
+
+  it("is null with no lineup or with a legacy-shaped lineup", () => {
+    expect(view(log()).lineupFormation).toBeNull();
+    expect(view(log(lineup)).lineupFormation).toBeNull();
+  });
+
+  it("exposes the pair of the last lineup", () => {
+    const first: MatchEvent = { ...lineup, formationId: "f7-3-2-1", slots };
+    const second: MatchEvent = { ...lineup, id: "l2", formationId: "f7-2-3-1", slots };
+    expect(view(log(first)).lineupFormation).toEqual({ formationId: "f7-3-2-1", slots });
+    expect(view(log(first, second)).lineupFormation).toEqual({ formationId: "f7-2-3-1", slots });
+  });
+
+  it("is null when a later legacy-shaped lineup supersedes a formation one", () => {
+    const first: MatchEvent = { ...lineup, formationId: "f7-3-2-1", slots };
+    expect(view(log(first, { ...lineup, id: "l2" })).lineupFormation).toBeNull();
+  });
+});
+
 describe("corrections (step 1.9)", () => {
   const end1: MatchEvent = { id: "pe1", at: 20 * MIN, type: "period-ended" };
   const goal: MatchEvent = { id: "g", at: 5 * MIN, type: "goal-scored", scorer: "a" };

@@ -102,6 +102,23 @@ export function describeEventStoreContract(name: string, createFixture: () => Pr
       expect(await store.list(MATCH)).toEqual([{ ...lineup, sequence: 1 }]);
     });
 
+    it("round-trips a lineup-set with its formation pair unchanged (S14)", async () => {
+      const withPair: MatchEvent = {
+        id: "e0",
+        at: 0,
+        type: "lineup-set",
+        starters: ["a", "b"],
+        bench: ["c"],
+        formationId: "f7-3-2-1",
+        slots: [
+          { slotId: "gk", playerId: "a" },
+          { slotId: "def-1", playerId: "b" },
+        ],
+      };
+      await store.append(MATCH, withPair);
+      expect(await store.list(MATCH)).toEqual([{ ...withPair, sequence: 1 }]);
+    });
+
     it("does not keep a reference to the appended event", async () => {
       const mutable = { id: "e0", at: 0, type: "lineup-set" as const, starters: ["a"], bench: [] as string[] };
       await store.append(MATCH, mutable);

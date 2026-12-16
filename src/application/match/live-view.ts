@@ -12,6 +12,7 @@ import {
   type RecordedEvent,
   type Score,
 } from "@/domain/match";
+import type { FormationId, LineupSlot } from "@/domain/formation";
 import type { GuestPlayer, Player, PlayerId } from "@/domain/player";
 import type { FieldError } from "@/domain/shared/field-error";
 import { ok, type Result } from "@/domain/shared/result";
@@ -105,6 +106,12 @@ export interface CorrectionEntry {
 /** What the console should offer next: the lineup, a kickoff (or the next period), play, or nothing (implicit end). */
 export type LiveStep = "lineup" | "start" | "play" | "ended";
 
+/** The formation and slot placement of the current lineup (step 2.3). */
+export interface LiveLineupFormation {
+  readonly formationId: FormationId;
+  readonly slots: readonly LineupSlot[];
+}
+
 export interface LiveView {
   readonly clock: LiveClock;
   readonly score: Score;
@@ -122,6 +129,8 @@ export interface LiveView {
   readonly corrections: readonly CorrectionEntry[];
   /** Goals, late substitutions and voids may be entered: a period has started (also after the end). */
   readonly canCorrect: boolean;
+  /** The current lineup's formation pair, or null for no lineup or a legacy-shaped one. */
+  readonly lineupFormation: LiveLineupFormation | null;
 }
 
 /** The last period of the format has ended: the console offers nothing more and the minutes report may be built. */
@@ -243,5 +252,9 @@ export function buildLiveView(input: {
     undoablePeriodEnd: undoablePeriodEnd(log),
     corrections,
     canCorrect: projection.clock.state !== "not-started",
+    lineupFormation:
+      lineup?.type === "lineup-set" && lineup.formationId !== undefined && lineup.slots !== undefined
+        ? { formationId: lineup.formationId, slots: lineup.slots }
+        : null,
   });
 }

@@ -39,6 +39,29 @@ function parseMinute(value: unknown, errors: FieldError[]): GoalMinute | undefin
   return undefined;
 }
 
+/** The optional formation pair of a lineup: both fields or neither; a half pair or a malformed entry is an error. */
+function parseFormationPair(raw: Record<string, unknown>, errors: FieldError[]): Record<string, unknown> {
+  const { formationId, slots } = raw;
+  if (formationId === undefined && slots === undefined) return {};
+  if (slots === undefined) return errors.push({ field: "slots", code: "required" }), {};
+  if (formationId === undefined) return errors.push({ field: "formationId", code: "required" }), {};
+  let valid = true;
+  if (!isText(formationId)) {
+    errors.push({ field: "formationId", code: "required" });
+    valid = false;
+  }
+  const entries = Array.isArray(slots) ? (slots as unknown[]) : null;
+  if (entries === null || !entries.every((entry) => isRecord(entry) && isText(entry.slotId) && isText(entry.playerId))) {
+    errors.push({ field: "slots", code: "required" });
+    valid = false;
+  }
+  if (!valid || entries === null) return {};
+  return {
+    formationId,
+    slots: entries.map((entry) => ({ slotId: (entry as Record<string, unknown>).slotId, playerId: (entry as Record<string, unknown>).playerId })),
+  };
+}
+
 function playerField(raw: Record<string, unknown>, key: string, errors: FieldError[]): string {
   if (isText(raw[key])) return raw[key];
   errors.push({ field: "playerId", code: "required" });
@@ -51,7 +74,7 @@ function parseBody(type: EventType, raw: Record<string, unknown>, errors: FieldE
     case "lineup-set": {
       const starters = isTextList(raw.starters) ? raw.starters : (errors.push({ field: "starters", code: "required" }), []);
       const bench = isTextList(raw.bench) ? raw.bench : (errors.push({ field: "bench", code: "required" }), []);
-      return { starters, bench };
+      return { starters, bench, ...parseFormationPair(raw, errors) };
     }
     case "bench-player-added":
     case "bench-player-removed":

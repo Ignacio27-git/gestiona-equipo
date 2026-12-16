@@ -108,4 +108,46 @@ describe("parseMatchEvent", () => {
       value: { id: "e", at: 1, type: "late-substitution", outPlayerId: "a", inPlayerId: "c", minute: { period: 2, minute: 4 } },
     });
   });
+
+  describe("lineup formation pair", () => {
+    const lineup = { id: "l", at: 5, type: "lineup-set", starters: ["a", "b"], bench: ["c"] };
+    const slots = [
+      { slotId: "gk", playerId: "a" },
+      { slotId: "def-1", playerId: "b" },
+    ];
+
+    it("keeps formationId and slots in order and values, and survives a second parse (S14)", () => {
+      const event = { ...lineup, formationId: "f7-3-2-1", slots };
+      const first = parseMatchEvent(event);
+      expect(first).toEqual({ ok: true, value: event });
+      if (!first.ok) throw new Error("expected ok");
+      expect(parseMatchEvent(JSON.parse(JSON.stringify(first.value)))).toEqual(first);
+    });
+
+    it("adds no pair keys to a legacy-shaped event (S15)", () => {
+      const parsed = parseMatchEvent(lineup);
+      expect(parsed).toEqual({ ok: true, value: lineup });
+      if (parsed.ok) expect(Object.keys(parsed.value)).not.toContain("formationId");
+      if (parsed.ok) expect(Object.keys(parsed.value)).not.toContain("slots");
+    });
+
+    it("drops stray keys inside a slot entry", () => {
+      const parsed = parseMatchEvent({ ...lineup, formationId: "f7-3-2-1", slots: [{ slotId: "gk", playerId: "a", evil: 1 }] });
+      expect(parsed).toEqual({ ok: true, value: { ...lineup, formationId: "f7-3-2-1", slots: [{ slotId: "gk", playerId: "a" }] } });
+    });
+
+    it("rejects a half pair with an error on the missing field (S15b)", () => {
+      expect(issues({ ...lineup, formationId: "f7-3-2-1" })).toEqual([["slots", "required"]]);
+      expect(issues({ ...lineup, slots })).toEqual([["formationId", "required"]]);
+    });
+
+    it("rejects a malformed pair (S15b)", () => {
+      expect(issues({ ...lineup, formationId: " ", slots })).toEqual([["formationId", "required"]]);
+      expect(issues({ ...lineup, formationId: 4, slots })).toEqual([["formationId", "required"]]);
+      expect(issues({ ...lineup, formationId: "f7-3-2-1", slots: "gk" })).toEqual([["slots", "required"]]);
+      expect(issues({ ...lineup, formationId: "f7-3-2-1", slots: [{ slotId: 3, playerId: "a" }] })).toEqual([["slots", "required"]]);
+      expect(issues({ ...lineup, formationId: "f7-3-2-1", slots: [{ slotId: "gk", playerId: "" }] })).toEqual([["slots", "required"]]);
+      expect(issues({ ...lineup, formationId: "f7-3-2-1", slots: [null] })).toEqual([["slots", "required"]]);
+    });
+  });
 });
