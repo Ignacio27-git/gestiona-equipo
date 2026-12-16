@@ -16,7 +16,7 @@ export function PlacementBar({ name, onBench, onAbsent, onCancel }: PlacementBar
   return (
     <div role="group" aria-label={`Colocar a ${name}`} className="flex flex-col gap-3 rounded-md border-2 border-ink bg-board-2 p-3">
       <p className="type-body font-bold">{name}</p>
-      <div className={onBench ? "grid grid-cols-3 gap-2" : "grid grid-cols-2 gap-2"}>
+      <div className="grid grid-cols-2 gap-2">
         {onBench ? (
           <button type="button" className="action type-action min-h-16" data-tone="outline" onClick={onBench}>
             Al banquillo
@@ -25,7 +25,7 @@ export function PlacementBar({ name, onBench, onAbsent, onCancel }: PlacementBar
         <button type="button" className="action type-action min-h-16" data-tone="outline" onClick={onAbsent}>
           No viene
         </button>
-        <button type="button" className="action type-action min-h-16" data-tone="outline" onClick={onCancel}>
+        <button type="button" className={onBench ? "action type-action col-span-2 min-h-16" : "action type-action min-h-16"} data-tone="outline" onClick={onCancel}>
           <Icon name="x" />
           <span>Cancelar</span>
         </button>

@@ -195,6 +195,7 @@ export function LineupEditor({ teamId, matchId, format, candidates, initial }: L
         delta={0}
         owed={false}
         goalkeeper={player.goalkeeper}
+        bare
         note={candidate.guest ? "invitado" : undefined}
         selected={view.selected.has(id) || lifted === id}
         onPress={onPress}
@@ -221,6 +222,7 @@ export function LineupEditor({ teamId, matchId, format, candidates, initial }: L
       <FormationPitch
         formation={formation}
         label="Jugadores en el campo"
+        bare
         occupants={board.slots.flatMap((slot) => {
           const candidate = byId.get(slot.playerId);
           return candidate ? [{ slotId: slot.slotId, player: toPitchPlayer(candidate) }] : [];

@@ -27,6 +27,8 @@ type FormationPitchProps = {
   draggingId?: string | null;
   /** Accessible name of the list of positions. */
   label: string;
+  /** Magnets without minutes or delta (before kickoff nothing has been played). */
+  bare?: boolean;
   onPress?: (id: PlayerId) => void;
   /** Opt-in: with it, empty slots are buttons (`data-free-slot`) that a tap or a drag can target. Without it they stay inert. */
   onPressSlot?: (slotId: SlotId) => void;
@@ -48,7 +50,7 @@ const SWAP_HINT = "Toca a otro jugador del campo para intercambiarlos, o al mism
  * formation (a dense pitch shrinks its magnets only while it is narrow, by container query). Empty slots show their role and are not press targets yet (moving to a free slot comes with 2.3).
  * Motion is CSS only (slot transitions and the candidate pulse), so reduced motion switches it off globally.
  */
-export function FormationPitch({ formation, occupants, selected, candidates, draggingId, label, onPress, onPressSlot }: FormationPitchProps) {
+export function FormationPitch({ formation, occupants, selected, candidates, draggingId, label, bare, onPress, onPressSlot }: FormationPitchProps) {
   const dense = pitchDensity(formation) === "dense";
   const narrow = narrowLayout(formation);
   const slots = new Map(formation.slots.map((slot) => [slot.id, slot]));
@@ -87,6 +89,7 @@ export function FormationPitch({ formation, occupants, selected, candidates, dra
                 selected={selected.has(player.id)}
                 candidate={candidates.has(player.id)}
                 dense={dense}
+                bare={bare}
                 onPress={() => onPress?.(player.id)}
               />
             </li>

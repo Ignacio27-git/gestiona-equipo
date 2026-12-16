@@ -21,6 +21,8 @@ type MagnetProps = {
   /** Extra word for the spoken label only, e.g. «invitado». */
   note?: string;
   selected?: boolean;
+  /** Before kickoff nothing has been played: no minutes, no delta badge, and neither in the spoken label. */
+  bare?: boolean;
   /** Crowded pitch (F11): the stylesheet shrinks the magnet to a 44 px disc while the pitch is narrow. */
   dense?: boolean;
   /** Possible swap partner while another pitch magnet is selected (pulses; motion only). */
@@ -35,13 +37,12 @@ function describeDelta(delta: number): string {
 }
 
 /** Player magnet. The ring colour is a supporting cue: the dorsal, the label and the «PT» mark carry the role. */
-export function Magnet({ place, playerId, number, name, minutes, delta, owed, goalkeeper, note, selected, dense, candidate, onPress }: MagnetProps) {
+export function Magnet({ place, playerId, number, name, minutes, delta, owed, goalkeeper, note, selected, bare, dense, candidate, onPress }: MagnetProps) {
   const label = [
     name,
     number === null ? "sin dorsal" : `dorsal ${number}`,
-    `${minutes} minutos`,
-    describeDelta(delta),
-    ...(owed ? ["necesita minutos"] : []),
+    ...(bare ? [] : [`${minutes} minutos`, describeDelta(delta)]),
+    ...(owed && !bare ? ["necesita minutos"] : []),
     ...(goalkeeper ? ["portero"] : []),
     ...(note ? [note] : []),
     PLACE_LABEL[place],
@@ -63,13 +64,15 @@ export function Magnet({ place, playerId, number, name, minutes, delta, owed, go
     >
       <span className="magnet-disc">
         <span className="type-magnet-number">{number ?? "–"}</span>
-        <span className="magnet-minutes type-magnet-minutes">{`${minutes}'`}</span>
+        {bare ? null : <span className="magnet-minutes type-magnet-minutes">{`${minutes}'`}</span>}
       </span>
       <span className="magnet-name type-name">{name}</span>
       {goalkeeper ? <span className="magnet-pt">PT</span> : null}
-      <span className="magnet-delta">
-        <DeltaBadge delta={delta} owed={owed} />
-      </span>
+      {bare ? null : (
+        <span className="magnet-delta">
+          <DeltaBadge delta={delta} owed={owed} />
+        </span>
+      )}
     </button>
   );
 }

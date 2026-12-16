@@ -74,6 +74,15 @@ describe("LineupEditor layout and a new lineup (S26, S28)", () => {
     expect(screen.getByText("Titulares: 0 de 7 · Convocados: 0")).toBeInTheDocument();
   });
 
+  test("magnets carry no minutes or delta before kickoff, on the pitch, the bench or «No viene»", () => {
+    renderEditor();
+    place("Marta", "portero");
+    callUp("Nora");
+    expect(document.querySelectorAll(".magnet-minutes, .magnet-delta")).toHaveLength(0);
+    expect(magnet("Marta")).toHaveAccessibleName("Marta, dorsal 7, portero, en el campo");
+    expect(magnet("Lola")).toHaveAccessibleName("Lola, dorsal 9, no viene");
+  });
+
   test("tells a guest apart in the spoken label of its magnet", () => {
     renderEditor();
     expect(screen.getByRole("button", { name: /^Pablo, dorsal 12.*invitado/ })).toBeInTheDocument();

@@ -117,6 +117,16 @@ describe("Magnet", () => {
     expect(screen.getByRole("button")).toHaveAccessibleName("Álex P., sin dorsal, 12 minutos, le faltan 4, en el campo");
   });
 
+  test("bare drops the minutes, the delta badge and their words from the label (nothing has been played yet)", () => {
+    const { container, rerender } = render(<Magnet {...base} bare />);
+    expect(container.querySelector(".magnet-minutes")).toBeNull();
+    expect(container.querySelector(".magnet-delta")).toBeNull();
+    expect(screen.getByRole("button")).toHaveAccessibleName("Álex P., dorsal 10, en el campo");
+    rerender(<Magnet {...base} />);
+    expect(container.querySelector(".magnet-minutes")).toHaveTextContent("12'");
+    expect(screen.getByRole("button")).toHaveAccessibleName(/12 minutos, le faltan 4/);
+  });
+
   test("a shirt number of 0 is a real dorsal, not a missing one", () => {
     render(<Magnet {...base} number={0} />);
     expect(screen.getByText("0")).toHaveClass("type-magnet-number");
