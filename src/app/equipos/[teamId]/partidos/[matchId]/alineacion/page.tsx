@@ -13,7 +13,7 @@ import { liveMatchFor } from "@/composition";
 export const metadata: Metadata = { title: "Alineación · Gestiona Equipo" };
 
 /**
- * Lineup screen of a match (before kickoff): the call-up with its starters, and the guests of this match. Once a
+ * Lineup screen of a match (before kickoff): the call-up on a pitch with its formation, and the guests of this match. Once a
  * period has started the call-up and the guests are fixed, so the visitor goes to the live console (R4.19).
  */
 export default async function LineupPage({
@@ -29,16 +29,27 @@ export default async function LineupPage({
   if (log.some((event) => event.type === "period-started")) redirect(`${base}/directo`);
 
   const stored = log.findLast((event) => event.type === "lineup-set");
-  const initial = stored?.type === "lineup-set" ? { starters: stored.starters, bench: stored.bench } : null;
+  const initial =
+    stored?.type === "lineup-set"
+      ? {
+          starters: stored.starters,
+          bench: stored.bench,
+          ...(stored.formationId !== undefined && stored.slots ? { formationId: stored.formationId, slots: stored.slots } : {}),
+        }
+      : null;
   // Archived players are not offered, except those already in the stored lineup, so saving again does not drop them.
   const kept = new Set([...(initial?.starters ?? []), ...(initial?.bench ?? [])]);
   const guestIds = new Set(guests.map((guest) => guest.id));
+  const positions = new Map([...players, ...archivedPlayers].map((player) => [player.id, player.position]));
   const candidates = liveRoster({
     kitId: match.kitId,
     players,
     archivedPlayers: archivedPlayers.filter((player) => kept.has(player.id)),
     guests,
-  }).map((entry) => ({ id: entry.id, name: entry.name, number: entry.number, guest: guestIds.has(entry.id) }));
+  }).map((entry) => {
+    const position = positions.get(entry.id);
+    return { id: entry.id, name: entry.name, number: entry.number, guest: guestIds.has(entry.id), ...(position ? { position } : {}) };
+  });
 
   return (
     <>

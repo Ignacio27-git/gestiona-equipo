@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { liveMatchFor, notFound, redirect } = vi.hoisted(() => ({
@@ -23,7 +23,10 @@ const LOADED = {
   team: { id: "t1", name: "Benjamín A", format: FORMAT, kits: [{ id: "k1", name: "Home" }], archivedKits: [] },
   match: MATCH,
   log: [],
-  players: [{ id: "p1", teamId: "t1", name: "Marta", shirtNumbers: { k1: 7 } }],
+  players: [
+    { id: "p1", teamId: "t1", name: "Marta", shirtNumbers: { k1: 7 }, position: "GK" },
+    { id: "p2", teamId: "t1", name: "Nora", shirtNumbers: {} },
+  ],
   archivedPlayers: [],
   guests: [{ id: "g1", name: "Pablo", matchId: "m1", shirtNumber: 12 }],
   renderedAt: 1_000,
@@ -51,8 +54,8 @@ describe("lineup page", () => {
 
     expect(liveMatchFor).toHaveBeenCalledWith({ teamId: "t1", matchId: "m1" });
     expect(screen.getByRole("heading", { level: 1, name: "Alineación · Betis" })).toBeInTheDocument();
-    expect(screen.getByRole("group", { name: "Marta, dorsal 7" })).toBeInTheDocument();
-    expect(screen.getByRole("group", { name: "Pablo, dorsal 12, invitado" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Marta, dorsal 7/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Pablo, dorsal 12.*invitado/ })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Ir al partido en directo" })).toBeNull();
   });
 
@@ -80,9 +83,50 @@ describe("lineup page", () => {
 
     await renderPage();
 
-    expect(within(screen.getByRole("group", { name: "Marta, dorsal 7" })).getByRole("radio", { name: "Titular" })).toBeChecked();
-    expect(within(screen.getByRole("group", { name: "Iván, sin dorsal" })).getByRole("radio", { name: "Banquillo" })).toBeChecked();
-    expect(screen.queryByRole("group", { name: /Rafa/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Marta, dorsal 7.*en el campo/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Iván, sin dorsal.*en el banquillo/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Rafa/ })).toBeNull();
+  });
+
+  it("passes each player's position to the editor: the goalkeeper of a legacy lineup takes the keeper slot", async () => {
+    liveMatchFor.mockResolvedValue({
+      ok: true,
+      value: { ...LOADED, log: [{ id: "l", at: 1, type: "lineup-set", starters: ["p2", "p1"], bench: [], sequence: 1 }] },
+    });
+
+    await renderPage();
+
+    expect(screen.getByRole("button", { name: /^Marta,/ }).closest("li")).toHaveAttribute("data-slot", "gk");
+    expect(screen.getByRole("button", { name: /^Nora,/ }).closest("li")).toHaveAttribute("data-slot", "def-1");
+  });
+
+  it("hands a stored formation and its slots to the editor", async () => {
+    liveMatchFor.mockResolvedValue({
+      ok: true,
+      value: {
+        ...LOADED,
+        log: [
+          {
+            id: "l",
+            at: 1,
+            type: "lineup-set",
+            starters: ["p1", "p2"],
+            bench: [],
+            formationId: "f7-2-3-1",
+            slots: [
+              { slotId: "gk", playerId: "p1" },
+              { slotId: "mid-3", playerId: "p2" },
+            ],
+            sequence: 1,
+          },
+        ],
+      },
+    });
+
+    await renderPage();
+
+    expect(screen.getByLabelText("Formación")).toHaveValue("f7-2-3-1");
+    expect(screen.getByRole("button", { name: /^Nora,/ }).closest("li")).toHaveAttribute("data-slot", "mid-3");
   });
 
   it("offers the live match once a lineup is set", async () => {

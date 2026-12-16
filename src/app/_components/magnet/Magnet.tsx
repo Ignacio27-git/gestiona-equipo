@@ -18,6 +18,8 @@ type MagnetProps = {
   delta: number;
   owed: boolean;
   goalkeeper: boolean;
+  /** Extra word for the spoken label only, e.g. «invitado». */
+  note?: string;
   selected?: boolean;
   /** Crowded pitch (F11): the stylesheet shrinks the magnet to a 44 px disc while the pitch is narrow. */
   dense?: boolean;
@@ -33,7 +35,7 @@ function describeDelta(delta: number): string {
 }
 
 /** Player magnet. The ring colour is a supporting cue: the dorsal, the label and the «PT» mark carry the role. */
-export function Magnet({ place, playerId, number, name, minutes, delta, owed, goalkeeper, selected, dense, candidate, onPress }: MagnetProps) {
+export function Magnet({ place, playerId, number, name, minutes, delta, owed, goalkeeper, note, selected, dense, candidate, onPress }: MagnetProps) {
   const label = [
     name,
     number === null ? "sin dorsal" : `dorsal ${number}`,
@@ -41,6 +43,7 @@ export function Magnet({ place, playerId, number, name, minutes, delta, owed, go
     describeDelta(delta),
     ...(owed ? ["necesita minutos"] : []),
     ...(goalkeeper ? ["portero"] : []),
+    ...(note ? [note] : []),
     PLACE_LABEL[place],
   ].join(", ");
 

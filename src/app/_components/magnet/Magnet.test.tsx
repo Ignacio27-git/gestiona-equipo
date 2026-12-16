@@ -36,6 +36,11 @@ describe("Magnet", () => {
     expect(out).toHaveAccessibleName("Álex P., dorsal 10, 12 minutos, le faltan 4, no viene");
   });
 
+  test("an optional note (a guest) is spoken before the place", () => {
+    render(<Magnet {...base} note="invitado" />);
+    expect(screen.getByRole("button")).toHaveAccessibleName("Álex P., dorsal 10, 12 minutos, le faltan 4, invitado, en el campo");
+  });
+
   test("the label reads the player, dorsal, minutes and delta in Spanish", () => {
     render(<Magnet {...base} />);
     expect(screen.getByRole("button")).toHaveAccessibleName(
