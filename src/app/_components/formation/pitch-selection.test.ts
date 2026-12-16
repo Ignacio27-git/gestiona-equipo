@@ -6,15 +6,18 @@ import {
   IDLE,
   pitchSelection,
   selectionView,
+  type FreeSlot,
   type Pick,
   type PitchSelection,
   type PitchSelectionAction,
+  type Target,
 } from "./pitch-selection";
 
 const pitch = (playerId: string): Pick => ({ place: "pitch", playerId });
 const bench = (playerId: string): Pick => ({ place: "bench", playerId });
-const tap = (pick: Pick): PitchSelectionAction => ({ type: "tap", pick });
-const drop = (from: Pick, onto: Pick): PitchSelectionAction => ({ type: "drop", from, onto });
+const slot = (slotId: string): FreeSlot => ({ place: "slot", slotId });
+const tap = (pick: Target): PitchSelectionAction => ({ type: "tap", pick });
+const drop = (from: Pick, onto: Target): PitchSelectionAction => ({ type: "drop", from, onto });
 const run = (state: PitchSelection, ...actions: PitchSelectionAction[]) => actions.reduce(pitchSelection, state);
 
 const ids = (...values: string[]): ReadonlySet<string> => new Set(values);
@@ -237,5 +240,74 @@ describe("anchorOf", () => {
   test("a swap returns to the first player and a substitution to the one leaving the pitch", () => {
     expect(anchorOf(run(IDLE, tap(pitch("a")), tap(pitch("b"))))).toBe("a");
     expect(anchorOf(run(IDLE, tap(bench("z")), tap(pitch("a"))))).toBe("a");
+  });
+});
+
+describe("free slot as a destination (S21-S25)", () => {
+  test("a selected pitch player plus a free slot becomes a move (S21)", () => {
+    expect(run(IDLE, tap(pitch("a")), tap(slot("fwd-1")))).toEqual({ kind: "move", pick: pitch("a"), slotId: "fwd-1" });
+  });
+
+  test("a selected bench player plus a free slot becomes a move (S22)", () => {
+    expect(run(IDLE, tap(bench("z")), tap(slot("mid-2")))).toEqual({ kind: "move", pick: bench("z"), slotId: "mid-2" });
+  });
+
+  test("dropping a bench magnet on a free slot is the same move (S23)", () => {
+    expect(run(IDLE, drop(bench("z"), slot("mid-2")))).toEqual({ kind: "move", pick: bench("z"), slotId: "mid-2" });
+    expect(run(IDLE, drop(pitch("a"), slot("fwd-1")))).toEqual({ kind: "move", pick: pitch("a"), slotId: "fwd-1" });
+  });
+
+  test("tapping a free slot with no selection does nothing (S24)", () => {
+    expect(run(IDLE, tap(slot("fwd-1")))).toBe(IDLE);
+  });
+
+  test("a free slot does not change a swap or a substitution draft", () => {
+    const swap = run(IDLE, tap(pitch("a")), tap(pitch("b")));
+    expect(run(swap, tap(slot("fwd-1")))).toBe(swap);
+    const substitution = run(IDLE, tap(pitch("a")), tap(bench("z")));
+    expect(run(substitution, tap(slot("fwd-1")))).toBe(substitution);
+  });
+
+  test("an occupied slot target still swaps as before (S25)", () => {
+    expect(run(IDLE, tap(pitch("a")), tap(pitch("b")))).toEqual({ kind: "swap", first: "a", second: "b" });
+    expect(run(IDLE, drop(pitch("a"), pitch("b")))).toEqual({ kind: "swap", first: "a", second: "b" });
+  });
+
+  test("a move draft shows the mover as selected, no candidates, no bar, and returns focus to the mover", () => {
+    const move = run(IDLE, tap(bench("z")), tap(slot("mid-2")));
+    expect(selectionView(move, ids("a", "b"))).toEqual({ selected: ids("z"), candidates: ids() });
+    expect(activeBar(move)).toBeNull();
+    expect(anchorOf(move)).toBe("z");
+  });
+
+  test("tapping another free slot retargets the move; tapping the mover cancels it; another player replaces it", () => {
+    const move = run(IDLE, tap(pitch("a")), tap(slot("fwd-1")));
+    expect(run(move, tap(slot("mid-2")))).toEqual({ kind: "move", pick: pitch("a"), slotId: "mid-2" });
+    expect(run(move, tap(pitch("a")))).toEqual(IDLE);
+    expect(run(move, tap(pitch("b")))).toEqual({ kind: "swap", first: "a", second: "b" });
+    expect(run(move, tap(bench("z")))).toEqual({ kind: "substitution", out: "a", in: "z" });
+  });
+
+  describe("sync keeps a move only while the mover and the slot are still there", () => {
+    const move = run(IDLE, tap(bench("z")), tap(slot("mid-2")));
+    const sync = (pitchIds: string[], benchIds: string[], free?: string[]): PitchSelectionAction => ({
+      type: "sync",
+      pitch: ids(...pitchIds),
+      bench: ids(...benchIds),
+      ...(free ? { free: ids(...free) } : {}),
+    });
+
+    test("kept when the mover is on its side and the slot is free (or no slot info is given)", () => {
+      expect(run(move, sync(["a"], ["z"], ["mid-2"]))).toBe(move);
+      expect(run(move, sync(["a"], ["z"]))).toBe(move);
+    });
+
+    test("downgraded to the mover alone when the slot got taken", () => {
+      expect(run(move, sync(["a"], ["z"], ["fwd-1"]))).toEqual({ kind: "one", pick: bench("z") });
+    });
+
+    test("dropped when the mover left its side", () => {
+      expect(run(move, sync(["a", "z"], [], ["mid-2"]))).toEqual(IDLE);
+    });
   });
 });

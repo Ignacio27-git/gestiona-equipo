@@ -1,7 +1,12 @@
 import { DeltaBadge } from "@/app/_components/delta-badge/DeltaBadge";
 
+/** «out» is the lineup editor's «No viene» list; only the editor renders it. */
+type Place = "pitch" | "bench" | "out";
+
+const PLACE_LABEL: Record<Place, string> = { pitch: "en el campo", bench: "en el banquillo", out: "no viene" };
+
 type MagnetProps = {
-  place: "pitch" | "bench";
+  place: Place;
   /** Shirt number of the match's kit; null when the player has none (shown as a dash). */
   number: number | null;
   /** Lets a pointer drag find the magnet under the pointer (`data-player-id`). */
@@ -36,7 +41,7 @@ export function Magnet({ place, playerId, number, name, minutes, delta, owed, go
     describeDelta(delta),
     ...(owed ? ["necesita minutos"] : []),
     ...(goalkeeper ? ["portero"] : []),
-    place === "pitch" ? "en el campo" : "en el banquillo",
+    PLACE_LABEL[place],
   ].join(", ");
 
   return (

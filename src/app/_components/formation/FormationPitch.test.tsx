@@ -97,6 +97,28 @@ describe("FormationPitch", () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
+  test("with onPressSlot an empty slot is a button that reports its slot id and carries data-free-slot", () => {
+    const f = formation("f7-3-2-1");
+    const onPressSlot = vi.fn();
+    const onPress = vi.fn();
+    render(<FormationPitch {...base} formation={f} occupants={fill(f, 5)} onPress={onPress} onPressSlot={onPressSlot} />);
+
+    const free = screen.getAllByRole("button", { name: /^Puesto libre/ });
+    expect(free.map((button) => button.getAttribute("data-free-slot"))).toEqual(["mid-2", "fwd-1"]);
+    expect(screen.getAllByRole("button")).toHaveLength(7);
+    fireEvent.click(free[0] as HTMLElement);
+    expect(onPressSlot).toHaveBeenCalledTimes(1);
+    expect(onPressSlot).toHaveBeenCalledWith(free[0]?.getAttribute("data-free-slot"));
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
+  test("a slot button is named after the free role, and an occupied slot is never one", () => {
+    const f = formation("f7-3-2-1");
+    render(<FormationPitch {...base} formation={f} occupants={fill(f, 6)} onPressSlot={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Puesto libre: delantero" })).toHaveAttribute("data-free-slot", "fwd-1");
+    expect(document.querySelectorAll("[data-free-slot]")).toHaveLength(1);
+  });
+
   test("F11 marks its magnets dense (CSS shrinks them on a narrow pitch); F7 uses regular ones (S1.2)", () => {
     const f11 = formation("f11-4-4-2");
     const { unmount } = render(<FormationPitch {...base} formation={f11} occupants={fill(f11)} />);

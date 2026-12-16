@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 
-import { useMagnetDrag, type MagnetPick } from "@/app/_components/magnet/use-magnet-drag";
+import { useMagnetDrag, type DropTarget, type MagnetPick } from "@/app/_components/magnet/use-magnet-drag";
 
 type AcceptsRule = (from: MagnetPick, onto: MagnetPick) => boolean;
 
@@ -144,5 +144,106 @@ describe("useMagnetDrag accepts rule (opt-in)", () => {
     document.body.innerHTML = "";
     const same = dragAOnto(() => A());
     expect(same.onDrop).not.toHaveBeenCalled();
+  });
+});
+
+describe("useMagnetDrag drop targets (opt-in)", () => {
+  function Board({ onDrop, accepts }: { onDrop: (from: unknown, onto: unknown) => void; accepts?: (from: unknown, onto: unknown) => boolean }) {
+    const { containerProps } = useMagnetDrag<MagnetPick, DropTarget>({
+      onDrop,
+      accepts: accepts as ((from: MagnetPick, onto: DropTarget) => boolean) | undefined,
+      elementAt: () => target.current,
+    });
+    return (
+      <div {...containerProps}>
+        <button data-player-id="a" data-place="pitch">A</button>
+        <button data-player-id="b" data-place="bench">B</button>
+        <button data-free-slot="fwd-1" data-testid="slot">slot</button>
+        <section data-drop-zone="bench" data-testid="bench-zone">
+          <button data-player-id="c" data-place="bench">C</button>
+        </section>
+        <section data-drop-zone="out" data-testid="out-zone">
+          <button data-player-id="o" data-place="out">O</button>
+          <span data-testid="out-gap">gap</span>
+        </section>
+        <section data-drop-zone="bench" data-testid="slot-in-zone">
+          <button data-free-slot="mid-1" data-testid="nested-slot">nested</button>
+        </section>
+      </div>
+    );
+  }
+  const target: { current: Element | null } = { current: null };
+  const dragFrom = (source: Element, over: Element | null) => {
+    target.current = over;
+    down(source, 0, 0);
+    move(source, 30, 30);
+    up(source, 40, 40);
+  };
+  const wide = () => true;
+  const O = () => screen.getByText("O");
+
+  test("a free slot resolves to a slot target with its id", () => {
+    const onDrop = vi.fn();
+    render(<Board onDrop={onDrop} accepts={wide} />);
+    dragFrom(B(), screen.getByTestId("slot"));
+    expect(onDrop).toHaveBeenCalledWith({ place: "bench", playerId: "b" }, { place: "slot", slotId: "fwd-1" });
+  });
+
+  test("a zone resolves to a zone target; a magnet inside it wins over the zone", () => {
+    const onDrop = vi.fn();
+    render(<Board onDrop={onDrop} accepts={wide} />);
+    dragFrom(A(), screen.getByTestId("bench-zone"));
+    expect(onDrop).toHaveBeenLastCalledWith({ place: "pitch", playerId: "a" }, { place: "zone", zone: "bench" });
+    dragFrom(A(), screen.getByText("C"));
+    expect(onDrop).toHaveBeenLastCalledWith({ place: "pitch", playerId: "a" }, { place: "bench", playerId: "c" });
+  });
+
+  test("a free slot wins over the zone that contains it", () => {
+    const onDrop = vi.fn();
+    render(<Board onDrop={onDrop} accepts={wide} />);
+    dragFrom(A(), screen.getByTestId("nested-slot"));
+    expect(onDrop).toHaveBeenCalledWith({ place: "pitch", playerId: "a" }, { place: "slot", slotId: "mid-1" });
+  });
+
+  test("an out magnet can be dragged, and as a target it resolves to its zone", () => {
+    const onDrop = vi.fn();
+    render(<Board onDrop={onDrop} accepts={wide} />);
+    dragFrom(O(), screen.getByText("C"));
+    expect(onDrop).toHaveBeenLastCalledWith({ place: "out", playerId: "o" }, { place: "bench", playerId: "c" });
+    dragFrom(A(), O());
+    expect(onDrop).toHaveBeenLastCalledWith({ place: "pitch", playerId: "a" }, { place: "zone", zone: "out" });
+    dragFrom(A(), screen.getByTestId("out-gap"));
+    expect(onDrop).toHaveBeenLastCalledWith({ place: "pitch", playerId: "a" }, { place: "zone", zone: "out" });
+  });
+
+  test("the custom rule receives slot and zone targets and can refuse them", () => {
+    const onDrop = vi.fn();
+    const accepts = vi.fn(() => false);
+    render(<Board onDrop={onDrop} accepts={accepts} />);
+    dragFrom(A(), screen.getByTestId("slot"));
+    expect(accepts).toHaveBeenCalledWith({ place: "pitch", playerId: "a" }, { place: "slot", slotId: "fwd-1" });
+    dragFrom(A(), screen.getByTestId("out-zone"));
+    expect(accepts).toHaveBeenLastCalledWith({ place: "pitch", playerId: "a" }, { place: "zone", zone: "out" });
+    expect(onDrop).not.toHaveBeenCalled();
+  });
+
+  test("1.8 regression: the default rule rejects a free slot, a zone and an out magnet, on either side", () => {
+    const onDrop = vi.fn();
+    render(<Board onDrop={onDrop} />);
+    dragFrom(A(), screen.getByTestId("slot"));
+    dragFrom(B(), screen.getByTestId("slot"));
+    dragFrom(A(), screen.getByTestId("bench-zone"));
+    dragFrom(A(), screen.getByTestId("out-zone"));
+    dragFrom(A(), O());
+    dragFrom(O(), B());
+    dragFrom(O(), A());
+    expect(onDrop).not.toHaveBeenCalled();
+  });
+
+  test("1.8 regression: the default rule still accepts a magnet of the other side", () => {
+    const onDrop = vi.fn();
+    render(<Board onDrop={onDrop} />);
+    dragFrom(A(), B());
+    expect(onDrop).toHaveBeenCalledWith({ place: "pitch", playerId: "a" }, { place: "bench", playerId: "b" });
   });
 });

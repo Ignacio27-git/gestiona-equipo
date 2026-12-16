@@ -314,7 +314,7 @@
   .magnet[data-place="pitch"] {
     --focus: var(--on-felt);
   }
-  .magnet[data-place="bench"] {
+  .magnet:is([data-place="bench"], [data-place="out"]) {
     --magnet-size: 56px;
     --magnet-number-size: 24px;
     width: 66px;
@@ -375,25 +375,25 @@
     line-height: 18px;
     letter-spacing: 0.04em;
   }
-  .magnet[data-place="bench"] .magnet-pt {
+  .magnet:is([data-place="bench"], [data-place="out"]) .magnet-pt {
     top: -8px;
   }
-  .magnet[data-place="bench"] .magnet-disc {
+  .magnet:is([data-place="bench"], [data-place="out"]) .magnet-disc {
     background: var(--board);
     color: var(--ink);
     box-shadow:
       inset 0 0 0 3px var(--magnet),
       var(--shadow);
   }
-  .magnet[data-place="bench"][data-gk] .magnet-disc {
+  .magnet:is([data-place="bench"], [data-place="out"])[data-gk] .magnet-disc {
     box-shadow:
       inset 0 0 0 3px var(--magnet-gk),
       var(--shadow);
   }
-  .magnet[data-place="bench"] .magnet-name {
+  .magnet:is([data-place="bench"], [data-place="out"]) .magnet-name {
     color: var(--ink);
   }
-  .magnet[data-place="bench"] .magnet-delta {
+  .magnet:is([data-place="bench"], [data-place="out"]) .magnet-delta {
     top: -8px;
     right: -4px;
   }
@@ -405,14 +405,14 @@
     outline: 3px dashed var(--on-felt);
     outline-offset: 6px;
   }
-  .magnet[data-place="bench"][data-owed] .magnet-disc {
+  .magnet:is([data-place="bench"], [data-place="out"])[data-owed] .magnet-disc {
     box-shadow:
       inset 0 0 0 3px var(--magnet),
       0 0 0 4px var(--marker),
       var(--shadow);
     outline-color: var(--ink);
   }
-  .magnet[data-place="bench"][data-gk][data-owed] .magnet-disc {
+  .magnet:is([data-place="bench"], [data-place="out"])[data-gk][data-owed] .magnet-disc {
     box-shadow:
       inset 0 0 0 3px var(--magnet-gk),
       0 0 0 4px var(--marker),
@@ -427,14 +427,14 @@
       var(--lift);
     outline: 0;
   }
-  .magnet[data-place="bench"][aria-pressed="true"] .magnet-disc {
+  .magnet:is([data-place="bench"], [data-place="out"])[aria-pressed="true"] .magnet-disc {
     box-shadow:
       inset 0 0 0 3px var(--magnet),
       0 0 0 3px var(--board-2),
       0 0 0 6px var(--ink),
       var(--lift);
   }
-  .magnet[data-place="bench"][data-gk][aria-pressed="true"] .magnet-disc {
+  .magnet:is([data-place="bench"], [data-place="out"])[data-gk][aria-pressed="true"] .magnet-disc {
     box-shadow:
       inset 0 0 0 3px var(--magnet-gk),
       0 0 0 3px var(--board-2),
@@ -468,8 +468,11 @@
   .formation-slot[data-dragging] {
     opacity: 0.6;
   }
-  /* Free slot: a dashed ring and the role in words; it is not a press target, so the felt keeps panning. */
+  /* Free slot: a dashed ring and the role in words. Inert (the felt keeps panning) unless it is a button: the editor's drop and tap target. */
   .formation-slot-empty {
+    padding: 0;
+    background: transparent;
+    font-family: inherit;
     display: grid;
     place-items: center;
     width: 56px;
@@ -480,6 +483,10 @@
     font-size: 12px;
     font-weight: 700;
     letter-spacing: 0.06em;
+  }
+  button.formation-slot-empty {
+    cursor: pointer;
+    touch-action: manipulation;
   }
   /*
    * Compact magnets for dense formations (F11) on a narrow pitch: layout-driven by the pitch's own width, so a

@@ -28,7 +28,18 @@ type FormationPitchProps = {
   /** Accessible name of the list of positions. */
   label: string;
   onPress?: (id: PlayerId) => void;
+  /** Opt-in: with it, empty slots are buttons (`data-free-slot`) that a tap or a drag can target. Without it they stay inert. */
+  onPressSlot?: (slotId: SlotId) => void;
 };
+
+function EmptySlotText({ role }: { role: Formation["slots"][number]["role"] }) {
+  return (
+    <>
+      <span aria-hidden="true">{roleLabel(role)}</span>
+      <span className="sr-only">{`Puesto libre: ${roleName(role)}`}</span>
+    </>
+  );
+}
 
 const SWAP_HINT = "Toca a otro jugador del campo para intercambiarlos, o al mismo para cancelar.";
 
@@ -37,7 +48,7 @@ const SWAP_HINT = "Toca a otro jugador del campo para intercambiarlos, o al mism
  * formation (a dense pitch shrinks its magnets only while it is narrow, by container query). Empty slots show their role and are not press targets yet (moving to a free slot comes with 2.3).
  * Motion is CSS only (slot transitions and the candidate pulse), so reduced motion switches it off globally.
  */
-export function FormationPitch({ formation, occupants, selected, candidates, draggingId, label, onPress }: FormationPitchProps) {
+export function FormationPitch({ formation, occupants, selected, candidates, draggingId, label, onPress, onPressSlot }: FormationPitchProps) {
   const dense = pitchDensity(formation) === "dense";
   const narrow = narrowLayout(formation);
   const slots = new Map(formation.slots.map((slot) => [slot.id, slot]));
@@ -85,10 +96,15 @@ export function FormationPitch({ formation, occupants, selected, candidates, dra
           .filter((slot) => !taken.has(slot.id))
           .map((slot) => (
             <li key={`slot:${slot.id}`} className="formation-slot" data-slot={slot.id} data-empty="" data-split={narrow.get(slot.id)?.split ? "" : undefined} style={styleOf(slot)}>
-              <span className="formation-slot-empty">
-                <span aria-hidden="true">{roleLabel(slot.role)}</span>
-                <span className="sr-only">{`Puesto libre: ${roleName(slot.role)}`}</span>
-              </span>
+              {onPressSlot ? (
+                <button type="button" className="formation-slot-empty" data-free-slot={slot.id} onClick={() => onPressSlot(slot.id)}>
+                  <EmptySlotText role={slot.role} />
+                </button>
+              ) : (
+                <span className="formation-slot-empty">
+                  <EmptySlotText role={slot.role} />
+                </span>
+              )}
             </li>
           ))}
       </ul>

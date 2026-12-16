@@ -28,6 +28,14 @@ describe("Magnet", () => {
     expect(bench.getAttribute("aria-label")).not.toBe(pitchName);
   });
 
+  test("the «out» place is the editor's «No viene» magnet: its own place and spoken label", () => {
+    render(<Magnet {...base} place="out" playerId="o" />);
+    const out = screen.getByRole("button");
+    expect(out).toHaveAttribute("data-place", "out");
+    expect(out).toHaveAttribute("data-player-id", "o");
+    expect(out).toHaveAccessibleName("Álex P., dorsal 10, 12 minutos, le faltan 4, no viene");
+  });
+
   test("the label reads the player, dorsal, minutes and delta in Spanish", () => {
     render(<Magnet {...base} />);
     expect(screen.getByRole("button")).toHaveAccessibleName(
