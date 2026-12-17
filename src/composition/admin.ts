@@ -12,14 +12,17 @@ import {
 } from "@/application/access/coach-accounts";
 import { assignCoach, createTeam, listTeams, removeCoach, teamAssignments } from "@/application/access/team-admin";
 import type { Viewer } from "@/application/access/viewer";
+import { importTeamFromSource, teamSourceStatus } from "@/application/importer/team-import";
 import { createTeamFromSource, previewTeamImport } from "@/application/importer/team-onboarding";
 import { rfafSourceValidator } from "@/infrastructure/rfaf";
 import { createAdminAuthClient } from "@/infrastructure/supabase/admin";
 import { createCoachAccounts, type AdminAuthClient } from "@/infrastructure/supabase/coach-accounts";
 import { readSupabaseEnv } from "@/infrastructure/supabase/env";
 import { createMemberships } from "@/infrastructure/supabase/memberships";
-import { createSessionClient } from "@/infrastructure/supabase/server-client";
+import { createSessionClient, type SessionClient } from "@/infrastructure/supabase/server-client";
 import { createTeamCatalog } from "@/infrastructure/supabase/team-catalog";
+import { createTeamImportStore } from "@/infrastructure/supabase/team-import-store";
+import { createTeamSourceStore } from "@/infrastructure/supabase/team-source-store";
 import { createViewerSource } from "@/infrastructure/supabase/viewer";
 
 import { createRfafImporter } from "./rfaf";
@@ -27,6 +30,8 @@ import { createRfafImporter } from "./rfaf";
 interface AdminRequest {
   readonly viewer: Viewer | null;
   readonly deps: AdminDeps;
+  /** The admin's own session client: the source and import stores run under it, so RLS applies. */
+  readonly client: SessionClient;
 }
 
 /**
@@ -46,7 +51,7 @@ async function adminRequest(): Promise<AdminRequest> {
     teams: createTeamCatalog(client),
     memberships: createMemberships(client),
   };
-  return { viewer, deps };
+  return { viewer, deps, client };
 }
 
 export async function listCoachAccounts() {
@@ -116,4 +121,30 @@ export async function createRfafTeam(input: {
 }) {
   const { viewer, deps } = await adminRequest();
   return createTeamFromSource({ validator: rfafSourceValidator, teams: deps.teams }, viewer, input);
+}
+
+/** Admin only: does the team already have its RFAF links? Decides between the confirmation and the links form. */
+export async function rfafSourceStatus(teamId: unknown) {
+  const { viewer, client } = await adminRequest();
+  return teamSourceStatus({ sources: createTeamSourceStore(client) }, viewer, teamId);
+}
+
+/**
+ * Admin only: one RFAF import for the team, then one transactional write of the new players and matches.
+ * A team without stored links posts both; stored links always win. Nothing of the source is returned
+ * except counts (D-45).
+ */
+export async function importRfafTeam(input: { teamId: unknown; calendarUrl?: unknown; teamUrl?: unknown }) {
+  const { viewer, deps, client } = await adminRequest();
+  return importTeamFromSource(
+    {
+      validator: rfafSourceValidator,
+      importer: createRfafImporter(),
+      teams: deps.teams,
+      sources: createTeamSourceStore(client),
+      imports: createTeamImportStore(client),
+    },
+    viewer,
+    input,
+  );
 }

@@ -16,10 +16,13 @@ import {
   createCoachAccount,
   createRfafTeam,
   deactivateCoachAccount,
+  importRfafTeam,
   listCoachAccounts,
   listAllTeams,
   previewRfafTeam,
+  rfafSourceStatus,
 } from "@/composition/admin";
+import { FORMAT_PRESETS } from "@/domain/team";
 
 const ADMIN_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
 
@@ -159,5 +162,92 @@ describe("composition RFAF onboarding wiring", () => {
       "create_team_with_source",
       expect.objectContaining({ p_name: "Benjamin", p_kit_name: "Local", p_calendar_url: LINKS.calendarUrl, p_team_url: LINKS.teamUrl }),
     );
+  });
+});
+
+describe("composition RFAF import wiring", () => {
+  const TEAM_ID = "a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1";
+  const STORED = {
+    calendar_url:
+      "https://www.rfaf.es/pnfg/NPcd/NFG_VisCalendario_Vis?cod_primaria=1000120&codtemporada=22&codcompeticion=48466362&codgrupo=48466366&CodJornada=9",
+    team_url: "https://www.rfaf.es/pnfg/NPcd/NFG_VisEquipos?cod_primaria=1000119&Codigo_Equipo=45111796",
+  };
+
+  /** A session client for an import request: the team, and its stored links when `source` is not null. */
+  function importSession(user: { id: string } | null, isAdmin: boolean, source: typeof STORED | null) {
+    const rpc = vi.fn(async (fn: string) => ({ data: fn === "is_club_admin" ? isAdmin : null, error: null }));
+    const rowFor = (table: string) =>
+      table === "teams" ? { id: TEAM_ID, name: "Benjamin A", format: FORMAT_PRESETS.F7 } : source;
+    const client = {
+      auth: { getUser: async () => ({ data: { user }, error: user ? null : { status: 401 } }) },
+      rpc,
+      from: (table: string) => ({
+        select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: rowFor(table), error: null }) }) }),
+        insert: vi.fn(async () => ({ error: null })),
+      }),
+    };
+    return { client, rpc };
+  }
+
+  beforeEach(() => {
+    createAdminAuthClient.mockReset();
+    createSessionClient.mockReset();
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("refuses a coach and a missing session before any network or write (RI-1)", async () => {
+    const network = vi.fn();
+    vi.stubGlobal("fetch", network);
+    const coach = importSession({ id: "coach" }, false, STORED);
+    createSessionClient.mockReturnValue(coach.client);
+
+    expect(await importRfafTeam({ teamId: TEAM_ID })).toEqual({ ok: false, error: { kind: "forbidden" } });
+    expect(await rfafSourceStatus(TEAM_ID)).toEqual({ ok: false, error: { kind: "forbidden" } });
+
+    createSessionClient.mockReturnValue(importSession(null, false, null).client);
+    expect(await importRfafTeam({ teamId: TEAM_ID })).toEqual({ ok: false, error: { kind: "unauthenticated" } });
+    expect(network).not.toHaveBeenCalled();
+    expect(coach.rpc).not.toHaveBeenCalledWith("import_team_from_source", expect.anything());
+  });
+
+  it("reports whether the team already has stored links to an admin", async () => {
+    createSessionClient.mockReturnValue(importSession({ id: ADMIN_ID }, true, STORED).client);
+    expect(await rfafSourceStatus(TEAM_ID)).toEqual({ ok: true, value: { hasSource: true } });
+
+    createSessionClient.mockReturnValue(importSession({ id: ADMIN_ID }, true, null).client);
+    expect(await rfafSourceStatus(TEAM_ID)).toEqual({ ok: true, value: { hasSource: false } });
+  });
+
+  it("a blank contact ends as misconfigured with no request and no import RPC (RI-11)", async () => {
+    const admin = importSession({ id: ADMIN_ID }, true, STORED);
+    createSessionClient.mockReturnValue(admin.client);
+    const network = vi.fn();
+    vi.stubGlobal("fetch", network);
+    vi.stubEnv("RFAF_CONTACT", "");
+
+    expect(await importRfafTeam({ teamId: TEAM_ID })).toEqual({ ok: false, error: { kind: "import", reason: "misconfigured" } });
+    expect(network).not.toHaveBeenCalled();
+    expect(admin.rpc).not.toHaveBeenCalledWith("import_team_from_source", expect.anything());
+  });
+
+  it("a legacy team with invalid posted links stops before any request (RO-1 S2)", async () => {
+    createSessionClient.mockReturnValue(importSession({ id: ADMIN_ID }, true, null).client);
+    const network = vi.fn();
+    vi.stubGlobal("fetch", network);
+
+    expect(await importRfafTeam({ teamId: TEAM_ID, calendarUrl: "https://evil.example/c", teamUrl: "https://evil.example/t" })).toEqual({
+      ok: false,
+      error: {
+        kind: "invalid",
+        issues: [
+          { field: "calendarUrl", code: "invalid" },
+          { field: "teamUrl", code: "invalid" },
+        ],
+      },
+    });
+    expect(network).not.toHaveBeenCalled();
   });
 });

@@ -420,9 +420,40 @@ const forbidden: Case[] = [
     expectedRule: IMPORT_RULE,
     expectedMessage: "Application tests may only use the in-memory adapter.",
   },
+  {
+    name: "the import use case cannot reach the supabase adapters",
+    filePath: "src/application/importer/team-import.ts",
+    code: 'import { y } from "@/infrastructure/supabase/team-import-store";\nexport const v = y;\n',
+    expectedRule: IMPORT_RULE,
+    expectedMessage: "Application reaches adapters through ports.",
+  },
+  {
+    name: "the import use case cannot reach composition",
+    filePath: "src/application/importer/team-import.ts",
+    code: 'import { y } from "@/composition/admin";\nexport const v = y;\n',
+    expectedRule: IMPORT_RULE,
+    expectedMessage: "Only the app layer and the proxy reach composition.",
+  },
 ];
 
 const allowed: Case[] = [
+  {
+    name: "the supabase import stores can import the importer ports and errors",
+    filePath: "src/infrastructure/supabase/team-source-store.ts",
+    code: [
+      'import { SourceAlreadyRegistered } from "@/application/importer/source-registration";',
+      'import type { TeamSourceStore } from "@/application/importer/team-importer";',
+      "export const v: TeamSourceStore | typeof SourceAlreadyRegistered | null = null;",
+      "",
+    ].join("\n"),
+    expectedRule: null,
+  },
+  {
+    name: "the admin team actions can import composition",
+    filePath: "src/app/admin/equipos/[teamId]/actions.ts",
+    code: 'import { y } from "@/composition";\nexport const v = y;\n',
+    expectedRule: null,
+  },
   {
     name: "the importer can import access",
     filePath: "src/application/importer/x.ts",
