@@ -84,7 +84,10 @@ function tapSwap(state: { first: PlayerId; second: PlayerId }, tapped: Pick): Pi
 
 function tapSubstitution(state: { out: PlayerId; in: PlayerId }, tapped: Pick): PitchSelection {
   if (tapped.place === "pitch") {
-    return tapped.playerId === state.out ? one({ place: "bench", playerId: state.in }) : substitution(tapped.playerId, state.in);
+    // A second pitch player never rewrites who goes out (the 1.8 re-pick): the two pitch players are a swap selection.
+    return tapped.playerId === state.out
+      ? one({ place: "bench", playerId: state.in })
+      : { kind: "swap", first: state.out, second: tapped.playerId };
   }
   return tapped.playerId === state.in ? one({ place: "pitch", playerId: state.out }) : substitution(state.out, tapped.playerId);
 }

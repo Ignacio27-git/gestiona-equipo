@@ -90,4 +90,42 @@ describe("CorrectionList", () => {
     }
     expect(onVoid).not.toHaveBeenCalled();
   });
+
+  describe("tactical events (step 2.4)", () => {
+    const tactical: CorrectionEntry[] = [
+      entry({
+        eventId: "t1",
+        type: "positions-swapped",
+        players: [
+          { role: "first", id: "a", name: "Marta" },
+          { role: "second", id: "b", name: "Lola" },
+        ],
+      }),
+      entry({ eventId: "t2", type: "formation-changed", formationName: "2-3-1" }),
+      entry({ eventId: "t3", type: "player-moved", players: [{ role: "moved", id: "a", name: "Marta" }], slotRole: "DEF" }),
+      entry({ eventId: "t4", type: "player-moved", players: [{ role: "moved", id: "a", name: "Marta" }], slotRole: null }),
+      entry({ eventId: "t5", type: "formation-changed", formationName: null, voided: true, voidTargetId: "v9" }),
+    ];
+
+    test("labels the three tactical events in Spanish, with no minute (S10)", () => {
+      render(<CorrectionList entries={tactical} disabled={false} onVoid={vi.fn()} />);
+      const items = within(screen.getByRole("list", { name: "Goles y cambios" })).getAllByRole("listitem");
+      expect(items.map((item) => item.querySelector("[data-description]")?.textContent)).toEqual([
+        "Intercambio: Marta ↔ Lola",
+        "Formación: 2-3-1",
+        "Cambio de puesto: Marta pasa a defensa",
+        "Cambio de puesto: Marta",
+        "Formación cambiada",
+      ]);
+    });
+
+    test("each one can be voided and, once voided, restored (S11)", () => {
+      const onVoid = vi.fn();
+      render(<CorrectionList entries={tactical} disabled={false} onVoid={onVoid} />);
+      fireEvent.click(screen.getByRole("button", { name: "Anular: Intercambio: Marta ↔ Lola" }));
+      expect(onVoid).toHaveBeenCalledWith("t1");
+      fireEvent.click(screen.getByRole("button", { name: "Recuperar: Formación cambiada" }));
+      expect(onVoid).toHaveBeenLastCalledWith("v9");
+    });
+  });
 });

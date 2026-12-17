@@ -574,7 +574,7 @@ describe("LiveConsole", () => {
     });
   });
 
-  describe("read-only formation pitch before kickoff (S36-S38)", () => {
+  describe("formation pitch before and after kickoff (S28, S33, S36)", () => {
     const F7 = { ...FORMAT, playersOnField: 7 };
     const SQUAD = Array.from({ length: 9 }, (_, index) => ({
       id: `p${index + 1}`,
@@ -647,17 +647,17 @@ describe("LiveConsole", () => {
       expect(bar).toHaveTextContent("Entra Jugador9");
     });
 
-    test("a legacy lineup before kickoff renders as today, with no formation pitch (S37)", () => {
+    test("a legacy lineup before kickoff shows the derived pitch, read-only and without any event (S28)", () => {
       renderF7([LEGACY_F7]);
-      expect(screen.queryByRole("list", { name: "Alineación en el campo" })).not.toBeInTheDocument();
-      expect(screen.getByRole("heading", { name: "En el campo" })).toBeInTheDocument();
-      expect(magnet("Jugador1").closest("li")?.getAttribute("data-slot")).toBeNull();
+      expect(screen.getByRole("list", { name: "Alineación en el campo" })).toBeInTheDocument();
+      expect(magnet("Jugador1").closest("li")?.getAttribute("data-slot")).toBe("gk");
+      expect(recordLiveEventAction).not.toHaveBeenCalled();
     });
 
-    test("after kickoff the 1.8 pitch and the two-tap substitution are unchanged (S38)", () => {
+    test("after kickoff the pitch keeps the slots and the two-tap substitution bench-to-pitch still works (S33)", () => {
       fakeServer([WITH_FORMATION]);
       renderF7([WITH_FORMATION, { id: "s7", at: T0, type: "period-started", sequence: 2 }], T0 + 5 * MIN);
-      expect(screen.queryByRole("list", { name: "Alineación en el campo" })).not.toBeInTheDocument();
+      expect(screen.getByRole("list", { name: "Alineación en el campo" })).toBeInTheDocument();
       fireEvent.click(magnet("Jugador2"));
       fireEvent.click(magnet("Jugador8"));
       expect(screen.getByRole("group", { name: "Confirmar el cambio" })).toHaveTextContent("Sale Jugador2");

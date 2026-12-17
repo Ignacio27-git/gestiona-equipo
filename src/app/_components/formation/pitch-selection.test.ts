@@ -71,7 +71,7 @@ describe("tap on a swap draft", () => {
   });
 });
 
-describe("tap on a substitution draft keeps the per-side toggle and replace of 1.8", () => {
+describe("tap on a substitution draft keeps the per-side toggle (the 1.8 re-pick of the outgoing side is gone)", () => {
   const substitution = run(IDLE, tap(pitch("a")), tap(bench("z")));
 
   test("tapping the outgoing player unselects that side and keeps the incoming one", () => {
@@ -82,8 +82,8 @@ describe("tap on a substitution draft keeps the per-side toggle and replace of 1
     expect(run(substitution, tap(bench("z")))).toEqual({ kind: "one", pick: pitch("a") });
   });
 
-  test("tapping another pitch player replaces the outgoing side", () => {
-    expect(run(substitution, tap(pitch("b")))).toEqual({ kind: "substitution", out: "b", in: "z" });
+  test("tapping another pitch player never rewrites the outgoing side: the two pitch players become a swap selection (S34)", () => {
+    expect(run(substitution, tap(pitch("b")))).toEqual({ kind: "swap", first: "a", second: "b" });
   });
 
   test("tapping another bench player replaces the incoming side", () => {
@@ -223,7 +223,7 @@ describe("activeBar", () => {
       state = pitchSelection(state, tap(pick));
       bars.push(activeBar(state));
     }
-    expect(bars).toEqual([null, "swap", "substitution", "substitution", "substitution", "substitution"]);
+    expect(bars).toEqual([null, "swap", "substitution", "swap", "substitution", "swap"]);
   });
 });
 

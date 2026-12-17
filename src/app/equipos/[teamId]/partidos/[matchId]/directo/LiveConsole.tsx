@@ -6,11 +6,16 @@ import { ActionButton } from "@/app/_components/action-button/ActionButton";
 import { LinkButton } from "@/app/_components/link-button/LinkButton";
 import { MatchClock } from "@/app/_components/match-clock/MatchClock";
 import { FormationPitch } from "@/app/_components/formation/FormationPitch";
+import { FormationSelect } from "@/app/_components/formation/FormationSelect";
+import { roleName } from "@/app/_components/formation/pitch-layout";
+import { anchorOf, IDLE, pitchSelection, selectionView, type PitchSelectionAction } from "@/app/_components/formation/pitch-selection";
+import { SwapBar } from "@/app/_components/formation/SwapBar";
 import { Magnet } from "@/app/_components/magnet/Magnet";
 import { PlayerRow } from "@/app/_components/player-row/PlayerRow";
 import { Scoreboard } from "@/app/_components/scoreboard/Scoreboard";
 import { ReportButton } from "@/app/equipos/[teamId]/partidos/[matchId]/_components/ReportButton";
 import { CorrectionList } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_components/CorrectionList";
+import { FormationChangeBar } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_components/FormationChangeBar";
 import { GoalButtons } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_components/GoalButtons";
 import { LateGoalForm } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_components/LateGoalForm";
 import { LateSubstitutionForm } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_components/LateSubstitutionForm";
@@ -21,10 +26,20 @@ import { SubstitutionBar } from "@/app/equipos/[teamId]/partidos/[matchId]/direc
 import { EMPTY_LATE_GOAL, lateGoalDraft, lateGoalEvent, scorerPicker } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/goal-draft";
 import { EMPTY_LATE_SUBSTITUTION, lateSubstitutionDraft, lateSubstitutionEvent } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/late-substitution-draft";
 import { scorerGroups } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/scorer-groups";
-import { EMPTY_DRAFT, substitutionDraft } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/substitution-draft";
+import {
+  dragAccepted,
+  formationChangeEvent,
+  freeSlotIds,
+  materialiseEvent,
+  previewLayout,
+  selectionEvent,
+  slotOccupants,
+  type DragContext,
+  type TacticDraft,
+} from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/live-tactics";
 import { previewEvent } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/substitution-preview";
 import { useLiveLog } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/use-live-log";
-import { useMagnetDrag } from "@/app/_components/magnet/use-magnet-drag";
+import { useMagnetDrag, type DropTarget, type MagnetPick } from "@/app/_components/magnet/use-magnet-drag";
 import { useNow } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/use-now";
 import { useWakeLock } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/use-wake-lock";
 import { warningMessage } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/warning-messages";
@@ -32,8 +47,12 @@ import { recordLiveEventAction } from "@/app/equipos/[teamId]/partidos/[matchId]
 import { buildLiveView, type LiveRosterEntry } from "@/application/match/live-view";
 import { buildMinutesReport } from "@/application/match/minutes-report";
 import { findFormation } from "@/application/team/presentation";
+import type { FormationId, LineupSlot, SlotId } from "@/domain/formation";
 import type { LocalDate, RecordedEvent } from "@/domain/match";
+import type { PlayerId } from "@/domain/player";
 import type { MatchFormat } from "@/domain/team";
+
+const NO_SLOTS: ReadonlySet<SlotId> = new Set();
 
 /** What the minutes report prints about the match besides the log and the roster. */
 export type ReportMeta = {
@@ -90,7 +109,8 @@ export function LiveConsole({ teamId, matchId, ownName, opponent, isHome, format
   const playing = result.ok && (result.value.clock.state === "running" || result.value.clock.state === "paused");
   const wakeLock = useWakeLock(playing);
 
-  const [draft, dispatch] = useReducer(substitutionDraft, EMPTY_DRAFT);
+  const [selection, dispatch] = useReducer(pitchSelection, IDLE);
+  const [preview, setPreview] = useState<{ formationId: FormationId; slots: readonly LineupSlot[] } | null>(null);
   const [picker, dispatchPicker] = useReducer(scorerPicker, { open: false });
   const [lateSubstitution, dispatchLateSubstitution] = useReducer(lateSubstitutionDraft, EMPTY_LATE_SUBSTITUTION);
   const [lateGoal, dispatchLateGoal] = useReducer(lateGoalDraft, EMPTY_LATE_GOAL);
@@ -100,6 +120,7 @@ export function LiveConsole({ teamId, matchId, ownName, opponent, isHome, format
   const goalsArea = useRef<HTMLDivElement>(null);
   const correctionsHeading = useRef<HTMLHeadingElement>(null);
   const formArea = useRef<HTMLDivElement>(null);
+  const formationArea = useRef<HTMLDivElement>(null);
 
   // A form that opens takes the keyboard focus into its first control, so nobody has to hunt for it below the fold.
   useEffect(() => {
@@ -107,32 +128,111 @@ export function LiveConsole({ teamId, matchId, ownName, opponent, isHome, format
   }, [openForm]);
 
   const view = result.ok ? result.value : null;
-  const pitchKey = view ? view.pitch.map((row) => row.id).join("|") : "";
+  const blocked = failure !== null;
+  const clockState = view?.clock.state ?? null;
+  const beforeKickoff = clockState === "not-started";
+  const canSwap = view !== null && !blocked && (clockState === "running" || clockState === "paused" || (clockState === "ended" && view.next === "start"));
+
+  // Where everybody stands: the derived layout (step 2.4). A player on the pitch without a slot sends the console back to the plain list.
+  const layout = view?.formation ?? null;
+  const layoutFormation = layout ? findFormation(layout.formationId, format.playersOnField) : undefined;
+  const pitchRows = view?.pitch ?? [];
+  const occupants = view && layout && layoutFormation ? slotOccupants(layoutFormation, layout.slots, pitchRows) : null;
+  const pitchShown = occupants !== null;
+  const freeIds: ReadonlySet<SlotId> = pitchShown && layout && layoutFormation ? freeSlotIds(layoutFormation, layout.slots) : NO_SLOTS;
+
+  // A formation preview only stands while it still covers the players on the pitch and the console may change them.
+  const pitchIdSet = new Set(pitchRows.map((row) => row.id));
+  const previewFormation = preview ? findFormation(preview.formationId, format.playersOnField) : undefined;
+  const activePreview =
+    preview !== null &&
+    previewFormation !== undefined &&
+    pitchShown &&
+    canSwap &&
+    preview.formationId !== layout?.formationId &&
+    preview.slots.length === pitchIdSet.size &&
+    preview.slots.every((entry) => pitchIdSet.has(entry.playerId))
+      ? { ...preview, formation: previewFormation }
+      : null;
+  const tacticsOpen = canSwap && activePreview === null;
+
+  const pitchKey = pitchRows.map((row) => row.id).join("|");
   const benchKey = view ? view.bench.map((row) => row.id).join("|") : "";
+  const freeKey = [...freeIds].join("|");
   useEffect(() => {
-    dispatch({ type: "sync", pitch: new Set(pitchKey.split("|")), bench: new Set(benchKey.split("|")) });
-  }, [pitchKey, benchKey]);
+    dispatch({ type: "sync", pitch: new Set(pitchKey.split("|")), bench: new Set(benchKey.split("|")), free: new Set(freeKey === "" ? [] : freeKey.split("|")) });
+  }, [pitchKey, benchKey, freeKey]);
 
-  // Before kickoff, a lineup with a formation shows as a pitch with no tap or swap gesture (step 2.3); the 1.8 bench-to-pitch drag is unchanged.
-  const lineupFormation = view && view.clock.state === "not-started" ? view.lineupFormation : null;
-  const formation = lineupFormation ? findFormation(lineupFormation.formationId, format.playersOnField) : undefined;
-  const readOnlyPitch = lineupFormation !== null && formation !== undefined;
+  const nameOf = (id: PlayerId) => view?.table.find((row) => row.id === id)?.name ?? "Jugador";
+  const say = (text: string) => setAnnouncement(text);
+  const focusPitch = () => pitchHeading.current?.focus();
+  const focusMagnet = (id: PlayerId) => document.querySelector<HTMLElement>(`[data-player-id="${id}"]`)?.focus();
+  const focusFormation = () => formationArea.current?.querySelector<HTMLElement>("select")?.focus();
 
-  const { containerProps, draggingId } = useMagnetDrag({
-    onDrop: (from, onto) => dispatch({ type: "drop", from, onto }),
+  /** Records the tactical event; a legacy lineup first writes the pair the pitch was showing (same tap, so it is ordered first). */
+  const recordTactic = (draft: TacticDraft) => {
+    if (draft.type !== "formation-changed" && layout?.derived) record(materialiseEvent(layout));
+    record(draft);
+  };
+
+  const finishTactic = (draft: TacticDraft) => {
+    recordTactic(draft);
+    if (draft.type === "positions-swapped") say(`Intercambio hecho: ${nameOf(draft.firstPlayerId)} ↔ ${nameOf(draft.secondPlayerId)}.`);
+    if (draft.type === "player-moved") {
+      const role = layoutFormation?.slots.find((slot) => slot.id === draft.slotId)?.role;
+      say(role === undefined ? `${nameOf(draft.playerId)} cambia de puesto.` : `${nameOf(draft.playerId)} pasa a ${roleName(role)}.`);
+    }
+    dispatch({ type: "cancel" });
+    focusPitch();
+  };
+
+  /** A tap or a drop goes through the reducer: a swap or a move is recorded at once (or after the SwapBar), a substitution waits for its bar. */
+  const handle = (action: PitchSelectionAction) => {
+    const next = pitchSelection(selection, action);
+    if (next.kind === "swap" && !pitchShown) {
+      // The plain list has no slots to swap: a second pitch tap just moves the lift.
+      if (action.type === "tap" && selection.kind === "one") {
+        dispatch({ type: "cancel" });
+        dispatch(action);
+      }
+      return;
+    }
+    const draft = selectionEvent(next);
+    // A swap by taps waits for the SwapBar; a drag swap and any move are recorded at once.
+    if (draft !== null && (draft.type === "player-moved" || action.type === "drop")) {
+      finishTactic(draft);
+      return;
+    }
+    if (next.kind === "move") return;
+    dispatch(action);
+  };
+
+  const dragContext: DragContext = { mode: beforeKickoff ? "before-kickoff" : tacticsOpen ? "live" : "closed", pitchSlots: pitchShown, free: freeIds };
+  const { containerProps, draggingId } = useMagnetDrag<MagnetPick, DropTarget>({
+    onDrop: (from, onto) => {
+      if (from.place === "out") return;
+      const source = { place: from.place, playerId: from.playerId };
+      if (onto.place === "slot") handle({ type: "drop", from: source, onto });
+      else if (onto.place === "pitch" || onto.place === "bench") handle({ type: "drop", from: source, onto: { place: onto.place, playerId: onto.playerId } });
+    },
+    accepts: (from, onto) => dragAccepted(from, onto, dragContext),
   });
 
   if (!view) return <p role="alert" className="type-body border-l-4 border-magnet bg-board-2 px-3 py-2">No se ha podido leer el partido. Inténtalo de nuevo.</p>;
 
   const names = new Map(view.table.map((row) => [row.id, row.name]));
-  const blocked = failure !== null;
   const { clock } = view;
-  const canSwap = !blocked && (clock.state === "running" || clock.state === "paused" || (clock.state === "ended" && view.next === "start"));
-  const beforeKickoff = clock.state === "not-started";
+
+  // One bar at a time (D-44): the swap bar for two pitch players, the substitution bar for a pitch and a bench player or a lone lift that needs its pair.
+  const swapPair = selection.kind === "swap" ? selection : null;
+  const loneLift = selection.kind === "one" && (selection.pick.place === "bench" || !pitchShown) ? selection.pick : null;
+  const substitutionOut = selection.kind === "substitution" ? selection.out : loneLift?.place === "pitch" ? loneLift.playerId : null;
+  const substitutionIn = selection.kind === "substitution" ? selection.in : loneLift?.place === "bench" ? loneLift.playerId : null;
+  const selected = selectionView(selection, pitchIdSet);
 
   const warnings =
-    draft.out !== null && draft.in !== null
-      ? previewEvent({ log, format, roster, now, draft: { type: "substitution", outPlayerId: draft.out, inPlayerId: draft.in } })
+    selection.kind === "substitution"
+      ? previewEvent({ log, format, roster, now, draft: { type: "substitution", outPlayerId: selection.out, inPlayerId: selection.in } })
       : [];
 
   const goalsDisabled = blocked || !view.canCorrect;
@@ -142,19 +242,50 @@ export function LiveConsole({ teamId, matchId, ownName, opponent, isHome, format
   const lateGoalWarnings = lateGoalBody ? previewEvent({ log, format, roster, now, draft: lateGoalBody }) : [];
   const groups = scorerGroups(view, roster);
 
-  const say = (text: string) => setAnnouncement(text);
-  const focusPitch = () => pitchHeading.current?.focus();
-
   const confirmSubstitution = () => {
-    if (draft.out === null || draft.in === null) return;
-    record({ type: "substitution", outPlayerId: draft.out, inPlayerId: draft.in });
-    say(`Cambio hecho: sale ${names.get(draft.out) ?? "un jugador"}, entra ${names.get(draft.in) ?? "un jugador"}.`);
+    if (selection.kind !== "substitution") return;
+    record({ type: "substitution", outPlayerId: selection.out, inPlayerId: selection.in });
+    say(`Cambio hecho: sale ${names.get(selection.out) ?? "un jugador"}, entra ${names.get(selection.in) ?? "un jugador"}.`);
     dispatch({ type: "cancel" });
     focusPitch();
   };
   const cancelSubstitution = () => {
     dispatch({ type: "cancel" });
     focusPitch();
+  };
+  const confirmSwap = () => {
+    const draft = selectionEvent(selection);
+    if (draft !== null) finishTactic(draft);
+  };
+  /** Escape and the SwapBar's «Cancelar»: forget the lift or the preview and give the focus back to where the coach was. */
+  const cancelSelection = () => {
+    const anchor = anchorOf(selection);
+    dispatch({ type: "cancel" });
+    if (anchor !== null) focusMagnet(anchor);
+    else if (activePreview !== null) focusFormation();
+    setPreview(null);
+  };
+
+  const pickFormation = (id: FormationId) => {
+    if (!layout || !layoutFormation) return;
+    dispatch({ type: "cancel" });
+    const next = findFormation(id, format.playersOnField);
+    if (id === layout.formationId || !next) {
+      setPreview(null);
+      return;
+    }
+    setPreview({ formationId: id, slots: previewLayout(layoutFormation, layout.slots, next) });
+  };
+  const confirmFormation = () => {
+    if (activePreview === null) return;
+    record(formationChangeEvent(activePreview.formationId, activePreview.slots));
+    say(`Formación cambiada a ${activePreview.formation.name}.`);
+    setPreview(null);
+    focusPitch();
+  };
+  const cancelFormation = () => {
+    setPreview(null);
+    focusFormation();
   };
 
   const focusGoals = () => goalsArea.current?.querySelector<HTMLElement>("button")?.focus();
@@ -208,8 +339,12 @@ export function LiveConsole({ teamId, matchId, ownName, opponent, isHome, format
     focusCorrections();
   };
 
+  /** Taps work from kickoff on and not while a formation preview is open; before kickoff only the drag of a bench player works. */
   const tap = (place: "pitch" | "bench", playerId: string) => {
-    if (canSwap) dispatch({ type: "tap", place, playerId });
+    if (tacticsOpen) handle({ type: "tap", pick: { place, playerId } });
+  };
+  const tapSlot = (slotId: SlotId) => {
+    if (tacticsOpen) handle({ type: "tap", pick: { place: "slot", slotId } });
   };
 
   const own = isHome ? { name: ownName, goals: view.score.own } : { name: opponent, goals: view.score.opponent };
@@ -226,7 +361,8 @@ export function LiveConsole({ teamId, matchId, ownName, opponent, isHome, format
         delta={row.delta}
         owed={row.owed}
         goalkeeper={row.goalkeeper}
-        selected={draft.out === row.id || draft.in === row.id}
+        selected={selected.selected.has(row.id)}
+        candidate={pitchShown && selected.candidates.has(row.id)}
         onPress={() => tap(place, row.id)}
       />
     </li>
@@ -235,7 +371,12 @@ export function LiveConsole({ teamId, matchId, ownName, opponent, isHome, format
   const pitchIds = new Set(view.pitch.map((row) => row.id));
 
   return (
-    <div className="flex flex-col gap-4">
+    <div
+      className="flex flex-col gap-4"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && (selection.kind !== "idle" || activePreview !== null)) cancelSelection();
+      }}
+    >
       <h1 className="sr-only">{`${ownName} contra ${opponent}, en directo`}</h1>
       <Scoreboard home={own} away={away} />
       <MatchClock
@@ -281,29 +422,50 @@ export function LiveConsole({ teamId, matchId, ownName, opponent, isHome, format
       {beforeKickoff ? <LinkButton href={`/equipos/${teamId}/partidos/${matchId}/alineacion`} tone="outline" label="Cambiar la alineación" /> : null}
 
       <SubstitutionBar
-        outName={draft.out === null ? null : (names.get(draft.out) ?? "Jugador")}
-        inName={draft.in === null ? null : (names.get(draft.in) ?? "Jugador")}
+        outName={substitutionOut === null ? null : (names.get(substitutionOut) ?? "Jugador")}
+        inName={substitutionIn === null ? null : (names.get(substitutionIn) ?? "Jugador")}
         warnings={warnings}
         disabled={blocked}
         onConfirm={confirmSubstitution}
         onCancel={cancelSubstitution}
       />
 
+      {swapPair ? (
+        <SwapBar
+          firstName={names.get(swapPair.first) ?? "Jugador"}
+          secondName={names.get(swapPair.second) ?? "Jugador"}
+          disabled={blocked}
+          onConfirm={confirmSwap}
+          onCancel={cancelSelection}
+        />
+      ) : null}
+      {activePreview ? <FormationChangeBar formationName={activePreview.formation.name} disabled={blocked} onConfirm={confirmFormation} onCancel={cancelFormation} /> : null}
+
       <div {...containerProps} className="flex flex-col gap-4">
         <section aria-labelledby="pitch-heading" className="flex flex-col gap-2">
           <h2 id="pitch-heading" ref={pitchHeading} tabIndex={-1} className="type-label">
             En el campo
           </h2>
-          {readOnlyPitch && formation && lineupFormation ? (
+          {pitchShown && layout && !beforeKickoff ? (
+            <div ref={formationArea}>
+              <FormationSelect
+                playersOnField={format.playersOnField}
+                value={activePreview?.formationId ?? layout.formationId}
+                disabled={!canSwap}
+                onChange={pickFormation}
+              />
+            </div>
+          ) : null}
+          {pitchShown && layout && layoutFormation && occupants ? (
             <FormationPitch
-              formation={formation}
+              formation={activePreview?.formation ?? layoutFormation}
               label="Alineación en el campo"
-              occupants={lineupFormation.slots.flatMap((slot) => {
-                const row = view.pitch.find((candidate) => candidate.id === slot.playerId);
-                return row ? [{ slotId: slot.slotId, player: row }] : [];
-              })}
-              selected={new Set()}
-              candidates={new Set()}
+              occupants={activePreview ? (slotOccupants(activePreview.formation, activePreview.slots, pitchRows) ?? occupants) : occupants}
+              selected={selected.selected}
+              candidates={selected.candidates}
+              draggingId={draggingId}
+              onPress={(id) => tap("pitch", id)}
+              onPressSlot={tacticsOpen && freeIds.size > 0 ? tapSlot : undefined}
             />
           ) : (
             <ul className="pitch flex flex-wrap justify-center gap-x-3 gap-y-6 px-2 pt-6 pb-4">{view.pitch.map((row) => renderMagnet("pitch", row))}</ul>
