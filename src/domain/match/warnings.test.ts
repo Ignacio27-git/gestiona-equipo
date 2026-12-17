@@ -20,6 +20,8 @@ function describeWarning(warning: MatchWarning): string {
       return `count ${warning.max}`;
     case "manual-minute-period":
       return `manual ${warning.period}/${warning.max}`;
+    case "tactic-ignored":
+      return `tactic ignored: ${warning.reason}`;
     case "reentry":
     case "out-not-on-field":
     case "in-already-on-field":
@@ -33,11 +35,19 @@ function describeWarning(warning: MatchWarning): string {
     case "clock-not-running":
     case "scorer-not-on-field":
     case "manual-minute-ignored":
+    case "unknown-event-ignored":
       return warning.code;
     default:
       return assertNever(warning);
   }
 }
+
+describe("tactic warnings", () => {
+  it("name why a stored tactical event had no effect", () => {
+    expect(describeWarning({ code: "tactic-ignored", eventId: "t", reason: "not-on-field" })).toBe("tactic ignored: not-on-field");
+    expect(describeWarning({ code: "unknown-event-ignored", eventId: "x" })).toBe("unknown-event-ignored");
+  });
+});
 
 describe("late substitution warnings", () => {
   it("carry the data the console needs to explain them (MC3, MC4)", () => {

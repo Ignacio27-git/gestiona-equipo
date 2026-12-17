@@ -46,3 +46,16 @@ export function remapToFormation(target: Formation, players: readonly RemapPlaye
   const unplaced = players.filter((player) => !placed.has(player.playerId)).map((player) => player.playerId);
   return { slots, unplaced };
 }
+
+/**
+ * Moves a layout to another formation of the same size: players are taken in the previous formation's slot order and the
+ * role of the slot each one leaves is the hint, so everybody on the pitch keeps a slot (an unknown slot gives no hint).
+ */
+export function remapLayout(previous: Formation, slots: readonly LineupSlot[], next: Formation): RemapResult {
+  const order = new Map(previous.slots.map((slot, index) => [slot.id, index]));
+  const role = new Map(previous.slots.map((slot) => [slot.id, slot.role]));
+  const players = [...slots]
+    .sort((a, b) => (order.get(a.slotId) ?? 0) - (order.get(b.slotId) ?? 0))
+    .map((entry) => ({ playerId: entry.playerId, role: role.get(entry.slotId) ?? null }));
+  return remapToFormation(next, players);
+}

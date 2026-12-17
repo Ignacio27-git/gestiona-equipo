@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import * as formation from "@/domain/formation";
 
 describe("formation public entry", () => {
-  it.each(["formationsFor", "defaultFormationFor", "findFormation", "remapToFormation", "validateFormation", "suggestedSlots"])(
+  it.each(["formationsFor", "defaultFormationFor", "findFormation", "remapToFormation", "remapLayout", "validateFormation", "suggestedSlots"])(
     "exports the function %s",
     (name) => {
       expect(typeof (formation as Record<string, unknown>)[name]).toBe("function");
@@ -17,7 +17,7 @@ describe("formation public entry", () => {
 
   it("exports exactly the documented runtime names", () => {
     expect(Object.keys(formation).sort()).toEqual(
-      ["FORMATIONS", "defaultFormationFor", "findFormation", "formationsFor", "remapToFormation", "suggestedSlots", "validateFormation"].sort(),
+      ["FORMATIONS", "defaultFormationFor", "findFormation", "formationsFor", "remapLayout", "remapToFormation", "suggestedSlots", "validateFormation"].sort(),
     );
   });
 

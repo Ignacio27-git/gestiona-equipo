@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   assertNever,
   CORRECTABLE_TYPES,
+  MATCH_EVENT_TYPES,
   VOIDABLE_TYPES,
   isVoidable,
   sameEventContent,
@@ -37,6 +38,12 @@ function describeEvent(event: MatchEvent): string {
       return "opponent goal";
     case "late-substitution":
       return `late ${event.outPlayerId}->${event.inPlayerId} p${event.minute.period} m${event.minute.minute}`;
+    case "formation-changed":
+      return `formation ${event.formationId} ${event.slots.length}`;
+    case "positions-swapped":
+      return `swap ${event.firstPlayerId}<->${event.secondPlayerId}`;
+    case "player-moved":
+      return `move ${event.playerId}->${event.slotId}`;
     default:
       return assertNever(event);
   }
@@ -48,10 +55,13 @@ describe("VOIDABLE_TYPES", () => {
       [
         "clock-paused",
         "clock-resumed",
+        "formation-changed",
         "goal-scored",
         "late-substitution",
         "opponent-goal-scored",
         "period-ended",
+        "player-moved",
+        "positions-swapped",
         "substitution",
         "void",
       ].sort(),
@@ -59,7 +69,15 @@ describe("VOIDABLE_TYPES", () => {
   });
 
   it("CORRECTABLE_TYPES lists the goal and substitution types a coach can correct", () => {
-    expect([...CORRECTABLE_TYPES]).toEqual(["goal-scored", "opponent-goal-scored", "substitution", "late-substitution"]);
+    expect([...CORRECTABLE_TYPES]).toEqual([
+      "goal-scored",
+      "opponent-goal-scored",
+      "substitution",
+      "late-substitution",
+      "formation-changed",
+      "positions-swapped",
+      "player-moved",
+    ]);
     expect(CORRECTABLE_TYPES.every(isVoidable)).toBe(true);
   });
 
@@ -73,13 +91,41 @@ describe("VOIDABLE_TYPES", () => {
       "goal-scored",
       "opponent-goal-scored",
       "late-substitution",
+      "formation-changed",
+      "positions-swapped",
+      "player-moved",
     ];
-    expect(voidable.map(isVoidable)).toEqual([true, true, true, true, true, true, true, true]);
+    expect(voidable.map(isVoidable)).toEqual(voidable.map(() => true));
   });
 
   it("isVoidable is false for lineup, period start and bench changes", () => {
     const fixed: MatchEventType[] = ["lineup-set", "period-started", "bench-player-added", "bench-player-removed"];
     expect(fixed.map(isVoidable)).toEqual([false, false, false, false]);
+  });
+});
+
+describe("MATCH_EVENT_TYPES", () => {
+  it("lists every event type exactly once", () => {
+    expect([...MATCH_EVENT_TYPES].sort()).toEqual(
+      [
+        "lineup-set",
+        "bench-player-added",
+        "bench-player-removed",
+        "period-started",
+        "clock-paused",
+        "clock-resumed",
+        "period-ended",
+        "substitution",
+        "void",
+        "goal-scored",
+        "opponent-goal-scored",
+        "late-substitution",
+        "formation-changed",
+        "positions-swapped",
+        "player-moved",
+      ].sort(),
+    );
+    expect(new Set(MATCH_EVENT_TYPES).size).toBe(MATCH_EVENT_TYPES.length);
   });
 });
 
@@ -99,6 +145,9 @@ describe("MatchEvent union", () => {
       { id: "k", at: 0, type: "goal-scored", opponentOwnGoal: true, minute: { period: 1, minute: 2 } },
       { id: "l", at: 0, type: "opponent-goal-scored" },
       { id: "m", at: 0, type: "late-substitution", outPlayerId: "p1", inPlayerId: "p3", minute: { period: 1, minute: 8 } },
+      { id: "n", at: 0, type: "formation-changed", formationId: "f7-2-3-1", slots: [{ slotId: "gk", playerId: "p1" }] },
+      { id: "o", at: 0, type: "positions-swapped", firstPlayerId: "p1", secondPlayerId: "p2" },
+      { id: "q", at: 0, type: "player-moved", playerId: "p1", slotId: "fwd-1" },
     ];
     expect(events.map(describeEvent)).toEqual([
       "lineup 2+1",
@@ -114,6 +163,9 @@ describe("MatchEvent union", () => {
       "goal own-goal",
       "opponent goal",
       "late p1->p3 p1 m8",
+      "formation f7-2-3-1 1",
+      "swap p1<->p2",
+      "move p1->fwd-1",
     ]);
   });
 
@@ -124,6 +176,14 @@ describe("MatchEvent union", () => {
   it("RecordedEvent adds the store-assigned sequence", () => {
     const recorded: RecordedEvent = { id: "a", at: 5, type: "period-started", sequence: 1 };
     expect(recorded.sequence).toBe(1);
+  });
+});
+
+describe("sameEventContent of tactical events", () => {
+  it("treats a retried formation change as the same content and other slots as different", () => {
+    const a: MatchEvent = { id: "f", at: 1, type: "formation-changed", formationId: "f7-2-3-1", slots: [{ slotId: "gk", playerId: "p1" }] };
+    expect(sameEventContent(a, { ...a })).toBe(true);
+    expect(sameEventContent(a, { ...a, slots: [{ slotId: "gk", playerId: "p2" }] })).toBe(false);
   });
 });
 

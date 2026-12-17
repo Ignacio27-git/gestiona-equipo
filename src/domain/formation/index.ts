@@ -8,5 +8,5 @@ export {
   type LineupSlot,
   type SlotId,
 } from "./formation";
-export { remapToFormation, type RemapPlayer, type RemapResult } from "./remap";
+export { remapLayout, remapToFormation, type RemapPlayer, type RemapResult } from "./remap";
 export { suggestedSlots } from "./suggest";

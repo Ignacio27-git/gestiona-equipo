@@ -1,4 +1,5 @@
 import type { EventId } from "@/domain/match/events";
+import type { TacticIgnoredReason } from "@/domain/match/slots";
 
 /**
  * Non-blocking findings of a projection. Every warning names the event that
@@ -19,8 +20,10 @@ export type MatchWarning = { readonly eventId: EventId } & (
         | "goal-ignored"
         | "clock-not-running"
         | "scorer-not-on-field"
-        | "manual-minute-ignored";
+        | "manual-minute-ignored"
+        | "unknown-event-ignored";
     }
+  | { readonly code: "tactic-ignored"; readonly reason: TacticIgnoredReason }
   | { readonly code: "max-substitutions"; readonly max: number; readonly count: number }
   | { readonly code: "too-many-on-field" | "starters-count"; readonly expected: number; readonly actual: number }
   | { readonly code: "period-over-duration"; readonly period: number; readonly limitSeconds: number }

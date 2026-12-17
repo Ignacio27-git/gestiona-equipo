@@ -8,6 +8,7 @@ describe("match public entry", () => {
     expect(Object.keys(match).sort()).toEqual([
       "COMPETITION_MAX_LENGTH",
       "CORRECTABLE_TYPES",
+      "MATCH_EVENT_TYPES",
       "OWED_RULE",
       "ROUND_BOUNDS",
       "VOIDABLE_TYPES",
@@ -43,6 +44,9 @@ describe("match public entry", () => {
       "goal-scored",
       "opponent-goal-scored",
       "late-substitution",
+      "formation-changed",
+      "positions-swapped",
+      "player-moved",
     ]);
     expect(match.floorMinutes(119)).toBe(1);
     expect(match.fairShareSeconds(1200, 7, 10)).toBe(840);

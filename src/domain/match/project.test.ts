@@ -120,7 +120,11 @@ describe("projectMatch formation invariance (S16)", () => {
   it("derives identical minutes, score and warnings with and without the formation pair", () => {
     const plain = projectOk(recorded([LINEUP, ...rest]), at(40));
     const formed = projectOk(recorded([withPair, ...rest]), at(40));
-    expect(formed).toEqual(plain);
+    const { layout: formedLayout, ...formedRest } = formed;
+    const { layout: plainLayout, ...plainRest } = plain;
+    expect(formedRest).toEqual(plainRest);
+    expect(plainLayout).toBeNull();
+    expect(formedLayout?.formationId).toBe("f7-3-2-1");
   });
 });
 
@@ -224,7 +228,7 @@ describe("projectMatch score and goals", () => {
       ["eventId", "minute", "minuteSource", "opponentOwnGoal", "period", "scorer", "side"].sort(),
     );
     expect(Object.keys(projection).sort()).toEqual(
-      ["calledUp", "clock", "goals", "onField", "periods", "players", "score", "totalElapsedSeconds", "warnings"].sort(),
+      ["calledUp", "clock", "goals", "layout", "onField", "periods", "players", "score", "starters", "totalElapsedSeconds", "warnings"].sort(),
     );
     expect(projection.players.every((player) => !("goals" in player) && !("assists" in player))).toBe(true);
   });

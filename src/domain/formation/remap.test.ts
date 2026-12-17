@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { findFormation, formationsFor } from "./catalog";
 import type { Formation } from "./formation";
-import { remapToFormation } from "./remap";
+import { remapLayout, remapToFormation } from "./remap";
 
 const target = (id: string): Formation => {
   const found = findFormation(id, 7);
@@ -90,5 +90,69 @@ describe("remapToFormation", () => {
   it("sends the first player without a goalkeeper role to a free slot in slot order", () => {
     const result = remapToFormation(target("f7-3-2-1"), [{ playerId: "a", role: "MID" }]);
     expect(result.slots).toEqual([{ slotId: "mid-1", playerId: "a" }]);
+  });
+});
+
+describe("remapLayout", () => {
+  const F321 = target("f7-3-2-1");
+  const F231 = target("f7-2-3-1");
+  const full = [
+    { slotId: "gk", playerId: "k" },
+    { slotId: "def-1", playerId: "d1" },
+    { slotId: "def-2", playerId: "d2" },
+    { slotId: "def-3", playerId: "d3" },
+    { slotId: "mid-1", playerId: "m1" },
+    { slotId: "mid-2", playerId: "m2" },
+    { slotId: "fwd-1", playerId: "f1" },
+  ];
+
+  it("uses the role of the slot each player leaves as the hint (S23)", () => {
+    const result = remapLayout(F321, full, F231);
+    const at = SLOT_OF(result);
+    expect(at.k).toBe("gk");
+    expect(at.d1).toBe("def-1");
+    expect(at.d2).toBe("def-2");
+    expect(at.m1).toBe("mid-1");
+    expect(at.m2).toBe("mid-2");
+    expect(at.f1).toBe("fwd-1");
+    expect(at.d3).toBe("mid-3");
+    expect(result.unplaced).toEqual([]);
+  });
+
+  it("processes players in the previous formation slot order, whatever the order of the entries", () => {
+    const shuffled = [full[6], full[3], full[0], full[5], full[1], full[4], full[2]] as typeof full;
+    expect(remapLayout(F321, shuffled, F231)).toEqual(remapLayout(F321, full, F231));
+  });
+
+  it("keeps everybody seated with fewer players than slots", () => {
+    const result = remapLayout(F321, [{ slotId: "gk", playerId: "k" }, { slotId: "mid-1", playerId: "m1" }], F231);
+    expect(result.slots).toEqual([
+      { slotId: "gk", playerId: "k" },
+      { slotId: "mid-1", playerId: "m1" },
+    ]);
+  });
+
+  it("is total: an unknown previous slot gives no role hint and nothing throws", () => {
+    const result = remapLayout(F321, [{ slotId: "ghost", playerId: "x" }], F231);
+    expect(result.slots).toHaveLength(1);
+    expect(result.unplaced).toEqual([]);
+  });
+
+  it("is deterministic and does not mutate its input", () => {
+    const snapshot = JSON.parse(JSON.stringify(full));
+    expect(remapLayout(F321, full, F231)).toEqual(remapLayout(F321, full, F231));
+    expect(full).toEqual(snapshot);
+  });
+
+  it("the same formation again is the same placement", () => {
+    expect(remapLayout(F321, full, F321).slots).toEqual(full);
+  });
+
+  it("equals remapToFormation fed with the slot role of every player (lineup-board.changeFormation parity)", () => {
+    const players = full.map((entry) => ({
+      playerId: entry.playerId,
+      role: F321.slots.find((slot) => slot.id === entry.slotId)?.role ?? null,
+    }));
+    expect(remapLayout(F321, full, F231)).toEqual(remapToFormation(F231, players));
   });
 });

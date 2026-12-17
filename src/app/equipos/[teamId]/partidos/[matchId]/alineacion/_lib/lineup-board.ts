@@ -1,5 +1,5 @@
 import type { PitchSelection } from "@/app/_components/formation/pitch-selection";
-import { defaultFormationFor, findFormation, FORMATIONS, remapToFormation } from "@/application/team/presentation";
+import { defaultFormationFor, findFormation, FORMATIONS, remapLayout, remapToFormation } from "@/application/team/presentation";
 import type { Formation, FormationId, LineupSlot, SlotId } from "@/domain/formation";
 import type { PlayerId, Position } from "@/domain/player";
 
@@ -148,12 +148,7 @@ export function applyDraft(board: LineupBoard, draft: PitchSelection): LineupBoa
 
 /** A new formation of the same size: everybody on the pitch keeps a slot (role hint = the slot they left). */
 export function changeFormation(board: LineupBoard, next: Formation, previous: Formation): LineupBoard {
-  const order = new Map(previous.slots.map((slot, index) => [slot.id, index]));
-  const role = new Map(previous.slots.map((slot) => [slot.id, slot.role]));
-  const players = [...board.slots]
-    .sort((a, b) => (order.get(a.slotId) ?? 0) - (order.get(b.slotId) ?? 0))
-    .map((slot) => ({ playerId: slot.playerId, role: role.get(slot.slotId) ?? null }));
-  return { ...board, formationId: next.id, slots: remapToFormation(next, players).slots };
+  return { ...board, formationId: next.id, slots: remapLayout(previous, board.slots, next).slots };
 }
 
 /**

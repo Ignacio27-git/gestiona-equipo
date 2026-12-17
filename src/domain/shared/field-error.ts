@@ -19,6 +19,7 @@ export type FieldPath =
   | "at"
   | "targetId"
   | "playerId"
+  | "slotId"
   | "scorer"
   | "opponentOwnGoal"
   | "minute"

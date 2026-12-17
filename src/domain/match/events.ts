@@ -1,4 +1,4 @@
-import type { FormationId, LineupSlot } from "@/domain/formation";
+import type { FormationId, LineupSlot, SlotId } from "@/domain/formation";
 import type { PlayerId } from "@/domain/player";
 
 /** Caller-generated opaque id, unique inside one match. */
@@ -53,9 +53,48 @@ export type MatchEvent = EventBase &
         readonly inPlayerId: PlayerId;
         readonly minute: ManualMinute;
       }
+    | {
+        /** Tactical: the formation changes after kickoff; `slots` is the full new layout in formation slot order. */
+        readonly type: "formation-changed";
+        readonly formationId: FormationId;
+        readonly slots: readonly LineupSlot[];
+      }
+    | {
+        /** Tactical: two on-field players trade slots (any two, goalkeeper included). */
+        readonly type: "positions-swapped";
+        readonly firstPlayerId: PlayerId;
+        readonly secondPlayerId: PlayerId;
+      }
+    | {
+        /** Tactical: one on-field player moves to a free slot. */
+        readonly type: "player-moved";
+        readonly playerId: PlayerId;
+        readonly slotId: SlotId;
+      }
   );
 
 export type MatchEventType = MatchEvent["type"];
+
+const EVENT_TYPE_SET = {
+  "lineup-set": true,
+  "bench-player-added": true,
+  "bench-player-removed": true,
+  "period-started": true,
+  "clock-paused": true,
+  "clock-resumed": true,
+  "period-ended": true,
+  substitution: true,
+  void: true,
+  "goal-scored": true,
+  "opponent-goal-scored": true,
+  "late-substitution": true,
+  "formation-changed": true,
+  "positions-swapped": true,
+  "player-moved": true,
+} as const satisfies Record<MatchEventType, true>;
+
+/** Every event type this code understands; the compiler keeps it in step with the {@link MatchEvent} union. */
+export const MATCH_EVENT_TYPES: readonly MatchEventType[] = Object.keys(EVENT_TYPE_SET) as MatchEventType[];
 
 /** A stored event: `sequence` is assigned by the store, per match, starting at 1. */
 export type RecordedEvent = MatchEvent & { readonly sequence: number };
@@ -73,6 +112,9 @@ export const VOIDABLE_TYPES: readonly MatchEventType[] = [
   "goal-scored",
   "opponent-goal-scored",
   "late-substitution",
+  "formation-changed",
+  "positions-swapped",
+  "player-moved",
 ];
 
 /** Event types the console lists for correction (void / restore); a subset of {@link VOIDABLE_TYPES}. */
@@ -81,6 +123,9 @@ export const CORRECTABLE_TYPES: readonly MatchEventType[] = [
   "opponent-goal-scored",
   "substitution",
   "late-substitution",
+  "formation-changed",
+  "positions-swapped",
+  "player-moved",
 ];
 
 export function isVoidable(type: MatchEventType): boolean {
