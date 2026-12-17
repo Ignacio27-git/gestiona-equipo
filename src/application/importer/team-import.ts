@@ -42,7 +42,7 @@ export function teamSourceStatus(
 /**
  * Admin only (RI-1). Stored links always win; a team without them must post both, validated by the 3.1
  * validator before anything is requested (RI-13, RO-1). One RFAF import, then new links are saved with a
- * plain INSERT (a lost race keeps the existing row), then one transactional RPC writes the rows. Every
+ * plain INSERT (a lost race keeps the existing row and is reported), then one transactional RPC writes the rows. Every
  * importer error ends before any write (RI-11); an unexpected error becomes `unavailable` with no text (RI-10).
  */
 export function importTeamFromSource(
@@ -72,16 +72,29 @@ export function importTeamFromSource(
     }
 
     // Junk links that failed above are never saved; a concurrent registration keeps the first row.
+    // The import still goes on with the fetched data; the admin is told the stored links were kept (RO-1 S3).
+    let linksAlreadyRegistered = false;
     if (stored === null) {
       try {
         await deps.sources.add(teamId, source);
       } catch (error) {
         if (!(error instanceof SourceAlreadyRegistered)) throw error;
+        linksAlreadyRegistered = true;
       }
     }
 
-    const { fixturesWithoutDate, ...rows } = buildImportPayload(imported.squad.players, imported.fixtures);
+    const { fixturesWithoutDate, blankPlayers, blankMatches, ...rows } = buildImportPayload(
+      imported.squad.players,
+      imported.fixtures,
+    );
     const counts = await deps.imports.importTeam(teamId, rows);
-    return ok({ ...counts, fixturesWithoutDate });
+    // The database only sees the rows it was sent, so blank rows are added to the skipped figures here.
+    return ok({
+      ...counts,
+      playersSkipped: counts.playersSkipped + blankPlayers,
+      matchesSkipped: counts.matchesSkipped + blankMatches,
+      fixturesWithoutDate,
+      linksAlreadyRegistered,
+    });
   });
 }

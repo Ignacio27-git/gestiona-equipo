@@ -64,6 +64,9 @@ function ImportSummaryView({ summary }: { summary: ImportSummary }) {
   return (
     <section aria-label="Resultado de la importación" className="flex flex-col gap-3">
       <FormMessage notice="Importación completada." />
+      {summary.linksAlreadyRegistered ? (
+        <FormMessage notice="Los enlaces ya estaban registrados: se mantienen los guardados y no se han modificado." />
+      ) : null}
       <dl className="flex flex-col gap-1">
         {ROWS.map((row) => (
           <div key={row.label} className="flex items-center justify-between gap-3 border-l-4 border-line-strong bg-board-2 px-3 py-2">

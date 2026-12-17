@@ -107,11 +107,21 @@ export interface ImportCounts {
   readonly matchesSkipped: number;
 }
 
-/** Shown to the admin: the database counts plus the fixtures dropped for having no date (RI-7). */
-export type ImportSummary = ImportCounts & { readonly fixturesWithoutDate: number };
+/**
+ * Shown to the admin: the counts (blank rows already folded into the skipped figures), the fixtures dropped
+ * for having no date (RI-7) and whether the links were registered by someone else meanwhile (RO-1 S3).
+ */
+export type ImportSummary = ImportCounts & {
+  readonly fixturesWithoutDate: number;
+  readonly linksAlreadyRegistered: boolean;
+};
 
-/** The mapped import: rows to store plus the count of fixtures without a date. */
-export type ImportPayload = ImportRows & { readonly fixturesWithoutDate: number };
+/** The mapped import: rows to store, fixtures without a date and the blank rows dropped (counted as skipped). */
+export type ImportPayload = ImportRows & {
+  readonly fixturesWithoutDate: number;
+  readonly blankPlayers: number;
+  readonly blankMatches: number;
+};
 
 /** The source links of a team (3.1). Insert-only in this step: editing them is step 3.3. */
 export interface TeamSourceStore {

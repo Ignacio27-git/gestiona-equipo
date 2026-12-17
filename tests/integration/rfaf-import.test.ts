@@ -80,7 +80,7 @@ describe("RFAF import against the local stack", () => {
 
     expect(result).toEqual({
       ok: true,
-      value: { playersAdded: PLAYERS, playersSkipped: 0, matchesAdded: MATCHES, matchesSkipped: 0, fixturesWithoutDate: 0 },
+      value: { playersAdded: PLAYERS, playersSkipped: 0, matchesAdded: MATCHES, matchesSkipped: 0, fixturesWithoutDate: 0, linksAlreadyRegistered: false },
     });
     expect(requested.length).toBeGreaterThan(0);
 
@@ -118,7 +118,7 @@ describe("RFAF import against the local stack", () => {
 
     expect(again).toEqual({
       ok: true,
-      value: { playersAdded: 0, playersSkipped: PLAYERS, matchesAdded: 0, matchesSkipped: MATCHES, fixturesWithoutDate: 0 },
+      value: { playersAdded: 0, playersSkipped: PLAYERS, matchesAdded: 0, matchesSkipped: MATCHES, fixturesWithoutDate: 0, linksAlreadyRegistered: false },
     });
     expect(await rows("players", teamId)).toHaveLength(PLAYERS);
     expect(await rows("matches", teamId)).toHaveLength(MATCHES);
@@ -145,7 +145,7 @@ describe("RFAF import against the local stack", () => {
 
     expect(result).toEqual({
       ok: true,
-      value: { playersAdded: PLAYERS - 2, playersSkipped: 2, matchesAdded: MATCHES - 1, matchesSkipped: 1, fixturesWithoutDate: 0 },
+      value: { playersAdded: PLAYERS - 2, playersSkipped: 2, matchesAdded: MATCHES - 1, matchesSkipped: 1, fixturesWithoutDate: 0, linksAlreadyRegistered: false },
     });
     const players = await rows("players", teamId);
     expect(players).toHaveLength(PLAYERS);

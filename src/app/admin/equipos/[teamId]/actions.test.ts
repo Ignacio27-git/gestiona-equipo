@@ -10,7 +10,7 @@ const TEAM_ID = "a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1";
 const CAL = "https://www.rfaf.es/pnfg/NPcd/NFG_VisCalendario_Vis?x=1";
 const TEAM = "https://www.rfaf.es/pnfg/NPcd/NFG_VisEquipos?Codigo_Equipo=1";
 const IDLE: RfafImportState = { kind: "idle" };
-const SUMMARY = { playersAdded: 12, playersSkipped: 1, matchesAdded: 9, matchesSkipped: 2, fixturesWithoutDate: 3 };
+const SUMMARY = { playersAdded: 12, playersSkipped: 1, matchesAdded: 9, matchesSkipped: 2, fixturesWithoutDate: 3, linksAlreadyRegistered: false };
 
 function form(values: Record<string, string>): FormData {
   const data = new FormData();

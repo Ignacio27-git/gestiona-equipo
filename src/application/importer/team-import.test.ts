@@ -35,7 +35,7 @@ const FIXTURES: ImportedFixture[] = [
   { round: 2, date: null, time: null, opponent: "Sin fecha CD", isHome: false },
 ];
 
-function setup(options: { stored?: TeamSourceLinks | null; team?: boolean; importError?: unknown; addError?: unknown; storeError?: unknown } = {}) {
+function setup(options: { players?: { name: string; shirtNumber: number | null }[]; fixtures?: ImportedFixture[]; stored?: TeamSourceLinks | null; team?: boolean; importError?: unknown; addError?: unknown; storeError?: unknown } = {}) {
   const order: string[] = [];
   const validator = {
     check: vi.fn((source: TeamImportSource) => {
@@ -53,12 +53,12 @@ function setup(options: { stored?: TeamSourceLinks | null; team?: boolean; impor
         squad: {
           teamRef: "ref" as SourceRef,
           teamName: "Benjamín Fixture",
-          players: [
+          players: options.players ?? [
             { name: "Lucía Secreta", shirtNumber: 7 },
             { name: "Marta Reservada", shirtNumber: null },
           ],
         },
-        fixtures: FIXTURES,
+        fixtures: options.fixtures ?? FIXTURES,
       };
     }),
   };
@@ -138,7 +138,7 @@ describe("importTeamFromSource", () => {
       teamUrl: "https://evil.test/t",
     });
 
-    expect(result).toEqual(ok({ ...COUNTS, fixturesWithoutDate: 1 }));
+    expect(result).toEqual(ok({ ...COUNTS, fixturesWithoutDate: 1, linksAlreadyRegistered: false }));
     expect(importer.importTeam).toHaveBeenCalledTimes(1);
     expect(importer.importTeam).toHaveBeenCalledWith(STORED);
     expect(sources.add).not.toHaveBeenCalled();
@@ -174,7 +174,7 @@ describe("importTeamFromSource", () => {
 
     const result = await importTeamFromSource(deps, ADMIN, { teamId: TEAM_ID, ...GOOD });
 
-    expect(result).toEqual(ok({ ...COUNTS, fixturesWithoutDate: 1 }));
+    expect(result).toEqual(ok({ ...COUNTS, fixturesWithoutDate: 1, linksAlreadyRegistered: false }));
     expect(order).toEqual(["fetch", "add", "rpc"]);
     expect(importer.importTeam).toHaveBeenCalledWith(GOOD);
     expect(sources.add).toHaveBeenCalledWith(TEAM_ID, GOOD);
@@ -195,9 +195,45 @@ describe("importTeamFromSource", () => {
 
     const result = await importTeamFromSource(deps, ADMIN, { teamId: TEAM_ID, ...GOOD });
 
-    expect(result).toEqual(ok({ ...COUNTS, fixturesWithoutDate: 1 }));
+    expect(result).toEqual(ok({ ...COUNTS, fixturesWithoutDate: 1, linksAlreadyRegistered: true }));
     expect(sources.add).toHaveBeenCalledTimes(1);
     expect(imports.importTeam).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not flag the links as already registered on a normal import (RO-1 S3)", async () => {
+    const fresh = setup();
+    const stored = setup({ stored: STORED });
+
+    const first = await importTeamFromSource(fresh.deps, ADMIN, { teamId: TEAM_ID, ...GOOD });
+    const second = await importTeamFromSource(stored.deps, ADMIN, { teamId: TEAM_ID });
+
+    expect(first.ok && first.value.linksAlreadyRegistered).toBe(false);
+    expect(second.ok && second.value.linksAlreadyRegistered).toBe(false);
+  });
+
+  it("counts blank players and blank-opponent fixtures as skipped on top of the database counts", async () => {
+    const { deps, imports } = setup({
+      stored: STORED,
+      players: [
+        { name: "  ", shirtNumber: null },
+        { name: "", shirtNumber: null },
+        { name: "Lucía Secreta", shirtNumber: null },
+      ],
+      fixtures: [
+        { round: 1, date: "2026-10-04", time: null, opponent: " ", isHome: true },
+        { round: 2, date: "2026-10-11", time: null, opponent: "Rival CF", isHome: true },
+      ],
+    });
+
+    const result = await importTeamFromSource(deps, ADMIN, { teamId: TEAM_ID });
+
+    expect(imports.importTeam).toHaveBeenCalledWith(TEAM_ID, {
+      players: [{ name: "Lucía Secreta" }],
+      matches: [{ opponent: "Rival CF", isHome: true, date: "2026-10-11", round: 2 }],
+    });
+    expect(result).toEqual(
+      ok({ playersAdded: 2, playersSkipped: 1 + 2, matchesAdded: 3, matchesSkipped: 0 + 1, fixturesWithoutDate: 0, linksAlreadyRegistered: false }),
+    );
   });
 
   it.each<ImporterFailure>(["blocked", "limit-exceeded", "misconfigured", "unavailable", "unexpected-page"])(

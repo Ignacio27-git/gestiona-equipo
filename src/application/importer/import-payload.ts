@@ -21,27 +21,31 @@ const round = (value: number | null): number | null =>
 /**
  * Maps what the RFAF adapter returned to the rows to store: names only (RI-10), page order kept, fixtures
  * without a date counted and dropped (RI-7). A blank name or opponent is dropped rather than failing the
- * whole import. Pure: no clock, so past rounds are imported like future ones (RI-9).
+ * whole import, but it is counted (`blankPlayers`, `blankMatches`) so the caller reports it as skipped. Pure: no clock, so past rounds are imported like future ones (RI-9).
  */
 export function buildImportPayload(
   players: readonly ImportedPlayer[],
   fixtures: readonly ImportedFixture[],
 ): ImportPayload {
   const playerRows: ImportPlayerRow[] = [];
+  let blankPlayers = 0;
   for (const player of players) {
     const name = cleanText(player.name);
-    if (name !== "") playerRows.push({ name });
+    if (name === "") blankPlayers += 1;
+    else playerRows.push({ name });
   }
 
   const matches: ImportMatchRow[] = [];
   let fixturesWithoutDate = 0;
+  let blankMatches = 0;
   for (const fixture of fixtures) {
     if (fixture.date === null) {
       fixturesWithoutDate += 1;
       continue;
     }
     const opponent = cleanText(fixture.opponent);
-    if (opponent !== "") matches.push({ opponent, isHome: fixture.isHome, date: fixture.date, round: round(fixture.round) });
+    if (opponent === "") blankMatches += 1;
+    else matches.push({ opponent, isHome: fixture.isHome, date: fixture.date, round: round(fixture.round) });
   }
-  return { players: playerRows, matches, fixturesWithoutDate };
+  return { players: playerRows, matches, fixturesWithoutDate, blankPlayers, blankMatches };
 }

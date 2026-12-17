@@ -91,4 +91,23 @@ describe("buildImportPayload", () => {
     expect(payload.players).toEqual([{ name: "Ana" }]);
     expect(payload.matches.map((match) => match.opponent)).toEqual(["Real"]);
   });
+
+  it("counts the blank players and blank-opponent fixtures it drops, so they show as skipped", () => {
+    const payload = buildImportPayload(
+      [{ name: "   ", shirtNumber: null }, { name: "", shirtNumber: null }, { name: "Ana", shirtNumber: null }],
+      [fixture({ opponent: "  " }), fixture({ opponent: "Real" }), fixture({ opponent: "", date: null })],
+    );
+
+    expect(payload.blankPlayers).toBe(2);
+    expect(payload.blankMatches).toBe(1);
+    // A fixture with no date is counted as missing date only, never twice.
+    expect(payload.fixturesWithoutDate).toBe(1);
+  });
+
+  it("reports zero blank rows when every name is filled", () => {
+    const payload = buildImportPayload([{ name: "Ana", shirtNumber: null }], [fixture({ opponent: "Real" })]);
+
+    expect(payload.blankPlayers).toBe(0);
+    expect(payload.blankMatches).toBe(0);
+  });
 });

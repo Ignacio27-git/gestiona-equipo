@@ -9,7 +9,7 @@ import { RfafImportForm } from "@/app/admin/equipos/[teamId]/RfafImportForm";
 const TEAM_ID = "a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1";
 const CAL = "https://www.rfaf.es/pnfg/NPcd/NFG_VisCalendario_Vis?x=1";
 const TEAM = "https://www.rfaf.es/pnfg/NPcd/NFG_VisEquipos?Codigo_Equipo=1";
-const SUMMARY = { playersAdded: 12, playersSkipped: 1, matchesAdded: 9, matchesSkipped: 2, fixturesWithoutDate: 3 };
+const SUMMARY = { playersAdded: 12, playersSkipped: 1, matchesAdded: 9, matchesSkipped: 2, fixturesWithoutDate: 3, linksAlreadyRegistered: false };
 
 describe("RfafImportForm for a team with stored links", () => {
   beforeEach(() => actions.importRfafTeamAction.mockReset());
@@ -37,6 +37,29 @@ describe("RfafImportForm for a team with stored links", () => {
     expect(screen.queryByRole("button", { name: "Confirmar importación" })).toBeNull();
     expect(screen.getByRole("button", { name: "Importar desde la RFAF" })).toBeInTheDocument();
     expect(actions.importRfafTeamAction).not.toHaveBeenCalled();
+  });
+
+  it("tells the admin the links were already registered, and keeps the counts (RO-1 S3)", async () => {
+    actions.importRfafTeamAction.mockResolvedValue({ kind: "done", summary: { ...SUMMARY, linksAlreadyRegistered: true } });
+    render(<RfafImportForm teamId={TEAM_ID} hasSource />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Importar desde la RFAF" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar importación" }));
+
+    const summary = await screen.findByRole("region", { name: "Resultado de la importación" });
+    expect(within(summary).getByText(/los enlaces ya estaban registrados/i)).toBeInTheDocument();
+    expect(within(summary).getByText("Jugadores añadidos").nextSibling).toHaveTextContent("12");
+  });
+
+  it("shows no already-registered notice on a normal import", async () => {
+    actions.importRfafTeamAction.mockResolvedValue({ kind: "done", summary: SUMMARY });
+    render(<RfafImportForm teamId={TEAM_ID} hasSource />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Importar desde la RFAF" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar importación" }));
+
+    await screen.findByRole("region", { name: "Resultado de la importación" });
+    expect(screen.queryByText(/ya estaban registrados/i)).toBeNull();
   });
 
   it("posts only the team id on confirm, then shows the five counts (RI-2 S3)", async () => {
