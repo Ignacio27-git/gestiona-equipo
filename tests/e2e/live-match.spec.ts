@@ -274,7 +274,9 @@ test.describe.serial("a coach runs a live match", () => {
 
   test("a substitution is two taps and a confirm (S4.8)", async () => {
     await pitchMagnet(page, "Lucía").click();
-    await expect(page.getByText("Elige ahora a un jugador del banquillo.")).toBeVisible();
+    // A lone pitch pick only lifts the magnet (step 2.4): the confirm bar waits for the bench player.
+    await expect(pitchMagnet(page, "Lucía")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("group", { name: "Confirmar el cambio" })).toHaveCount(0);
     await benchMagnet(page, "Hugo").click();
     await expect(page.getByText("Sale Lucía")).toBeVisible();
     await expect(page.getByText("Entra Hugo")).toBeVisible();
@@ -397,14 +399,15 @@ test.describe.serial("a coach runs a live match", () => {
     }
   }
 
-  test("a legacy lineup opens auto-placed in the editor, shows no pitch in the console, and saves with a formation (R-C3, S29, S37)", async () => {
+  test("a legacy lineup opens auto-placed in the editor, shows a derived pitch in the console, and saves with a formation (R-C3, S29, S37)", async () => {
     await page.emulateMedia({ colorScheme: "light" });
     await page.setViewportSize({ width: 390, height: 844 });
 
-    // The stored lineup has no formation: the console shows it as before (no pitch list).
+    // The stored lineup has no formation: since step 2.4 the console derives a pitch for it (S28), read-only before kickoff.
     await page.goto(matchUrl(legacyMatchId, "directo"));
     await expect(page.getByRole("button", { name: "Empezar partido" })).toBeVisible();
-    await expect(page.getByRole("list", { name: "Alineación en el campo" })).toHaveCount(0);
+    await expect(page.getByRole("list", { name: "Alineación en el campo" }).locator("li[data-slot] .magnet")).toHaveCount(7);
+    await expect(slotOn(page, "gk")).toContainText("Lucía");
     await expect(pitchMagnet(page, "Lucía")).toHaveCount(1);
 
     // The editor opens it auto-placed in the default formation; the goalkeeper took the goalkeeper slot.
