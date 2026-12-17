@@ -4,6 +4,7 @@
  * source identifiers are opaque so callers cannot interpret them (D-04, D-06).
  */
 
+import type { TeamSourceLinks } from "@/application/access/admin-ports";
 import type { Result } from "@/domain/shared/result";
 
 declare const sourceRefBrand: unique symbol;
@@ -74,4 +75,60 @@ export type TeamSourceField = "calendarUrl" | "teamUrl";
  */
 export interface TeamSourceValidator {
   check(source: TeamImportSource): Result<TeamImportSource, TeamSourceField[]>;
+}
+
+// Persistence of an import (step 3.2). Counts only travel back: no player or club names (D-45, D-17).
+
+/** One squad member to store: the name is the only field kept (RI-10). */
+export interface ImportPlayerRow {
+  readonly name: string;
+}
+
+/** One fixture with a known date. `round` is 1..99 or null. */
+export interface ImportMatchRow {
+  readonly opponent: string;
+  readonly isHome: boolean;
+  /** ISO date (YYYY-MM-DD), already the Madrid calendar day. */
+  readonly date: string;
+  readonly round: number | null;
+}
+
+/** What goes to the database in one transaction. */
+export interface ImportRows {
+  readonly players: readonly ImportPlayerRow[];
+  readonly matches: readonly ImportMatchRow[];
+}
+
+/** Rows the import wrote and rows it skipped as duplicates. */
+export interface ImportCounts {
+  readonly playersAdded: number;
+  readonly playersSkipped: number;
+  readonly matchesAdded: number;
+  readonly matchesSkipped: number;
+}
+
+/** Shown to the admin: the database counts plus the fixtures dropped for having no date (RI-7). */
+export type ImportSummary = ImportCounts & { readonly fixturesWithoutDate: number };
+
+/** The mapped import: rows to store plus the count of fixtures without a date. */
+export type ImportPayload = ImportRows & { readonly fixturesWithoutDate: number };
+
+/** The source links of a team (3.1). Insert-only in this step: editing them is step 3.3. */
+export interface TeamSourceStore {
+  find(teamId: string): Promise<TeamSourceLinks | null>;
+  /** Plain INSERT. Throws `SourceAlreadyRegistered` when the team already has a row (never overwrites). */
+  add(teamId: string, links: TeamSourceLinks): Promise<void>;
+}
+
+/** Thrown by `TeamSourceStore.add` when a row already exists (unique violation). */
+export class SourceAlreadyRegistered extends Error {
+  constructor() {
+    super("The team already has source links");
+    this.name = "SourceAlreadyRegistered";
+  }
+}
+
+/** One transactional, insert-only, deduplicating import of the rows (the `import_team_from_source` RPC). */
+export interface TeamImportStore {
+  importTeam(teamId: string, rows: ImportRows): Promise<ImportCounts>;
 }
