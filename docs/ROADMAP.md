@@ -1282,7 +1282,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - Revisión visual con el MCP de Playwright (regla 14, 2026-12-17, orquestador):
   - Revisado a 390 px en los temas oscuro y claro: en reposo con enlaces, confirmación, enlace no válido, error «RFAF no disponible» y cancelar.
   - Sin defectos que bloqueen y sin peticiones a rfaf.es.
-  - Observación menor: al cancelar, el error del intento anterior sigue visible.
+  - Observación menor, ya corregida: al cancelar, el error del intento anterior seguía visible.
   - Quedan para la revisión manual del cierre de la Fase 3 el resumen de éxito y un equipo que ya tiene enlaces.
   - Capturas `docs/design/evidence/mcp-rfaf-import-*` y detalle en `docs/DESIGN-ROADMAP.md`.
 - Revisar (a mano, al cerrar la Fase 3, junto con las del 3.1 y el 3.3): importar mi equipo con `RFAF_CONTACT` en `.env.local` y comparar plantilla y calendario con la web; repetir la importación y comprobar que no añade nada; comprobar que, tras importar, la app no consulta la RFAF. Al cerrar la fase hay que poner `RFAF_CONTACT` en Vercel y aplicar las migraciones `team_sources` e `import_team_from_source` en la base de datos remota.
