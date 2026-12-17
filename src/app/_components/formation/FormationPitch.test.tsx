@@ -205,6 +205,20 @@ describe("FormationPitch", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Toca a otro jugador del campo para intercambiarlos, o al mismo para cancelar.");
   });
 
+  test("with a pressable free slot the hint also offers the move", () => {
+    const f = formation("f7-3-2-1");
+    const occupants = fill(f).slice(0, 6);
+    const { rerender } = render(<FormationPitch {...base} formation={f} occupants={occupants} selected={new Set(["p2"])} candidates={new Set(["p3"])} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Toca a otro jugador del campo para intercambiarlos, o al mismo para cancelar.");
+
+    rerender(
+      <FormationPitch {...base} formation={f} occupants={occupants} selected={new Set(["p2"])} candidates={new Set(["p3"])} onPressSlot={() => {}} />,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Toca a otro jugador del campo para intercambiarlos, un puesto libre para moverlo o al mismo para cancelar.",
+    );
+  });
+
   test("uses no marker token anywhere in the pitch markup (D-42)", () => {
     const f = formation("f11-4-4-2");
     const { container } = render(<FormationPitch {...base} formation={f} occupants={fill(f, 9)} selected={new Set(["p2"])} candidates={new Set(["p3"])} />);

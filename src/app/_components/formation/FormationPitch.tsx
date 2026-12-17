@@ -44,10 +44,11 @@ function EmptySlotText({ role }: { role: Formation["slots"][number]["role"] }) {
 }
 
 const SWAP_HINT = "Toca a otro jugador del campo para intercambiarlos, o al mismo para cancelar.";
+const SWAP_OR_MOVE_HINT = "Toca a otro jugador del campo para intercambiarlos, un puesto libre para moverlo o al mismo para cancelar.";
 
 /**
  * Presentational pitch: one magnet per slot at the slot's x/y on a fixed-aspect field, regular or dense by
- * formation (a dense pitch shrinks its magnets only while it is narrow, by container query). Empty slots show their role and are not press targets yet (moving to a free slot comes with 2.3).
+ * formation (a dense pitch shrinks its magnets only while it is narrow, by container query). Empty slots show their role and become press targets only with `onPressSlot`.
  * Motion is CSS only (slot transitions and the candidate pulse), so reduced motion switches it off globally.
  */
 export function FormationPitch({ formation, occupants, selected, candidates, draggingId, label, bare, onPress, onPressSlot }: FormationPitchProps) {
@@ -112,7 +113,7 @@ export function FormationPitch({ formation, occupants, selected, candidates, dra
           ))}
       </ul>
       <p role="status" className="sr-only">
-        {candidates.size > 0 ? SWAP_HINT : null}
+        {candidates.size > 0 ? (onPressSlot && taken.size < formation.slots.length ? SWAP_OR_MOVE_HINT : SWAP_HINT) : null}
       </p>
     </div>
   );
