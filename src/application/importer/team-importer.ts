@@ -4,6 +4,8 @@
  * source identifiers are opaque so callers cannot interpret them (D-04, D-06).
  */
 
+import type { Result } from "@/domain/shared/result";
+
 declare const sourceRefBrand: unique symbol;
 
 /** Opaque reference to an item in the external source. Only the adapter understands it. */
@@ -61,4 +63,15 @@ export class ImporterError extends Error {
     super(message);
     this.name = "ImporterError";
   }
+}
+
+/** Which pasted link a validation problem belongs to. */
+export type TeamSourceField = "calendarUrl" | "teamUrl";
+
+/**
+ * Checks the two pasted links without any I/O and reports every wrong field. The accepted value is
+ * normalized (no fragments). The importer applies the same rules before it requests anything.
+ */
+export interface TeamSourceValidator {
+  check(source: TeamImportSource): Result<TeamImportSource, TeamSourceField[]>;
 }
