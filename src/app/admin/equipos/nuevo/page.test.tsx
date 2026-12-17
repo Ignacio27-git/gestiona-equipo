@@ -24,6 +24,16 @@ describe("new team page", () => {
     expect(screen.getByLabelText("Fútbol 11 · 2 × 45 min")).toBeInTheDocument();
   });
 
+  it("offers the RFAF onboarding next to the manual form, which stays as it was", async () => {
+    currentViewer.mockResolvedValue({ userId: "a", isClubAdmin: true });
+
+    render(await NewTeamPage());
+
+    expect(screen.getByRole("link", { name: "Dar de alta desde la RFAF" })).toHaveAttribute("href", "/admin/equipos/nuevo/rfaf");
+    expect(screen.getByRole("button", { name: "Crear equipo" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Volver" })).toHaveAttribute("href", "/admin/equipos");
+  });
+
   it("does not render the form for a coach", async () => {
     currentViewer.mockResolvedValue({ userId: "c", isClubAdmin: false });
 

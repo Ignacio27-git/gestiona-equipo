@@ -1,4 +1,5 @@
 import type { AdminFailure, AdminIssue } from "@/application/access/admin-guard";
+import type { ImportFailure } from "@/application/importer/team-onboarding";
 
 /** Spanish copy for what an admin action can answer. Nothing here repeats text from the backend. */
 
@@ -12,6 +13,8 @@ const ISSUE_MESSAGES: Record<string, string> = {
   "format.invalid": "Elige un formato de partido.",
   "userId.invalid": "El entrenador no es válido.",
   "teamId.invalid": "El equipo no es válido.",
+  "calendarUrl.invalid": "El enlace del calendario no es válido. Pega la dirección de la página del calendario en rfaf.es.",
+  "teamUrl.invalid": "El enlace del equipo no es válido. Pega la dirección de la página del equipo en rfaf.es.",
 };
 
 export function issueMessage(issue: AdminIssue): string {
@@ -38,6 +41,25 @@ export function failureMessage(failure: AdminFailure): string {
     default:
       return FAILURE_MESSAGES[failure.kind];
   }
+}
+
+const UNAVAILABLE_IMPORT = "RFAF no disponible en este momento. Inténtalo de nuevo más tarde.";
+
+const IMPORT_MESSAGES: Record<string, string> = {
+  blocked: "La RFAF ha rechazado la consulta. Espera un rato antes de volver a probar.",
+  "limit-exceeded": "La consulta a la RFAF necesitaba demasiadas peticiones y se ha detenido.",
+  misconfigured: "RFAF no disponible: la conexión con la RFAF no está configurada.",
+  unavailable: UNAVAILABLE_IMPORT,
+  "unexpected-page": "La RFAF ha devuelto una página que no reconocemos. Revisa los enlaces.",
+};
+
+/** Spanish text for an import that ended. A reason the app does not know reads as «unavailable»; no upstream text is shown. */
+export function importFailureMessage(reason: string): string {
+  return Object.hasOwn(IMPORT_MESSAGES, reason) ? IMPORT_MESSAGES[reason]! : UNAVAILABLE_IMPORT;
+}
+
+export function previewFailureMessage(failure: AdminFailure | ImportFailure): string {
+  return failure.kind === "import" ? importFailureMessage(failure.reason) : failureMessage(failure);
 }
 
 // Redirects after an action carry a short code in the URL. Only codes listed here turn back into text, so a
