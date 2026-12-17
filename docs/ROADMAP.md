@@ -1279,7 +1279,12 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - Decisiones del usuario: solo nombres, sin dorsal ni selector de equipación (respuesta a D-08); equipos anteriores al 3.1 piden los dos enlaces, guardados solo con INSERT y solo tras una consulta correcta; sin UPDATE ni DELETE sobre `team_sources` (3.3); se omiten los duplicados incluidos los archivados; ñ y ç se pliegan a n y c; se importan todas las jornadas, también las pasadas; partidos importados sin equipación ni competición.
 - Comprobaciones: `pnpm lint`, `pnpm typecheck`, `pnpm test` (3446 pruebas en 259 archivos), pgTAP con `pnpm test:db` (18 archivos, 374 pruebas; el nuevo, `18_import_team_from_source.test.sql`, 39), `pnpm test:integration` (34 pruebas; seis nuevas contra la pila local con el transporte de fixtures) y `pnpm test:e2e` (158 pruebas; tres nuevas en el proyecto `rfaf-unconfigured`). Ninguna prueba toca `rfaf.es`.
 - Tamaño: unas 1880 líneas añadidas y 11 borradas en 26 archivos fuera de la documentación (alrededor de tres cuartas partes son pruebas y pgTAP) frente al presupuesto de 800; un único PR de fase (excepción de tamaño autorizada de antemano). Ver el registro de desviaciones.
-- Revisión visual (regla 14): pendiente. El agente de implementación no tenía el MCP de Playwright; la hace el orquestador y se anota en `docs/DESIGN-ROADMAP.md`.
+- Revisión visual con el MCP de Playwright (regla 14, 2026-12-17, orquestador):
+  - Revisado a 390 px en los temas oscuro y claro: en reposo con enlaces, confirmación, enlace no válido, error «RFAF no disponible» y cancelar.
+  - Sin defectos que bloqueen y sin peticiones a rfaf.es.
+  - Observación menor: al cancelar, el error del intento anterior sigue visible.
+  - Quedan para la revisión manual del cierre de la Fase 3 el resumen de éxito y un equipo que ya tiene enlaces.
+  - Capturas `docs/design/evidence/mcp-rfaf-import-*` y detalle en `docs/DESIGN-ROADMAP.md`.
 - Revisar (a mano, al cerrar la Fase 3, junto con las del 3.1 y el 3.3): importar mi equipo con `RFAF_CONTACT` en `.env.local` y comparar plantilla y calendario con la web; repetir la importación y comprobar que no añade nada; comprobar que, tras importar, la app no consulta la RFAF. Al cerrar la fase hay que poner `RFAF_CONTACT` en Vercel y aplicar las migraciones `team_sources` e `import_team_from_source` en la base de datos remota.
 - Documentos actualizados: `docs/ROADMAP.md` (esta nota, el prompt del 3.2 y el registro de desviaciones), `docs/DECISIONS.md` (D-46 nueva, D-08 enmendada, índice), `docs/ARCHITECTURE.md` y `docs/DESIGN-ROADMAP.md`.
 

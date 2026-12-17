@@ -387,7 +387,22 @@ Sección «Importar desde la RFAF» de `/admin/equipos/[teamId]` (cambio SDD `rf
 
 **Comprobaciones automáticas.** Pruebas de componente del formulario (confirmación antes de llamar, cancelar, campos enviados, pendiente, error, enlaces de un equipo anterior al 3.1, resumen de cinco cifras), de la acción y de la página, y tres pruebas e2e nuevas en `tests/e2e/rfaf-onboarding.spec.ts` (servidor sin contacto, cero peticiones a `rfaf.es`).
 
-**Revisión visual con el MCP de Playwright (regla 14): pendiente.** El agente de implementación no dispone del MCP de Playwright; la pasada a 390 px (tema oscuro y claro) de la sección en reposo, con confirmación, con error y para un equipo anterior al 3.1 queda a cargo del orquestador y se registra aquí y en el registro de desviaciones. El resumen de éxito solo se ve con una importación real, así que queda para la revisión manual del cierre de la Fase 3.
+**Revisión visual con el MCP de Playwright (regla 14), 2026-12-17, orquestador.** Hecha a 390 px con la cuenta de administración del e2e, un equipo anterior al 3.1 y un servidor sin `RFAF_CONTACT`. Estados revisados:
+
+- En reposo, con los dos campos de enlace (tema oscuro).
+- Confirmación.
+- Enlace no válido: la validación nativa de `url` y el mensaje del servidor para enlaces que no son de rfaf.es (tema oscuro).
+- Error «RFAF no disponible», en los dos temas.
+- Cancelar (tema claro).
+
+Resultado: sin desbordamiento horizontal, sin errores de consola (salvo el `favicon.ico` 404, que ya existía) y sin peticiones a `rfaf.es`. Capturas en `docs/design/evidence/mcp-rfaf-import-*`.
+
+Observación menor: al cancelar, el mensaje de error del intento anterior sigue visible hasta el siguiente envío.
+
+Quedan para la revisión manual del cierre de la Fase 3:
+
+- el resumen de éxito, que necesita una importación real;
+- la sección de un equipo que ya tiene enlaces.
 
 ---
 
@@ -442,4 +457,4 @@ Sección «Importar desde la RFAF» de `/admin/equipos/[teamId]` (cambio SDD `rf
 | 2026-12-17 | D.4 | La interfaz del paso 2.4 cablea el campo interactivo en la consola en vivo con el gesto de D-44, añade `FormationChangeBar` (no prevista en D.4) y dibuja los huecos libres como botones siempre que haya alguno libre, no solo con un jugador levantado. | Un arrastre necesita los huecos libres como destino, y el cambio de formación necesita una barra de confirmación propia (decisiones del usuario del paso 2.4). |
 | 2026-12-17 | D.4 | La comprobación visual del 2.4 detectó un defecto: la indicación para lectores de pantalla del campo no mencionaba el movimiento a un hueco libre. Corregido en `26539d6`. | Revisión del orquestador con el MCP de Playwright (claro y oscuro, 390 y 1440 px): capturas `mcp-tactics-*`. |
 | 2026-12-17 | 3.1 | La revisión visual con el MCP de Playwright la hizo el orquestador y es parcial: tema oscuro a 390 px, estados en reposo, error y enlace no válido, sin defectos. El tema claro y los estados de consulta, vista previa y confirmación quedan para la revisión del usuario. El tamaño del PR (`size:exception`) se anota en `docs/ROADMAP.md`. | El agente de implementación no tenía el MCP. La vista previa real exige consultar rfaf.es, y eso se deja a la revisión manual del paso («Revisar», punto 1). |
-| 2026-12-17 | 3.2 | La revisión visual con el MCP de Playwright de la sección de importación queda pendiente: el agente de implementación no tenía el MCP. La hace el orquestador; el resumen de éxito requiere una importación real y se revisa a mano al cerrar la Fase 3. El tamaño del PR (`size:exception`) se anota en `docs/ROADMAP.md`. | Regla 14: lo visual se comprueba con el MCP de Playwright; la importación real exige consultar `rfaf.es`. |
+| 2026-12-17 | 3.2 | La revisión visual con el MCP de Playwright de la sección de importación la hizo el orquestador, porque el agente de implementación no tenía el MCP. Cubre 390 px en tema oscuro y claro, con los estados en reposo, confirmación, enlace no válido, error y cancelar, y no encontró defectos que bloqueen. Al cancelar, el error anterior sigue visible. El resumen de éxito requiere una importación real y se revisa a mano al cerrar la Fase 3. El tamaño del PR (`size:exception`) se anota en `docs/ROADMAP.md`. | Regla 14: lo visual se comprueba con el MCP de Playwright; la importación real exige consultar `rfaf.es`. |
