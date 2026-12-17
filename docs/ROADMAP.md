@@ -1239,7 +1239,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
-## [ ] 3.2 · Importar plantilla y calendario
+## [x] 3.2 · Importar plantilla y calendario
 
 **Objetivo.** Copiar una vez los nombres de la plantilla (sin dorsal: la RFAF no lo muestra) y el calendario a nuestra base de datos, sin pisar nada de lo que ya existe.
 
@@ -1287,6 +1287,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
   - Capturas `docs/design/evidence/mcp-rfaf-import-*` y detalle en `docs/DESIGN-ROADMAP.md`.
 - Revisar (a mano, al cerrar la Fase 3, junto con las del 3.1 y el 3.3): importar mi equipo con `RFAF_CONTACT` en `.env.local` y comparar plantilla y calendario con la web; repetir la importación y comprobar que no añade nada; comprobar que, tras importar, la app no consulta la RFAF. Al cerrar la fase hay que poner `RFAF_CONTACT` en Vercel y aplicar las migraciones `team_sources` e `import_team_from_source` en la base de datos remota.
 - Documentos actualizados: `docs/ROADMAP.md` (esta nota, el prompt del 3.2 y el registro de desviaciones), `docs/DECISIONS.md` (D-46 nueva, D-08 enmendada, índice), `docs/ARCHITECTURE.md` y `docs/DESIGN-ROADMAP.md`.
+- Cierre (2026-12-17): cambio SDD `rfaf-import` archivado (Engram: `sdd/rfaf-import/archive-report`). Veredicto de verificación: PASS WITH WARNINGS, sin críticos. Avisos 1 (el resultado no informaba de que los enlaces ya estaban registrados) y 3 (nombres y rivales en blanco no contados como omitidos) corregidos con Strict TDD en `34ffcc3`, con la documentación en `ebed8f5`. El aviso 2 (sin ciclo rojo separado en el almacén U4 ni en las pruebas de integración y e2e) queda como nota de proceso aceptada. Tras la corrección: lint y typecheck limpios, `pnpm test` 3453/3453 y `pnpm test:integration` 34/34; en la última ejecución completa previa, `pnpm test:db` 374/374 (18 archivos) y `pnpm test:e2e` 158 en verde, sin cambios SQL después. Pendiente del cierre de la Fase 3: el resumen de éxito con una importación real de rfaf.es, la sección de un equipo que ya tiene enlaces, `RFAF_CONTACT` en Vercel y aplicar en remoto las migraciones `team_sources` e `import_team_from_source`.
 
 ---
 
