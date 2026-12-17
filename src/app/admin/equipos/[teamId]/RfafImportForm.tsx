@@ -25,6 +25,8 @@ const ROWS: readonly { label: string; value: (summary: ImportSummary) => number 
 export function RfafImportForm({ teamId, hasSource }: { teamId: string; hasSource: boolean }) {
   const [state, action, pending] = useActionState(importRfafTeamAction, IDLE);
   const [confirming, setConfirming] = useState(false);
+  // Cancelling dismisses the current error; the next submission returns a new state object, which shows again.
+  const [dismissed, setDismissed] = useState<RfafImportState | null>(null);
 
   if (state.kind === "done") return <ImportSummaryView summary={state.summary} />;
 
@@ -39,14 +41,17 @@ export function RfafImportForm({ teamId, hasSource }: { teamId: string; hasSourc
         </div>
       )}
       {pending ? <FormMessage notice="Importando desde la RFAF…" /> : null}
-      {state.kind === "error" && !pending ? <FormMessage error={state.message} /> : null}
+      {state.kind === "error" && !pending && state !== dismissed ? <FormMessage error={state.message} /> : null}
       {confirming ? (
         <>
           <p className="type-body">
             Se consultará la RFAF una vez y se añadirán los jugadores y los partidos que falten. No se modifica ni se borra nada de lo que ya existe.
           </p>
           <ActionButton tone="primary" label="Confirmar importación" submit disabled={pending} />
-          <ActionButton tone="outline" label="Cancelar" disabled={pending} onPress={() => setConfirming(false)} />
+          <ActionButton tone="outline" label="Cancelar" disabled={pending} onPress={() => {
+              setConfirming(false);
+              setDismissed(state);
+            }} />
         </>
       ) : (
         <ActionButton tone="primary" label="Importar desde la RFAF" onPress={() => setConfirming(true)} />

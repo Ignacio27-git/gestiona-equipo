@@ -89,6 +89,24 @@ describe("RfafImportForm for a team with stored links", () => {
     expect(screen.queryByRole("region", { name: "Resultado de la importación" })).toBeNull();
     expect(screen.getByRole("button", { name: "Confirmar importación" })).toBeEnabled();
   });
+
+  it("clears the previous error when the admin cancels, and shows the next failure again", async () => {
+    const failure = { kind: "error", message: "RFAF no disponible en este momento. Inténtalo de nuevo más tarde.", urls: { calendarUrl: "", teamUrl: "" } };
+    actions.importRfafTeamAction.mockResolvedValueOnce(failure).mockResolvedValueOnce({ ...failure });
+    render(<RfafImportForm teamId={TEAM_ID} hasSource />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Importar desde la RFAF" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar importación" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Importar desde la RFAF" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar importación" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("RFAF no disponible en este momento.");
+  });
 });
 
 describe("RfafImportForm for a legacy team without links (RO-1)", () => {
