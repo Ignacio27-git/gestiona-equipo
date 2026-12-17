@@ -114,3 +114,31 @@ describe("validateScorer (R3.1)", () => {
     expect(await validateScorer(deps, teamId, MATCH_A, 7)).toEqual(unknown("scorer"));
   });
 });
+
+describe("checkParticipants tactical events", () => {
+  const swap = (firstPlayerId: string, secondPlayerId: string): MatchEvent => ({ id: "sw", at: 1, type: "positions-swapped", firstPlayerId, secondPlayerId });
+
+  it("checks both players of a swap and a move, guests included", async () => {
+    const { deps, teamId } = await setup();
+    expect((await checkParticipants(deps, teamId, MATCH_A, swap("p1", "g-a"))).ok).toBe(true);
+    expect(await checkParticipants(deps, teamId, MATCH_A, swap("p1", "ghost"))).toEqual(unknown("playerId"));
+    expect(await checkParticipants(deps, teamId, MATCH_A, swap("g-b", "p1"))).toEqual(unknown("playerId"));
+    const move = (playerId: string): MatchEvent => ({ id: "mv", at: 1, type: "player-moved", playerId, slotId: "def-1" });
+    expect((await checkParticipants(deps, teamId, MATCH_A, move("g-a"))).ok).toBe(true);
+    expect(await checkParticipants(deps, teamId, MATCH_A, move("foreign"))).toEqual(unknown("playerId"));
+  });
+
+  it("names every player of a formation change and rejects an unknown one", async () => {
+    const { deps, teamId } = await setup();
+    const change = (...ids: string[]): MatchEvent => ({
+      id: "fc",
+      at: 1,
+      type: "formation-changed",
+      formationId: "f7-2-3-1",
+      slots: ids.map((playerId, index) => ({ slotId: `s${index}`, playerId })),
+    });
+    expect((await checkParticipants(deps, teamId, MATCH_A, change("p1", "g-a", "p2"))).ok).toBe(true);
+    expect(await checkParticipants(deps, teamId, MATCH_A, change("p1", "ghost"))).toEqual(unknown("playerId"));
+    expect(await checkParticipants(deps, teamId, MATCH_A, change("p1", "g-b"))).toEqual(unknown("playerId"));
+  });
+});

@@ -7,6 +7,8 @@ import type { CorrectionEntry } from "@/application/match/live-view";
 const entry = (over: Partial<CorrectionEntry> & Pick<CorrectionEntry, "eventId" | "type">): CorrectionEntry => ({
   players: [],
   opponentOwnGoal: false,
+  formationName: null,
+  slotRole: null,
   minute: null,
   voided: false,
   voidTargetId: null,

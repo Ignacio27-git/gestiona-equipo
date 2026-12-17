@@ -215,6 +215,8 @@ describe("corrections (step 1.9)", () => {
       type: "goal-scored",
       players: [{ role: "scorer", id: "a", name: "A" }],
       opponentOwnGoal: false,
+      formationName: null,
+      slotRole: null,
       minute: { period: 1, minute: 6 },
       voided: false,
       voidTargetId: null,
@@ -275,7 +277,7 @@ describe("liveRoster", () => {
       guests: [{ id: "g1", name: "Pablo", matchId: "m", shirtNumber: 30 }, { id: "g2", name: "Lola", matchId: "m" }],
     });
     expect(entries).toEqual([
-      { id: "p1", name: "P-p1", number: 7, goalkeeper: true, guest: false },
+      { id: "p1", name: "P-p1", number: 7, goalkeeper: true, position: "GK", guest: false },
       { id: "p2", name: "P-p2", number: null, goalkeeper: false, guest: false },
       { id: "p3", name: "P-p3", number: 12, goalkeeper: false, guest: false },
       { id: "g1", name: "Pablo", number: 30, goalkeeper: false, guest: true },
@@ -297,5 +299,141 @@ describe("isMatchOver", () => {
     expect(isMatchOver("running", 2, FORMAT)).toBe(false);
     expect(isMatchOver("paused", 2, FORMAT)).toBe(false);
     expect(isMatchOver("not-started", 0, FORMAT)).toBe(false);
+  });
+});
+
+describe("tactics in the live view (step 2.4)", () => {
+  const F7: MatchFormat = { ...FORMAT, playersOnField: 7 };
+  const ids7 = ["gk", "d1", "d2", "m1", "m2", "m3", "f1", "b1", "b2"];
+  const roles: Record<string, "GK" | "DEF" | "MID" | "FWD"> = { gk: "GK", d1: "DEF", d2: "DEF", m1: "MID", m2: "MID", m3: "MID", f1: "FWD" };
+  const roster7: LiveRosterEntry[] = ids7.map((id, index) => ({
+    id,
+    name: id.toUpperCase(),
+    number: index + 1,
+    goalkeeper: id === "gk",
+    guest: false,
+    ...(roles[id] ? { position: roles[id] } : {}),
+  }));
+  const starters7 = ["gk", "d1", "d2", "m1", "m2", "m3", "f1"];
+  const lineup7: MatchEvent = { id: "l", at: 0, type: "lineup-set", starters: starters7, bench: ["b1", "b2"] };
+  const slots231 = [
+    { slotId: "gk", playerId: "gk" },
+    { slotId: "def-1", playerId: "d1" },
+    { slotId: "def-2", playerId: "d2" },
+    { slotId: "mid-1", playerId: "m1" },
+    { slotId: "mid-2", playerId: "m2" },
+    { slotId: "mid-3", playerId: "m3" },
+    { slotId: "fwd-1", playerId: "f1" },
+  ];
+  const withPair: MatchEvent = { ...lineup7, formationId: "f7-2-3-1", slots: slots231 };
+  const v7 = (events: RecordedEvent[], now = 0) => view(events, now, roster7, F7);
+
+  it("is null with no lineup and exposes the stored pair as not derived (S28)", () => {
+    expect(v7(log()).formation).toBeNull();
+    expect(v7(log(withPair)).formation).toEqual({ formationId: "f7-2-3-1", slots: slots231, derived: false });
+  });
+
+  it("derives a legacy lineup from the default formation with the keeper in goal and roles first (S28)", () => {
+    const formation = v7(log(lineup7)).formation;
+    expect(formation).toMatchObject({ formationId: "f7-3-2-1", derived: true });
+    const bySlot = Object.fromEntries((formation?.slots ?? []).map((entry) => [entry.slotId, entry.playerId]));
+    expect(bySlot.gk).toBe("gk");
+    expect([bySlot["def-1"], bySlot["def-2"], bySlot["def-3"]].filter(Boolean)).toEqual(expect.arrayContaining(["d1", "d2"]));
+    expect(formation?.slots).toHaveLength(7);
+  });
+
+  it("follows a formation change and a swap after kickoff", () => {
+    const next = [{ slotId: "gk", playerId: "gk" }, ...slots231.slice(1).map((entry) => ({ ...entry }))];
+    const swap: MatchEvent = { id: "sw", at: 1, type: "positions-swapped", firstPlayerId: "d1", secondPlayerId: "f1" };
+    const formation = v7(log(withPair, start1, swap)).formation;
+    expect(formation?.derived).toBe(false);
+    expect(formation?.slots.find((entry) => entry.slotId === "def-1")?.playerId).toBe("f1");
+    expect(formation?.slots.find((entry) => entry.slotId === "fwd-1")?.playerId).toBe("d1");
+    expect(next).toHaveLength(7);
+  });
+
+  it("shows the effective starters on the pitch before kickoff after a pre-kickoff substitution (S30)", () => {
+    const sub: MatchEvent = { id: "sb", at: 0, type: "substitution", outPlayerId: "m3", inPlayerId: "b1" };
+    const v = v7(log(withPair, sub));
+    expect(ids(v.pitch)).toEqual(expect.arrayContaining(["b1"]));
+    expect(ids(v.pitch)).not.toContain("m3");
+    expect(v.pitch).toHaveLength(7);
+    expect(ids(v.bench)).toContain("m3");
+    expect(v.formation?.slots.find((entry) => entry.slotId === "mid-3")?.playerId).toBe("b1");
+  });
+
+  it("exposes the position of a roster entry (D-08)", () => {
+    const rows = liveRoster({
+      kitId: null,
+      players: [{ id: "p", teamId: "t", name: "P", shirtNumbers: {}, position: "DEF" }, { id: "q", teamId: "t", name: "Q", shirtNumbers: {} }],
+      archivedPlayers: [],
+      guests: [],
+    });
+    expect(rows[0]?.position).toBe("DEF");
+    expect(rows[1]?.position).toBeUndefined();
+  });
+
+  describe("corrections", () => {
+    const fc: MatchEvent = {
+      id: "fc",
+      at: 5 * MIN,
+      type: "formation-changed",
+      formationId: "f7-3-2-1",
+      slots: [
+        { slotId: "gk", playerId: "gk" },
+        { slotId: "def-1", playerId: "d1" },
+        { slotId: "def-2", playerId: "d2" },
+        { slotId: "def-3", playerId: "m1" },
+        { slotId: "mid-1", playerId: "m2" },
+        { slotId: "mid-2", playerId: "m3" },
+        { slotId: "fwd-1", playerId: "f1" },
+      ],
+    };
+    const sw: MatchEvent = { id: "sw", at: 6 * MIN, type: "positions-swapped", firstPlayerId: "d1", secondPlayerId: "f1" };
+    const mv: MatchEvent = { id: "mv", at: 7 * MIN, type: "player-moved", playerId: "m3", slotId: "mid-2" };
+
+    it("lists the three tactical events with formation name, roles and no minute", () => {
+      const v = v7(log(withPair, start1, fc, sw, mv), 10 * MIN);
+      expect(v.corrections).toEqual([
+        expect.objectContaining({ eventId: "fc", type: "formation-changed", formationName: "3-2-1", players: [], minute: null, voided: false }),
+        expect.objectContaining({
+          eventId: "sw",
+          type: "positions-swapped",
+          players: [
+            { role: "first", id: "d1", name: "D1" },
+            { role: "second", id: "f1", name: "F1" },
+          ],
+          minute: null,
+        }),
+        expect.objectContaining({
+          eventId: "mv",
+          type: "player-moved",
+          players: [{ role: "moved", id: "m3", name: "M3" }],
+          slotRole: "MID",
+          minute: null,
+        }),
+      ]);
+    });
+
+    it("marks a voided tactical event and keeps its void target", () => {
+      const v = v7(log(withPair, start1, sw, { id: "v", at: 8 * MIN, type: "void", targetId: "sw" }), 10 * MIN);
+      expect(v.corrections).toEqual([expect.objectContaining({ eventId: "sw", voided: true, voidTargetId: "v" })]);
+    });
+
+    it("leaves slotRole and formationName out of non-tactical entries", () => {
+      const goal: MatchEvent = { id: "g", at: 2 * MIN, type: "goal-scored", scorer: "gk" };
+      const [entry] = v7(log(withPair, start1, goal), 10 * MIN).corrections;
+      expect(entry?.formationName).toBeNull();
+      expect(entry?.slotRole).toBeNull();
+    });
+
+    it("never changes players, score or clock when tactical events are added (S12)", () => {
+      const base = v7(log(withPair, start1), 10 * MIN);
+      const tactical = v7(log(withPair, start1, fc, sw, mv), 10 * MIN);
+      expect(tactical.table).toEqual(base.table);
+      expect(tactical.score).toEqual(base.score);
+      expect(tactical.clock).toEqual(base.clock);
+      expect(ids(tactical.pitch)).toEqual(ids(base.pitch));
+    });
   });
 });

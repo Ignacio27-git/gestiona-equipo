@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { MATCH_EVENT_TYPES } from "@/domain/match";
+
 import { parseMatchEvent } from "./parse-event";
 
 const issues = (input: unknown) => {
@@ -149,5 +151,61 @@ describe("parseMatchEvent", () => {
       expect(issues({ ...lineup, formationId: "f7-3-2-1", slots: [{ slotId: "gk", playerId: "" }] })).toEqual([["slots", "required"]]);
       expect(issues({ ...lineup, formationId: "f7-3-2-1", slots: [null] })).toEqual([["slots", "required"]]);
     });
+  });
+
+  describe("tactical events", () => {
+    const slots = [
+      { slotId: "gk", playerId: "a" },
+      { slotId: "def-1", playerId: "b" },
+    ];
+    it.each([
+      [{ id: "t1", at: 5, type: "formation-changed", formationId: "f7-2-3-1", slots }],
+      [{ id: "t2", at: 5, type: "positions-swapped", firstPlayerId: "a", secondPlayerId: "b" }],
+      [{ id: "t3", at: 5, type: "player-moved", playerId: "a", slotId: "def-1" }],
+    ])("round-trips %j unchanged (S1)", (event) => {
+      const first = parseMatchEvent(event);
+      expect(first).toEqual({ ok: true, value: event });
+      if (!first.ok) throw new Error("expected ok");
+      expect(parseMatchEvent(JSON.parse(JSON.stringify(first.value)))).toEqual(first);
+    });
+
+    it("drops stray keys, also inside slot entries", () => {
+      expect(
+        parseMatchEvent({ id: "t", at: 1, type: "formation-changed", formationId: "f", slots: [{ slotId: "gk", playerId: "a", evil: 1 }], sequence: 3 }),
+      ).toEqual({ ok: true, value: { id: "t", at: 1, type: "formation-changed", formationId: "f", slots: [{ slotId: "gk", playerId: "a" }] } });
+      expect(parseMatchEvent({ id: "t", at: 1, type: "positions-swapped", firstPlayerId: "a", secondPlayerId: "b", x: 1 })).toEqual({
+        ok: true,
+        value: { id: "t", at: 1, type: "positions-swapped", firstPlayerId: "a", secondPlayerId: "b" },
+      });
+    });
+
+    it("requires every field of a formation change (S2)", () => {
+      const base = { id: "t", at: 1, type: "formation-changed" };
+      expect(issues(base)).toEqual([
+        ["formationId", "required"],
+        ["slots", "required"],
+      ]);
+      expect(issues({ ...base, formationId: "f" })).toEqual([["slots", "required"]]);
+      expect(issues({ ...base, slots })).toEqual([["formationId", "required"]]);
+      expect(issues({ ...base, formationId: " ", slots })).toEqual([["formationId", "required"]]);
+      expect(issues({ ...base, formationId: "f", slots: [{ slotId: 1, playerId: "a" }] })).toEqual([["slots", "required"]]);
+      expect(issues({ ...base, formationId: "f", slots: "gk" })).toEqual([["slots", "required"]]);
+    });
+
+    it("requires both players of a swap and the player and slot of a move (S2)", () => {
+      expect(issues({ id: "t", at: 1, type: "positions-swapped", firstPlayerId: "a" })).toEqual([["playerId", "required"]]);
+      expect(issues({ id: "t", at: 1, type: "positions-swapped" })).toEqual([
+        ["playerId", "required"],
+        ["playerId", "required"],
+      ]);
+      expect(issues({ id: "t", at: 1, type: "player-moved", playerId: "a" })).toEqual([["slotId", "required"]]);
+      expect(issues({ id: "t", at: 1, type: "player-moved", slotId: "gk" })).toEqual([["playerId", "required"]]);
+      expect(issues({ id: "t", at: 1, type: "player-moved", playerId: "a", slotId: "" })).toEqual([["slotId", "required"]]);
+    });
+  });
+
+  it("recognises exactly the domain event types and rejects anything else (S3)", () => {
+    for (const type of MATCH_EVENT_TYPES) expect(issues({ id: "e", at: 1, type }) ?? []).not.toContainEqual(["type", "unknown-kind"]);
+    expect(issues({ id: "e", at: 1, type: "formation-change" })).toEqual([["type", "unknown-kind"]]);
   });
 });
