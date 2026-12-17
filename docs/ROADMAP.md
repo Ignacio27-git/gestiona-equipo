@@ -1112,7 +1112,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
-## [ ] 2.4 · Táctica en directo
+## [x] 2.4 · Táctica en directo
 
 **Objetivo.** Cambiar la formación durante el partido e intercambiar la posición de dos jugadores
 del campo sin hacer un cambio.
@@ -1180,6 +1180,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - **Entorno local.** Un equipo local sobrante, «MCP F7», de una pasada visual anterior, hacía fallar `auth.spec.ts`; se borró de la pila local, con su permiso, junto con los datos ficticios de esa pasada.
 - **Reversión.** Una vez guardados eventos tácticos, volver a código anterior al 2.4 exige purgar antes los tres tipos con SQL de operador (ver el registro de desviaciones); a partir del 2.4, un tipo desconocido avisa con `unknown-event-ignored` en lugar de romper el pliegue.
 - **Para revisar a mano.** Antes de fusionar, comprobar con SQL si hay partidos guardados con un cambio antes del inicio: ahora se pliegan a minutos corregidos (desviación aceptada, ver el registro). Los huecos libres se dibujan como botones desde el inicio siempre que haya alguno libre (un arrastre los necesita como destino), no solo con un jugador del campo levantado; un toque sobre ellos no hace nada sin un jugador levantado.
+- **Archivo (2026-12-17).** Cambio SDD `live-tactics` archivado con verificación PASS (0 críticos); informe de archivo en Engram, `sdd/live-tactics/archive-report`.
 
 ---
 
