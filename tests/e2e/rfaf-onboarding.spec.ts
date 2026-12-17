@@ -1,6 +1,9 @@
+import { randomUUID } from "node:crypto";
+
 import { expect, test, type Page } from "@playwright/test";
 
-import { ADMIN_ACCOUNT, COACH_WITH_TEAM, type Account } from "./support/accounts";
+import { FORMAT_PRESETS } from "../../src/domain/team";
+import { ADMIN_ACCOUNT, adminClient, COACH_WITH_TEAM, type Account } from "./support/accounts";
 import { resolveE2eTarget } from "./support/e2e-target";
 
 // Runs only in the `rfaf-unconfigured` project: its server always starts with a blank RFAF_CONTACT, so the importer
@@ -67,4 +70,102 @@ test("valid-looking links on a server without RFAF contact show «RFAF no dispon
   await expect(page.getByRole("link", { name: "Dar de alta a mano" })).toHaveAttribute("href", "/admin/equipos/nuevo");
   await expect(page.getByRole("button", { name: "Crear equipo" })).toHaveCount(0);
   expect(rfafRequests).toEqual([]);
+});
+
+// Team page import (step 3.2). The server has a blank RFAF_CONTACT, so a confirmed import ends as
+// «RFAF no disponible» before any request; the happy path is covered by the integration test (D-45).
+
+/** A throwaway team nobody belongs to; an admin reaches it anyway. Removed by `dispose`. */
+async function createLegacyTeam(withSource: boolean) {
+  const client = adminClient();
+  const created = await client
+    .from("teams")
+    .insert({ name: `E2E Importer ${randomUUID().slice(0, 8)}`, format: FORMAT_PRESETS.F7 })
+    .select("id")
+    .single();
+  if (created.error) throw new Error(`Could not create the team: ${created.error.message}`);
+  const teamId = created.data.id as string;
+  if (withSource) {
+    const source = await client.from("team_sources").insert({ team_id: teamId, calendar_url: VALID_CALENDAR, team_url: VALID_TEAM });
+    if (source.error) throw new Error(`Could not create the source: ${source.error.message}`);
+  }
+  return {
+    teamId,
+    count: async (table: "players" | "matches" | "team_sources") => {
+      const rows = await client.from(table).select("*", { count: "exact", head: true }).eq("team_id", teamId);
+      return rows.count ?? -1;
+    },
+    dispose: async () => {
+      await client.from("teams").delete().eq("id", teamId);
+    },
+  };
+}
+
+test("a coach is sent away from the team admin page and its import (RI-1)", async ({ page }) => {
+  const team = await createLegacyTeam(true);
+  try {
+    await signIn(page, COACH_WITH_TEAM);
+
+    await page.goto(`/admin/equipos/${team.teamId}`);
+
+    await expect(page).toHaveURL(/\/equipos$/);
+    await expect(page.getByRole("button", { name: "Importar desde la RFAF" })).toHaveCount(0);
+  } finally {
+    await team.dispose();
+  }
+});
+
+test("a team with stored links asks for confirmation, then shows «RFAF no disponible» with no request and no rows (RI-1, RI-11)", async ({ page }) => {
+  const rfafRequests = watchRfafRequests(page);
+  const team = await createLegacyTeam(true);
+  try {
+    await signIn(page, ADMIN_ACCOUNT);
+    await page.goto(`/admin/equipos/${team.teamId}`);
+
+    await expect(page.getByRole("heading", { level: 2, name: "Importar desde la RFAF" })).toBeVisible();
+    await expect(page.getByLabel("Enlace del calendario")).toHaveCount(0);
+    await page.getByRole("button", { name: "Importar desde la RFAF" }).click();
+    await expect(page.getByRole("button", { name: "Confirmar importación" })).toBeVisible();
+    await page.getByRole("button", { name: "Cancelar" }).click();
+    await expect(page.getByRole("button", { name: "Confirmar importación" })).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Importar desde la RFAF" }).click();
+    await page.getByRole("button", { name: "Confirmar importación" }).click();
+
+    await expect(page.getByRole("alert").filter({ hasText: "RFAF no disponible" })).toHaveCount(1);
+    await expect(page.getByRole("region", { name: "Resultado de la importación" })).toHaveCount(0);
+    expect(rfafRequests).toEqual([]);
+    expect([await team.count("players"), await team.count("matches")]).toEqual([0, 0]);
+  } finally {
+    await team.dispose();
+  }
+});
+
+test("a legacy team without links shows the links form; invalid links are rejected and nothing is saved (RI-13, RO-1)", async ({ page }) => {
+  const rfafRequests = watchRfafRequests(page);
+  const team = await createLegacyTeam(false);
+  try {
+    await signIn(page, ADMIN_ACCOUNT);
+    await page.goto(`/admin/equipos/${team.teamId}`);
+
+    await page.getByLabel("Enlace del calendario").fill(VALID_CALENDAR);
+    await page.getByLabel("Enlace del equipo").fill("https://evil.example/pnfg/NPcd/NFG_VisEquipos?Codigo_Equipo=1");
+    await page.getByRole("button", { name: "Importar desde la RFAF" }).click();
+    await page.getByRole("button", { name: "Confirmar importación" }).click();
+
+    await expect(page.getByRole("alert").filter({ hasText: "El enlace del equipo no es válido" })).toHaveCount(1);
+    await expect(page.getByLabel("Enlace del calendario")).toHaveValue(VALID_CALENDAR);
+    expect(rfafRequests).toEqual([]);
+    expect(await team.count("team_sources")).toBe(0);
+
+    // Valid links on a server without contact: the fetch fails first, so the links are still not saved.
+    await page.getByLabel("Enlace del equipo").fill(VALID_TEAM);
+    await page.getByRole("button", { name: "Confirmar importación" }).click();
+
+    await expect(page.getByRole("alert").filter({ hasText: "RFAF no disponible" })).toHaveCount(1);
+    expect(await team.count("team_sources")).toBe(0);
+    expect(rfafRequests).toEqual([]);
+  } finally {
+    await team.dispose();
+  }
 });
