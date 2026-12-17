@@ -392,9 +392,55 @@ const forbidden: Case[] = [
     expectedRule: IMPORT_RULE,
     expectedMessage: "Infrastructure must not depend on the UI layer.",
   },
+  {
+    name: "access cannot import the importer",
+    filePath: "src/application/access/x.ts",
+    code: 'import { y } from "@/application/importer/team-importer";\nexport const v = y;\n',
+    expectedRule: IMPORT_RULE,
+    expectedMessage: "Access does not depend on the importer.",
+  },
+  {
+    name: "access tests cannot import the importer",
+    filePath: "src/application/access/x.test.ts",
+    code: 'import { y } from "@/application/importer/team-onboarding";\nexport const v = y;\n',
+    expectedRule: IMPORT_RULE,
+    expectedMessage: "Access does not depend on the importer.",
+  },
+  {
+    name: "access still cannot import infrastructure",
+    filePath: "src/application/access/x.ts",
+    code: 'import { y } from "@/infrastructure/rfaf";\nexport const v = y;\n',
+    expectedRule: IMPORT_RULE,
+    expectedMessage: "Application reaches adapters through ports.",
+  },
+  {
+    name: "access tests still cannot import adapters other than the in-memory one",
+    filePath: "src/application/access/x.test.ts",
+    code: 'import { y } from "@/infrastructure/supabase/x";\nexport const v = y;\n',
+    expectedRule: IMPORT_RULE,
+    expectedMessage: "Application tests may only use the in-memory adapter.",
+  },
 ];
 
 const allowed: Case[] = [
+  {
+    name: "the importer can import access",
+    filePath: "src/application/importer/x.ts",
+    code: 'import { y } from "@/application/access/admin-guard";\nexport const v = y;\n',
+    expectedRule: null,
+  },
+  {
+    name: "access tests can still import the in-memory adapter",
+    filePath: "src/application/access/x.test.ts",
+    code: 'import { y } from "@/infrastructure/memory/x";\nexport const v = y;\n',
+    expectedRule: null,
+  },
+  {
+    name: "access can import its own siblings",
+    filePath: "src/application/access/x.ts",
+    code: 'import { y } from "@/application/access/y";\nexport const v = y;\n',
+    expectedRule: null,
+  },
   {
     name: "application can import domain",
     filePath: "src/application/x.ts",

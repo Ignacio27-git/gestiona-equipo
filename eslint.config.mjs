@@ -31,7 +31,8 @@ const layer = (name, message) => ({
 });
 
 // Flat config does not merge rule options across overrides, so each layer
-// declares its full pattern list. Layer folders are disjoint: one override per file.
+// declares its full pattern list. Layer folders are disjoint, except application/access, which narrows
+// application: the last matching override wins, so its blocks come after the application ones.
 const restrictImports = (files, patterns) => ({
   files,
   rules: {
@@ -46,6 +47,8 @@ const RFAF_INTERNALS = {
 };
 
 const COMPOSITION_ONLY_FOR_UI = "Only the app layer and the proxy reach composition.";
+
+const ACCESS_NOT_IMPORTER = "Access does not depend on the importer.";
 
 const GET_SESSION_MESSAGE =
   "getSession() is not trusted on the server (cookies can be forged): use getClaims() or getUser() (D-25).";
@@ -130,6 +133,36 @@ const eslintConfig = defineConfig([
       },
       layer("app", "Application must not depend on the UI layer."),
       layer("composition", COMPOSITION_ONLY_FOR_UI),
+      PDF_LIBRARY_BAN,
+    ],
+  ),
+  // The access kernel is generic: the importer builds on it, never the other way round (RTO-10).
+  restrictImports(
+    ["src/application/access/**"],
+    [
+      NO_PARENT_RELATIVE,
+      UI_LIBRARIES,
+      STORAGE_SDKS,
+      layer("infrastructure", "Application reaches adapters through ports."),
+      layer("app", "Application must not depend on the UI layer."),
+      layer("composition", COMPOSITION_ONLY_FOR_UI),
+      layer("application/importer", ACCESS_NOT_IMPORTER),
+      PDF_LIBRARY_BAN,
+    ],
+  ),
+  restrictImports(
+    ["src/application/access/**/*.test.ts"],
+    [
+      NO_PARENT_RELATIVE,
+      UI_LIBRARIES,
+      STORAGE_SDKS,
+      {
+        regex: "^@/infrastructure(?!/memory(/|$))",
+        message: "Application tests may only use the in-memory adapter.",
+      },
+      layer("app", "Application must not depend on the UI layer."),
+      layer("composition", COMPOSITION_ONLY_FOR_UI),
+      layer("application/importer", ACCESS_NOT_IMPORTER),
       PDF_LIBRARY_BAN,
     ],
   ),

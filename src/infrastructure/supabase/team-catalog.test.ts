@@ -84,4 +84,39 @@ describe("createTeamCatalog", () => {
       "Malformed team row",
     );
   });
+
+  describe("createWithSource", () => {
+    const input = {
+      name: "Nuevo",
+      format: FORMAT_PRESETS.F7,
+      kitName: "Home",
+      source: { calendarUrl: "https://example.test/c", teamUrl: "https://example.test/t" },
+    };
+
+    it("creates team, kit and source through one RPC under the caller's session", async () => {
+      const { fake, log } = client({ created: { data: row("t9", "Nuevo"), error: null } });
+
+      const team = await createTeamCatalog(fake).createWithSource(input);
+
+      expect(team).toEqual({ id: "t9", name: "Nuevo", format: FORMAT_PRESETS.F7 });
+      expect(log).toContainEqual([
+        "rpc",
+        "create_team_with_source",
+        {
+          p_name: "Nuevo",
+          p_format: FORMAT_PRESETS.F7,
+          p_kit_name: "Home",
+          p_calendar_url: "https://example.test/c",
+          p_team_url: "https://example.test/t",
+        },
+      ]);
+    });
+
+    it("maps a refusal and a malformed answer like the plain creation", async () => {
+      const refused = client({ created: { data: null, error: { code: "42501" } } });
+      await expect(createTeamCatalog(refused.fake).createWithSource(input)).rejects.toThrow("Could not create the team");
+      const malformed = client({ created: { data: { id: "t9" }, error: null } });
+      await expect(createTeamCatalog(malformed.fake).createWithSource(input)).rejects.toThrow("Malformed team row");
+    });
+  });
 });

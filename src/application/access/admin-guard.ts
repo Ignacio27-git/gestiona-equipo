@@ -2,7 +2,18 @@ import { err, type Result } from "@/domain/shared/result";
 
 import type { Viewer } from "./viewer";
 
-export type AdminIssueField = "email" | "displayName" | "password" | "name" | "kitName" | "format" | "userId" | "teamId";
+export type AdminIssueField =
+  | "email"
+  | "displayName"
+  | "password"
+  | "name"
+  | "kitName"
+  | "format"
+  | "userId"
+  | "teamId"
+  // The two pasted RFAF links of the onboarding feature (plain literals: access never imports the importer).
+  | "calendarUrl"
+  | "teamUrl";
 
 export interface AdminIssue {
   readonly field: AdminIssueField;
@@ -25,9 +36,13 @@ export type AdminResult<T> = Result<T, AdminFailure>;
 /**
  * Runs an admin action only for a signed-in club admin. Anyone else is refused
  * before `body` runs, so no port is touched (CA-1). A thrown error becomes
- * `unavailable` and its message is dropped, so secrets cannot leak (CA-11).
+ * `unavailable` and its message is dropped, so secrets cannot leak (CA-11). A feature may add its own
+ * failure type `F` for results it returns itself from `body`.
  */
-export async function asAdmin<T>(viewer: Viewer | null, body: () => Promise<AdminResult<T>>): Promise<AdminResult<T>> {
+export async function asAdmin<T, F = never>(
+  viewer: Viewer | null,
+  body: () => Promise<Result<T, AdminFailure | F>>,
+): Promise<Result<T, AdminFailure | F>> {
   if (viewer === null) return err({ kind: "unauthenticated" });
   if (!viewer.isClubAdmin) return err({ kind: "forbidden" });
   try {

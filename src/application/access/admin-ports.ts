@@ -31,12 +31,25 @@ export interface CoachAccounts {
   setActive(userId: string, active: boolean): Promise<void>;
 }
 
+/** The two links of a team's external source, opaque to access. Structurally what the importer validates. */
+export interface TeamSourceLinks {
+  readonly calendarUrl: string;
+  readonly teamUrl: string;
+}
+
 /** Every team of the club; the adapter runs under the admin's own session, so RLS applies. */
 export interface TeamCatalog {
   listAll(): Promise<TeamSummary[]>;
   find(teamId: string): Promise<TeamSummary | null>;
   /** The team and its first kit are created together, or neither (one RPC). */
   create(input: { name: string; format: MatchFormat; kitName: string }): Promise<TeamSummary>;
+  /** The team, its first kit and its source links are created together, or none of them (one RPC). */
+  createWithSource(input: {
+    name: string;
+    format: MatchFormat;
+    kitName: string;
+    source: TeamSourceLinks;
+  }): Promise<TeamSummary>;
 }
 
 export interface Memberships {

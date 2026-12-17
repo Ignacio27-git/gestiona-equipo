@@ -1,4 +1,11 @@
-import type { AdminDeps, CoachAccount, CoachAccounts, Memberships, TeamCatalog } from "@/application/access/admin-ports";
+import type {
+  AdminDeps,
+  CoachAccount,
+  CoachAccounts,
+  Memberships,
+  TeamCatalog,
+  TeamSourceLinks,
+} from "@/application/access/admin-ports";
 import type { TeamSummary } from "@/application/access/team-summary";
 import { err, ok } from "@/domain/shared/result";
 
@@ -18,6 +25,7 @@ export function createInMemoryAdmin(seed: InMemoryAdminSeed = {}) {
   const accountRows = new Map((seed.accounts ?? []).map((account) => [account.userId, { ...account }]));
   const teamRows = new Map((seed.teams ?? []).map((team) => [team.id, structuredClone(team)]));
   const firstKits = new Map<string, string>();
+  const sources = new Map<string, TeamSourceLinks>();
   const members = new Set((seed.memberships ?? []).map((m) => `${m.teamId}|${m.userId}`));
   const passwords = new Map<string, string>();
   let calls = 0;
@@ -78,6 +86,14 @@ export function createInMemoryAdmin(seed: InMemoryAdminSeed = {}) {
       firstKits.set(team.id, input.kitName);
       return structuredClone(team);
     },
+    async createWithSource(input) {
+      touch();
+      const team: TeamSummary = { id: generatedId(), name: input.name, format: structuredClone(input.format) };
+      teamRows.set(team.id, team);
+      firstKits.set(team.id, input.kitName);
+      sources.set(team.id, { ...input.source });
+      return structuredClone(team);
+    },
   };
 
   const memberships: Memberships = {
@@ -107,5 +123,7 @@ export function createInMemoryAdmin(seed: InMemoryAdminSeed = {}) {
     membersOf,
     /** Name of the first kit a team was created with, or `undefined` for a seeded team. */
     kitNameOf: (teamId: string) => firstKits.get(teamId),
+    /** Source links a team was created with, or `undefined` for a manual or seeded team. */
+    sourceOf: (teamId: string) => sources.get(teamId),
   };
 }
