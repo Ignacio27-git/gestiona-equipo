@@ -54,6 +54,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 | D-42 | Paleta deportiva «Estadio» (paso D.3) | Tomada | 2026-12-15 |
 | D-43 | Fase 2 «Táctica en el campo» y renumeración de las fases siguientes | Tomada | 2026-12-15 |
 | D-44 | Campo por formación e intercambio de posiciones (paso D.4) | Tomada | 2026-12-15 |
+| D-45 | Alta del equipo desde las URLs de la RFAF (paso 3.1) | Tomada | 2026-12-17 |
 
 ---
 
@@ -284,7 +285,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 - **Contexto.** Durante el paso 0.6 la captura real se hizo con URLs que el usuario copió tras navegar a mano por rfaf.es: el calendario (`NFG_VisCalendario_Vis`, que trae todas las jornadas de la temporada) y el equipo (`NFG_VisEquipos`). Las páginas de listas (delegación, competición, grupo) no se capturaron. El usuario, como administrador (D-05), ya da de alta a mano a los entrenadores.
 - **Decisión.** El administrador carga cada equipo pegando las URLs de la RFAF del calendario y del equipo. El importador no navega por las páginas de listas. Modifica D-06 en ese punto; el resto de D-06 (importación única, mitigaciones, entrada manual) sigue vigente. Las URLs (con sus códigos públicos) se guardan para poder refrescar sin volver a navegar.
 - **Alternativas descartadas.** Navegación delegación → competición → grupo → equipo para cualquier entrenador (D-06 original): más peticiones por importación (de 10 a 15 frente a unas 4), más parsers frágiles y entrada de datos de menores sin control del administrador.
-- **Consecuencias.** El administrador controla qué equipos y qué datos entran. Una importación mide 4 peticiones (2 páginas y 2 redirecciones dentro del mismo host). Cada equipo nuevo y cada temporada (los códigos cambian) pasan por el administrador. Si en el futuro hace falta la navegación, se añade dentro del adaptador sin tocar el núcleo (D-04). Quién puede pulsar «Actualizar desde la RFAF» se decide en la Fase 2.
+- **Consecuencias.** El administrador controla qué equipos y qué datos entran. Una importación mide 4 peticiones (2 páginas y 2 redirecciones dentro del mismo host). Cada equipo nuevo y cada temporada (los códigos cambian) pasan por el administrador. Si en el futuro hace falta la navegación, se añade dentro del adaptador sin tocar el núcleo (D-04). Quién puede pulsar «Actualizar desde la RFAF» se decide en el paso 3.3 (Fase 3).
 
 ### D-29 · Dirección visual: «Pizarra táctica»
 
@@ -556,6 +557,20 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
   - **Tolerancia a tipos desconocidos (estrategia de reversión).** `MATCH_EVENT_TYPES` es la lista única de tipos de evento (derivada con `satisfies Record`); `parseMatchEvent` y `resolveVoids` la usan. A partir del 2.4, un evento guardado de un tipo que el código no conoce se salta con el aviso `unknown-event-ignored` en lugar de romper el pliegue, para tipos futuros. Volver a código anterior al 2.4 con eventos tácticos guardados exige una purga previa de operador (`delete from match_events where event->>'type' in ('formation-changed','positions-swapped','player-moved')`): una reversión solo de código no basta, y las anulaciones dirigidas a esos eventos pasan a `void-ignored`.
   - **Minutos históricos corregidos (aceptado).** Los partidos guardados con un cambio antes del inicio se pliegan ahora a minutos corregidos. El usuario comprueba con SQL antes de fusionar si existe alguno.
   - **Consecuencias.** El almacén local de la Fase 4 tendrá que guardar también estos tres tipos (D-43). Cambian los textos accesibles y las pruebas de la consola que dependían de la nueva elección del 1.8.
+
+### D-45 · Alta del equipo desde las URLs de la RFAF (paso 3.1)
+
+- **Contexto.** Primer paso de la Fase 3. D-28 decidió que el administrador pega las URLs de la RFAF; faltaba fijar cómo se aplica con D-06, qué se guarda y quién puede hacer qué sobre esos datos. Decisiones confirmadas por el usuario el 2026-12-17 (cambio `rfaf-team-links`).
+- **Decisión.** Aplica D-06 y D-28.
+  - **Server Action, no `route.ts`.** Cumple la «ruta de servidor» de D-28 con `useActionState` y `asAdmin`, como las demás pantallas de administración. Sin caché y sin tiempo de espera entre usuarios: la vista previa existe solo en la respuesta de esa petición.
+  - **Dos pasos.** Vista previa (una importación: página del equipo y del calendario, 4 peticiones HTTP por las redirecciones del mismo host, User-Agent honesto, bajo demanda y sin rastreo) y confirmación (cero peticiones: guarda nombre, formato, primera equipación y las dos URLs revalidadas). Editar una URL invalida la vista previa. La confirmación nunca lee jugadores ni partidos del navegador.
+  - **Validar antes de pedir.** Un puerto neutro `TeamSourceValidator` aplica las mismas reglas que `validateSource` sin red; una URL de otro dominio, esquema o página se rechaza con cero peticiones. Ningún tipo de la RFAF sale del adaptador (D-04).
+  - **Tiempos.** La composición pone 10 s por petición y 45 s por importación; la página declara `maxDuration = 60` (el plan Hobby con cómputo fluido admite hasta 300 s, comprobado en la documentación de Vercel). Sin `RFAF_CONTACT` el importador responde `misconfigured` antes de cualquier petición; no existe ningún interruptor de fixtures alcanzable en producción.
+  - **Dónde se guardan las URLs.** Tabla `team_sources` (`team_id`, `calendar_url`, `team_url`, marcas de tiempo), aparte de `teams`, que no cambia (D-04). RLS y concesiones en la misma migración. **Mínimo privilegio:** el administrador solo tiene SELECT e INSERT; UPDATE y DELETE no se conceden a nadie. El paso que edite o borre enlaces (3.2 o 3.3) añade la concesión, la política y su prueba. La creación de equipo, equipación y fuente es atómica (`create_team_with_source`, sin sobrecargar `create_team`).
+  - **Datos de menores (D-17 sigue abierta).** Los nombres de la plantilla solo se muestran en la vista previa: no se guardan, no se registran en logs y no viajan en campos ocultos.
+  - **Dirección de dependencias.** El importador depende de `access`; `access` nunca depende del importador (regla de ESLint y prueba de arquitectura). Los tipos de fallo del importador viven en `application/importer`.
+- **Alternativas descartadas.** Columnas en `teams` (rompe D-04 y ensancha `TeamSummary`); conceder UPDATE desde ya; un interruptor de entorno que sirva fixtures (alcanzable en producción); `route.ts` (más código sin ventaja); un temporizador dentro del adaptador; caché de la vista previa.
+- **Consecuencias.** Los equipos creados antes de este paso no tienen fila en `team_sources`; el 3.2 decide cómo se les pide el enlace. Las pruebas e2e del importador solo cubren caminos sin red (servidor propio con `RFAF_CONTACT` vacío); la importación real se comprueba a mano.
 
 ---
 
