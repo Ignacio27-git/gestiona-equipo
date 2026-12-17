@@ -116,16 +116,8 @@ export type ImportPayload = ImportRows & { readonly fixturesWithoutDate: number 
 /** The source links of a team (3.1). Insert-only in this step: editing them is step 3.3. */
 export interface TeamSourceStore {
   find(teamId: string): Promise<TeamSourceLinks | null>;
-  /** Plain INSERT. Throws `SourceAlreadyRegistered` when the team already has a row (never overwrites). */
+  /** Plain INSERT. Throws `SourceAlreadyRegistered` (source-registration.ts) when the team already has a row (never overwrites). */
   add(teamId: string, links: TeamSourceLinks): Promise<void>;
-}
-
-/** Thrown by `TeamSourceStore.add` when a row already exists (unique violation). */
-export class SourceAlreadyRegistered extends Error {
-  constructor() {
-    super("The team already has source links");
-    this.name = "SourceAlreadyRegistered";
-  }
 }
 
 /** One transactional, insert-only, deduplicating import of the rows (the `import_team_from_source` RPC). */

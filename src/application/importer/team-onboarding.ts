@@ -43,8 +43,13 @@ const REASONS: readonly ImporterFailure[] = ["blocked", "limit-exceeded", "misco
 
 const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
 
+/** An importer error as a failure value: an unknown reason is shown as `unavailable`; the message is dropped. */
+export function importFailureOf(error: ImporterError): ImportFailure {
+  return { kind: "import", reason: REASONS.includes(error.reason) ? error.reason : "unavailable" };
+}
+
 /** Both pasted links must pass the neutral validator; every wrong field is reported. */
-function checkLinks(
+export function checkLinks(
   validator: TeamSourceValidator,
   input: { calendarUrl: unknown; teamUrl: unknown },
 ): Result<TeamImportSource, AdminIssue[]> {
@@ -74,8 +79,7 @@ export function previewTeamImport(
       });
     } catch (error) {
       if (!(error instanceof ImporterError)) throw error;
-      const reason = REASONS.includes(error.reason) ? error.reason : "unavailable";
-      return err({ kind: "import", reason });
+      return err(importFailureOf(error));
     }
   });
 }
