@@ -8,9 +8,13 @@ import { errorForCode, failureMessage, noticeForCode } from "@/app/admin/_messag
 import { ActionButton } from "@/app/_components/action-button/ActionButton";
 import { LinkButton } from "@/app/_components/link-button/LinkButton";
 import { formatLabel } from "@/application/access/format-options";
-import { teamAssignmentsFor } from "@/composition";
+import { rfafSourceStatus, teamAssignmentsFor } from "@/composition";
+import { RfafImportForm } from "@/app/admin/equipos/[teamId]/RfafImportForm";
 
 export const metadata: Metadata = { title: "Equipo · Gestiona Equipo" };
+
+// The import may take up to 45 s (composition deadline); on a page this value governs its Server Actions.
+export const maxDuration = 60;
 
 export default async function TeamPage({ params, searchParams }: PageProps<"/admin/equipos/[teamId]">) {
   const [{ teamId }, { aviso, error }] = await Promise.all([params, searchParams]);
@@ -20,6 +24,7 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/adm
     return <FormMessage error={failureMessage(result.error)} />;
   }
   const { team, members, available } = result.value;
+  const source = await rfafSourceStatus(team.id);
 
   return (
     <>
@@ -34,6 +39,14 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/adm
         <LinkButton href={`/equipos/${team.id}/formato`} tone="outline" label="Formato y reglas" />
         <LinkButton href={`/equipos/${team.id}`} tone="outline" label="Equipaciones" />
       </nav>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="type-title">Importar desde la RFAF</h2>
+        <p className="type-body text-ink-2">
+          Añade la plantilla y los partidos de la RFAF. Solo se insertan los que faltan: lo que ya tienes no se cambia ni se borra.
+        </p>
+        {source.ok ? <RfafImportForm teamId={team.id} hasSource={source.value.hasSource} /> : <FormMessage error={failureMessage(source.error)} />}
+      </section>
 
       <section className="flex flex-col gap-3">
         <h2 className="type-title">Entrenadores</h2>
