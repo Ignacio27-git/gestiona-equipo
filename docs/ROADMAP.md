@@ -1228,6 +1228,12 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 ```
 
 **Notas:**
+- 2026-12-17 · Implementado en `feature-3-rfaf-importer` (cambio SDD `rfaf-team-links`, un PR con 8 commits por unidad de trabajo; el paso sigue sin marcar hasta archivar). Construido: tabla `team_sources` y RPC `create_team_with_source` (migración `20261217120000_team_sources.sql`); puerto neutro `TeamSourceValidator` y `rfafSourceValidator` en el adaptador (una sola regla de inspección compartida con `validateSource`); casos de uso `previewTeamImport` y `createTeamFromSource` (`src/application/importer/team-onboarding.ts`); cableado `src/composition/rfaf.ts` (importador perezoso, tiempo máximo por petición y por importación, `RFAF_CONTACT`); página `/admin/equipos/nuevo/rfaf` con vista previa y confirmación en dos pasos; segundo servidor de Playwright en el puerto 3101 para el e2e. Ver D-45.
+- Comprobaciones: `pnpm lint`, `pnpm typecheck`, `pnpm test` (pruebas unitarias, de componente y de arquitectura), pgTAP (`pnpm test:db`), `pnpm test:e2e` (155 pruebas, tres de ellas nuevas en el proyecto `rfaf-unconfigured`) y `pnpm build`. Ninguna prueba toca `rfaf.es`.
+- Revisar: la primera casilla (móvil como administrador con vista previa real) solo se puede hacer a mano con `RFAF_CONTACT` en `.env.local` y es la única que hace peticiones reales a la RFAF (dos páginas, cuatro peticiones). La segunda (URL de otro dominio, sin peticiones) está cubierta por pruebas unitarias y e2e. La tercera (aviso sin conexión) está cubierta en e2e solo para el caso sin contacto configurado; ver el registro de desviaciones.
+- Pendiente de la pasada visual con el MCP de Playwright a 390 px (`/admin/equipos/nuevo` y `/admin/equipos/nuevo/rfaf` en reposo, error, consulta, vista previa y confirmación): el agente que implementó no tenía acceso a esas herramientas; se anota en `docs/DESIGN-ROADMAP.md`.
+- Tamaño: unas 2030 líneas añadidas y 50 borradas en 41 archivos fuera de la documentación (casi dos tercios son pruebas y pgTAP) frente al presupuesto de 800; un único PR (excepción de tamaño autorizada de antemano). Ver el registro de desviaciones.
+- Documentos actualizados: `docs/ROADMAP.md` (esta nota, el prompt del 3.2 y el del 3.3, y el registro de desviaciones), `docs/DECISIONS.md` (D-45 nueva, D-28 enmendada, índice), `docs/ARCHITECTURE.md` y `docs/DESIGN-ROADMAP.md`.
 
 ---
 
@@ -1256,6 +1262,10 @@ nuestra base de datos (D-06), con el adaptador de 0.6.
 Entregables: importación de servidor probada con fixtures; después la app solo lee nuestra base
 de datos; solo los campos mínimos (datos de menores). Plantéame en qué equipación se guarda el
 dorsal importado (D-08).
+Las URLs están en `team_sources` (paso 3.1), que solo concede SELECT e INSERT al administrador:
+si este paso edita o borra los enlaces, añade la concesión (y la política) de UPDATE o DELETE
+en su migración, con su prueba pgTAP. Los equipos anteriores al 3.1 no tienen fila en
+`team_sources`: decide cómo se les pide el enlace.
 Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
 ```
@@ -1290,6 +1300,8 @@ calendario y plantilla (D-06).
 Entregables: nunca pisa datos propios (partidos jugados, eventos, cambios manuales); muestra
 qué cambia antes de aplicarlo. Plantéame las reglas de fusión antes de implementarlas.
 Sin refrescos automáticos ni programados.
+Los enlaces se leen de `team_sources` (paso 3.1: solo SELECT e INSERT); si el refresco los
+reescribe, la migración añade UPDATE con su prueba pgTAP.
 Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
 ```
@@ -1584,3 +1596,9 @@ completa, incluidos Revisar y Prompt de arranque.
 | 2026-12-17 | 2.4 | Un partido guardado con un cambio antes del inicio ahora se pliega a minutos corregidos (el cambio edita los titulares efectivos y ya no genera un tramo inexistente). El usuario comprueba con SQL, antes de fusionar, si existe alguno. | Corrige el aviso falso heredado del 1.8 (entregable del paso); aceptado por el usuario (decisión 3 de la ronda posterior al diseño). |
 | 2026-12-17 | 2.4 | Los huecos libres se dibujan como botones desde el inicio siempre que haya alguno libre, no solo con un jugador del campo levantado. | Un arrastre necesita los huecos como destino antes de que haya una selección por toque; sin un jugador levantado, tocarlos no hace nada. |
 | 2026-12-17 | 2.4 | El movimiento a un hueco libre entra en el alcance del paso (evento `player-moved`, inmediato y anulable). | Decisión del usuario; el 2.3 dejó abierto si ese movimiento existía y con qué evento (D-44, Nota del 2.3). |
+| 2026-12-17 | 3.1 | El PR supera el presupuesto de 800 líneas (unas 2030 añadidas y 50 borradas fuera de la documentación, casi dos tercios pruebas y pgTAP) y se entrega como un único PR de 8 commits por unidad de trabajo. | Excepción de tamaño (`size:exception`) autorizada de antemano por «Cómo trabajamos»; un PR por fase. La estimación del diseño era de unas 1480 líneas. |
+| 2026-12-17 | 3.1 | El escenario e2e S-RTO-18 ejercita solo la ruta `misconfigured` (servidor sin `RFAF_CONTACT`, cero peticiones, aviso «RFAF no disponible» y enlace a la entrada manual). Los caminos `unavailable` y de tiempo agotado se cubren con pruebas unitarias (S-RTO-15 y S-RTO-17), no con e2e. | El e2e no puede alcanzar `rfaf.es` (regla de no tocar la red) ni simular una red caída sin un interruptor de fixtures, que no debe existir en producción. Decisión P2 confirmada. |
+| 2026-12-17 | 3.1 | `team_sources` concede solo SELECT e INSERT al administrador; UPDATE y DELETE no existen para nadie. Los pasos 3.2 y 3.3 deben añadir la concesión, la política y su prueba pgTAP si editan o borran enlaces (sus prompts de arranque lo dicen). | Mínimo privilegio (decisión P1 confirmada): lo que este paso no necesita no se concede. |
+| 2026-12-17 | 3.1 | «Solo las dos páginas» se mide en páginas, no en peticiones HTTP: una importación son 4 peticiones (2 páginas y 2 redirecciones dentro de `www.rfaf.es`). El escenario S-RTO-7 lo recoge así. | Es lo que medía el spike del 0.6 y lo que ya anotaban D-28 y `ARCHITECTURE.md`; el cliente sigue redirecciones solo del mismo host y las cuenta contra el tope de 15. |
+| 2026-12-17 | 3.1 | El e2e usa un segundo `webServer` en el puerto 3101 (arrancado el primero, con `pnpm build`, y con `RFAF_CONTACT` vacío) y el servidor principal de 3100 pasa a `reuseExistingServer: false`. El proyecto `rfaf-unconfigured` ejecuta solo `rfaf-onboarding.spec.ts` y `mobile-chromium` lo ignora. | Aislar el caso sin contacto sin ningún interruptor alcanzable en producción; no reconstruir `.next` bajo un servidor ya en marcha. Coste: cada ejecución local reconstruye y no reutiliza un servidor abierto. |
+| 2026-12-17 | 3.1 | La tarea 4.3 (adaptador `createWithSource` del catálogo y su prueba) se hizo dentro del commit de la unidad 3. El e2e comprueba solo lo que ve el navegador (resultado en pantalla y que no sale ninguna petición hacia `rfaf.es`); que el servidor no envíe nada lo garantizan el camino del código y las pruebas unitarias del validador y de la composición. | Añadir `createWithSource` al puerto `TeamCatalog` rompía `typecheck` sin su adaptador. Un e2e no puede observar las peticiones del servidor. |
