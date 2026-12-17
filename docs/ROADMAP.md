@@ -1191,7 +1191,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 Al terminar esta fase el administrador importa la plantilla y el calendario de cada equipo desde
 las URLs de la RFAF (D-06, D-28). Reutiliza el adaptador del spike 0.6.
 
-## [ ] 3.1 · Alta del equipo desde las URLs de la RFAF
+## [x] 3.1 · Alta del equipo desde las URLs de la RFAF
 
 **Objetivo.** El administrador da de alta un equipo pegando las URLs de la RFAF del calendario y
 del equipo, desde una ruta de servidor (D-28). No hay navegación por delegación, competición ni
@@ -1234,6 +1234,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - Revisión visual con el MCP de Playwright (2026-12-17, orquestador, parcial): tema oscuro a 390 px de `/admin/equipos/nuevo` y de `/admin/equipos/nuevo/rfaf` en reposo, error («RFAF no disponible» con «Dar de alta a mano») y enlace no válido, sin desbordamiento ni defectos y sin peticiones a rfaf.es. Quedan para la revisión del usuario el tema claro y los estados de consulta, vista previa y confirmación, que necesitan una consulta real. Capturas `docs/design/evidence/mcp-rfaf-*` y detalle en `docs/DESIGN-ROADMAP.md`.
 - Tamaño: unas 2030 líneas añadidas y 50 borradas en 41 archivos fuera de la documentación (casi dos tercios son pruebas y pgTAP) frente al presupuesto de 800; un único PR (excepción de tamaño autorizada de antemano). Ver el registro de desviaciones.
 - Documentos actualizados: `docs/ROADMAP.md` (esta nota, el prompt del 3.2 y el del 3.3, y el registro de desviaciones), `docs/DECISIONS.md` (D-45 nueva, D-28 enmendada, índice), `docs/ARCHITECTURE.md` y `docs/DESIGN-ROADMAP.md`.
+- **Archivo (2026-12-17).** Cambio SDD `rfaf-team-links` archivado con verificación PASS WITH WARNINGS (0 críticos). Alcance de la revisión visual aceptado por el usuario: tema oscuro a 390 px en reposo, error y enlace no válido (`cc1fc0c`); quedan para la revisión manual del usuario el tema claro y los estados de consulta, vista previa y confirmación. Especificaciones promovidas: `sdd/specs/rfaf-team-onboarding` (nueva) y `sdd/specs/club-admin` (CA-14 y S-CA-20 a S-CA-23, alta de equipos). Informe de archivo en Engram, `sdd/rfaf-team-links/archive-report`.
 
 ---
 
