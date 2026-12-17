@@ -1241,12 +1241,13 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ## [ ] 3.2 · Importar plantilla y calendario
 
-**Objetivo.** Copiar una vez nombre, dorsal y calendario a nuestra base de datos.
+**Objetivo.** Copiar una vez los nombres de la plantilla (sin dorsal: la RFAF no lo muestra) y el calendario a nuestra base de datos, sin pisar nada de lo que ya existe.
 
 **Cambio SDD.** `rfaf-import`
 
 **Entregables.**
-- Importación de servidor de plantilla y calendario probada con fixtures.
+- Importación de servidor de plantilla y calendario desde `/admin/equipos/[teamId]`, solo para administradores, con una confirmación y un resumen de añadidos y omitidos; probada con fixtures.
+- Equipos anteriores al 3.1 (sin fila en `team_sources`): la pantalla les pide los dos enlaces y los guarda solo con INSERT.
 
 **Depende de.** 3.1, 1.7.
 
@@ -1259,20 +1260,28 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 ```text
 /gentle-sdd-new rfaf-import
 Paso 3.2 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
-Objetivo: copiar una vez la plantilla (nombre y dorsal) y el calendario del equipo elegido a
-nuestra base de datos (D-06), con el adaptador de 0.6.
-Entregables: importación de servidor probada con fixtures; después la app solo lee nuestra base
-de datos; solo los campos mínimos (datos de menores). Plantéame en qué equipación se guarda el
-dorsal importado (D-08).
+Objetivo: copiar una vez los nombres de la plantilla y el calendario del equipo elegido a
+nuestra base de datos (D-06, D-46), con el adaptador de 0.6. El dorsal no se importa: la
+página de la RFAF no lo muestra (D-08).
+Entregables: importación de servidor probada con fixtures, solo para administradores, con una
+confirmación y un resumen de añadidos y omitidos; después la app solo lee nuestra base de
+datos; solo los campos mínimos (datos de menores). La importación solo inserta y se salta los
+duplicados (jugadores por nombre normalizado, partidos por fecha, rival normalizado y local).
 Las URLs están en `team_sources` (paso 3.1), que solo concede SELECT e INSERT al administrador:
-si este paso edita o borra los enlaces, añade la concesión (y la política) de UPDATE o DELETE
-en su migración, con su prueba pgTAP. Los equipos anteriores al 3.1 no tienen fila en
-`team_sources`: decide cómo se les pide el enlace.
+este paso no las edita ni las borra (eso es del 3.3). Los equipos anteriores al 3.1 no tienen
+fila: la pantalla les pide los dos enlaces y los guarda solo con INSERT.
 Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
 ```
 
 **Notas:**
+- 2026-12-17 · Implementado en `feature-3-rfaf-importer` (cambio SDD `rfaf-import`, un PR de fase con nueve commits por unidad de trabajo; el paso sigue sin marcar hasta archivar). Construido: RPC `import_team_from_source` (migración `20261218090000_import_team_from_source.sql`: `security invoker`, `search_path` vacío, bloquea la fila del equipo, deduplica en SQL e inserta en una sola transacción); puertos `TeamSourceStore` y `TeamImportStore`, mapeo puro `buildImportPayload` y casos de uso `importTeamFromSource` y `teamSourceStatus` (`src/application/importer/`); adaptadores `team-source-store.ts` y `team-import-store.ts`; cableado `importRfafTeam` y `rfafSourceStatus` en la composición; sección «Importar desde la RFAF» en `/admin/equipos/[teamId]` (`RfafImportForm`, `maxDuration = 60`). Ver D-46.
+- Decisiones del usuario: solo nombres, sin dorsal ni selector de equipación (respuesta a D-08); equipos anteriores al 3.1 piden los dos enlaces, guardados solo con INSERT y solo tras una consulta correcta; sin UPDATE ni DELETE sobre `team_sources` (3.3); se omiten los duplicados incluidos los archivados; ñ y ç se pliegan a n y c; se importan todas las jornadas, también las pasadas; partidos importados sin equipación ni competición.
+- Comprobaciones: `pnpm lint`, `pnpm typecheck`, `pnpm test` (3446 pruebas en 259 archivos), pgTAP con `pnpm test:db` (18 archivos, 374 pruebas; el nuevo, `18_import_team_from_source.test.sql`, 39), `pnpm test:integration` (34 pruebas; seis nuevas contra la pila local con el transporte de fixtures) y `pnpm test:e2e` (158 pruebas; tres nuevas en el proyecto `rfaf-unconfigured`). Ninguna prueba toca `rfaf.es`.
+- Tamaño: unas 1880 líneas añadidas y 11 borradas en 26 archivos fuera de la documentación (alrededor de tres cuartas partes son pruebas y pgTAP) frente al presupuesto de 800; un único PR de fase (excepción de tamaño autorizada de antemano). Ver el registro de desviaciones.
+- Revisión visual (regla 14): pendiente. El agente de implementación no tenía el MCP de Playwright; la hace el orquestador y se anota en `docs/DESIGN-ROADMAP.md`.
+- Revisar (a mano, al cerrar la Fase 3, junto con las del 3.1 y el 3.3): importar mi equipo con `RFAF_CONTACT` en `.env.local` y comparar plantilla y calendario con la web; repetir la importación y comprobar que no añade nada; comprobar que, tras importar, la app no consulta la RFAF. Al cerrar la fase hay que poner `RFAF_CONTACT` en Vercel y aplicar las migraciones `team_sources` e `import_team_from_source` en la base de datos remota.
+- Documentos actualizados: `docs/ROADMAP.md` (esta nota, el prompt del 3.2 y el registro de desviaciones), `docs/DECISIONS.md` (D-46 nueva, D-08 enmendada, índice), `docs/ARCHITECTURE.md` y `docs/DESIGN-ROADMAP.md`.
 
 ---
 
@@ -1605,3 +1614,7 @@ completa, incluidos Revisar y Prompt de arranque.
 | 2026-12-17 | 3.1 | El e2e usa un segundo `webServer` en el puerto 3101 (arrancado el primero, con `pnpm build`, y con `RFAF_CONTACT` vacío) y el servidor principal de 3100 pasa a `reuseExistingServer: false`. El proyecto `rfaf-unconfigured` ejecuta solo `rfaf-onboarding.spec.ts` y `mobile-chromium` lo ignora. | Aislar el caso sin contacto sin ningún interruptor alcanzable en producción; no reconstruir `.next` bajo un servidor ya en marcha. Coste: cada ejecución local reconstruye y no reutiliza un servidor abierto. |
 | 2026-12-17 | 3.1 | La tarea 4.3 (adaptador `createWithSource` del catálogo y su prueba) se hizo dentro del commit de la unidad 3. El e2e comprueba solo lo que ve el navegador (resultado en pantalla y que no sale ninguna petición hacia `rfaf.es`); que el servidor no envíe nada lo garantizan el camino del código y las pruebas unitarias del validador y de la composición. | Añadir `createWithSource` al puerto `TeamCatalog` rompía `typecheck` sin su adaptador. Un e2e no puede observar las peticiones del servidor. |
 | 2026-12-17 | 3.1 | Las comprobaciones manuales de «Revisar» del paso no se hacen al cerrarlo: se aplazan al final de la Fase 3. | Decisión del usuario: en esta fase solo hay un PR y la app desplegada no tendrá el paso hasta fusionarlo. Se revisan los tres pasos juntos. |
+| 2026-12-17 | 3.2 | El PR supera el presupuesto de 800 líneas (unas 1880 añadidas y 11 borradas fuera de la documentación, alrededor de tres cuartas partes pruebas y pgTAP) y se entrega como un único PR de fase con nueve commits por unidad de trabajo. | Excepción de tamaño (`size:exception`) autorizada de antemano por «Cómo trabajamos» y D-01; un PR por fase. La estimación del diseño era de unas 1950 líneas. |
+| 2026-12-17 | 3.2 | El camino feliz de la importación se prueba con Vitest contra la pila local de Supabase y el transporte de fixtures (`tests/integration/rfaf-import.test.ts`), no con e2e; el e2e solo cubre caminos sin red. | D-45 y S-RTO-22 prohíben un interruptor de fixtures alcanzable en producción; el e2e no puede alcanzar `rfaf.es`. Aceptado por el usuario tras el diseño. |
+| 2026-12-17 | 3.2 | Un nombre o rival que queda en blanco tras limpiarlo se descarta en silencio en lugar de hacer fallar toda la importación, mientras que los partidos de fecha nula se cuentan aparte, como pide RI-7. | Las restricciones de la tabla rechazarían el lote entero; el adaptador no devuelve nombres en blanco hoy, pero el mapeo no debe depender de ello. |
+| 2026-12-17 | 3.2 | `TeamSourceStore.add` informa de una fila ya existente con `SourceAlreadyRegistered` (en `source-registration.ts`, no en el puerto, porque `team-importer.test.ts` fija que el puerto solo exporte `ImporterError`). Si otra petición registró los enlaces mientras tanto, la importación sigue con los datos ya leídos y conserva la fila existente. | Respeta TI-1 y no sobrescribe nunca los enlaces (RI-14). |

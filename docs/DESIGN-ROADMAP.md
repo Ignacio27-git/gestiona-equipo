@@ -371,6 +371,24 @@ Pantalla `/admin/equipos/nuevo/rfaf` y un enlace nuevo en `/admin/equipos/nuevo`
 
 **Revisión visual con el MCP de Playwright (2026-12-17, orquestador, parcial).** Sobre `pnpm start` contra la pila local de Supabase, con `RFAF_CONTACT` vacío (ninguna petición a rfaf.es; el registro de red del navegador lo confirma), a 390 px en tema oscuro: `/admin/equipos/nuevo` con el botón «Dar de alta desde la RFAF», `/admin/equipos/nuevo/rfaf` en reposo, con «RFAF no disponible» y el botón «Dar de alta a mano», y con un enlace de otro dominio («El enlace del calendario no es válido…»). Sin desbordamiento horizontal (alerta de 16 a 374 px), márgenes de 16 px, enlaces escritos conservados y sin defectos. Capturas `docs/design/evidence/mcp-rfaf-*-390-dark.png`. Queda para la revisión del usuario: tema claro y los estados de consulta, vista previa y confirmación, que necesitan una consulta real a la RFAF (contacto en `.env.local`, 4 peticiones).
 
+
+## Interfaz del paso 3.2 · Importar plantilla y calendario
+
+Sección «Importar desde la RFAF» de `/admin/equipos/[teamId]` (cambio SDD `rfaf-import`, un PR de fase con `size:exception`). Decisión: D-46. Aquí solo se anota lo visual.
+
+**Sin componentes nuevos en `src/app/_components/`.** Reutiliza `TextField` (tipo `url`), `ActionButton` y `FormMessage`. `RfafImportForm` (de cliente, junto a la página) compone la sección, entre los accesos del equipo y la lista de entrenadores.
+
+- **En reposo.** Título «Importar desde la RFAF», una línea de ayuda y el botón principal «Importar desde la RFAF». Un equipo anterior al 3.1 muestra encima los dos campos «Enlace del calendario» y «Enlace del equipo».
+- **Confirmación.** El primer toque (sin ir al servidor) revela el aviso («Se consultará la RFAF una vez… No se modifica ni se borra nada de lo que ya existe.»), «Confirmar importación» y «Cancelar»; cancelar no hace ninguna llamada.
+- **Importando.** «Importando desde la RFAF…» (`role="status"`) y los botones desactivados.
+- **Error.** `FormMessage` con el texto en español del motivo (o del enlace erróneo); los enlaces escritos se conservan y se puede reintentar. No hay resumen de éxito.
+- **Resultado.** Región «Resultado de la importación» con «Importación completada.» y una lista de cinco filas (jugadores añadidos y omitidos, partidos añadidos, omitidos por existir y omitidos por no tener fecha), con la etiqueta a la izquierda y la cifra a la derecha.
+- **Reglas aplicadas.** Estado con texto y no solo con el color; objetivos de 64 px (`ActionButton`); sin tarjetas nuevas; una sola acción principal por bloque.
+
+**Comprobaciones automáticas.** Pruebas de componente del formulario (confirmación antes de llamar, cancelar, campos enviados, pendiente, error, enlaces de un equipo anterior al 3.1, resumen de cinco cifras), de la acción y de la página, y tres pruebas e2e nuevas en `tests/e2e/rfaf-onboarding.spec.ts` (servidor sin contacto, cero peticiones a `rfaf.es`).
+
+**Revisión visual con el MCP de Playwright (regla 14): pendiente.** El agente de implementación no dispone del MCP de Playwright; la pasada a 390 px (tema oscuro y claro) de la sección en reposo, con confirmación, con error y para un equipo anterior al 3.1 queda a cargo del orquestador y se registra aquí y en el registro de desviaciones. El resumen de éxito solo se ve con una importación real, así que queda para la revisión manual del cierre de la Fase 3.
+
 ---
 
 # Registro de desviaciones
@@ -424,3 +442,4 @@ Pantalla `/admin/equipos/nuevo/rfaf` y un enlace nuevo en `/admin/equipos/nuevo`
 | 2026-12-17 | D.4 | La interfaz del paso 2.4 cablea el campo interactivo en la consola en vivo con el gesto de D-44, añade `FormationChangeBar` (no prevista en D.4) y dibuja los huecos libres como botones siempre que haya alguno libre, no solo con un jugador levantado. | Un arrastre necesita los huecos libres como destino, y el cambio de formación necesita una barra de confirmación propia (decisiones del usuario del paso 2.4). |
 | 2026-12-17 | D.4 | La comprobación visual del 2.4 detectó un defecto: la indicación para lectores de pantalla del campo no mencionaba el movimiento a un hueco libre. Corregido en `26539d6`. | Revisión del orquestador con el MCP de Playwright (claro y oscuro, 390 y 1440 px): capturas `mcp-tactics-*`. |
 | 2026-12-17 | 3.1 | La revisión visual con el MCP de Playwright la hizo el orquestador y es parcial: tema oscuro a 390 px, estados en reposo, error y enlace no válido, sin defectos. El tema claro y los estados de consulta, vista previa y confirmación quedan para la revisión del usuario. El tamaño del PR (`size:exception`) se anota en `docs/ROADMAP.md`. | El agente de implementación no tenía el MCP. La vista previa real exige consultar rfaf.es, y eso se deja a la revisión manual del paso («Revisar», punto 1). |
+| 2026-12-17 | 3.2 | La revisión visual con el MCP de Playwright de la sección de importación queda pendiente: el agente de implementación no tenía el MCP. La hace el orquestador; el resumen de éxito requiere una importación real y se revisa a mano al cerrar la Fase 3. El tamaño del PR (`size:exception`) se anota en `docs/ROADMAP.md`. | Regla 14: lo visual se comprueba con el MCP de Playwright; la importación real exige consultar `rfaf.es`. |

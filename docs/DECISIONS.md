@@ -55,6 +55,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 | D-43 | Fase 2 «Táctica en el campo» y renumeración de las fases siguientes | Tomada | 2026-12-15 |
 | D-44 | Campo por formación e intercambio de posiciones (paso D.4) | Tomada | 2026-12-15 |
 | D-45 | Alta del equipo desde las URLs de la RFAF (paso 3.1) | Tomada | 2026-12-17 |
+| D-46 | Importar plantilla y calendario desde la RFAF (paso 3.2) | Tomada | 2026-12-17 |
 
 ---
 
@@ -126,6 +127,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 - **Alternativas descartadas.** Un único dorsal por jugador; posiciones.
 - **Consecuencias.** El partido registra qué equipación se usa. La foto de la ficha federativa queda aplazada (D-17).
 - **Enmienda (paso 1.6, 2026-12-10).** Se añade una posición **opcional** por jugador: portero, defensa, medio o delantero (`GK`, `DEF`, `MID`, `FWD`; en pantalla PT, DEF, MED y DEL). Un jugador sin posición es válido. La plantilla se puede ordenar por posición (de portero a delantero o al revés, los jugadores sin posición siempre al final), por dorsal de una equipación o a mano. «Sin posiciones» deja de valer; el resto de la decisión no cambia. Detalle en D-36.
+- **Respuesta del paso 3.2 (2026-12-17, D-46).** La importación desde la RFAF trae solo nombres: la página del equipo no muestra dorsales (`parse-squad.ts` siempre da `null`), así que no se crea ninguna fila en `player_kit_numbers` y no hay selector de equipación. El dorsal importado queda para cuando la RFAF lo ofrezca; hoy se asigna a mano por equipación como siempre.
 
 ### D-09 · Formato de partido configurable
 
@@ -571,6 +573,20 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
   - **Dirección de dependencias.** El importador depende de `access`; `access` nunca depende del importador (regla de ESLint y prueba de arquitectura). Los tipos de fallo del importador viven en `application/importer`.
 - **Alternativas descartadas.** Columnas en `teams` (rompe D-04 y ensancha `TeamSummary`); conceder UPDATE desde ya; un interruptor de entorno que sirva fixtures (alcanzable en producción); `route.ts` (más código sin ventaja); un temporizador dentro del adaptador; caché de la vista previa.
 - **Consecuencias.** Los equipos creados antes de este paso no tienen fila en `team_sources`; el 3.2 decide cómo se les pide el enlace. Las pruebas e2e del importador solo cubren caminos sin red (servidor propio con `RFAF_CONTACT` vacío); la importación real se comprueba a mano.
+
+### D-46 · Importar plantilla y calendario desde la RFAF (paso 3.2)
+
+- **Contexto.** Segundo paso de la Fase 3. D-06 pide copiar una vez los datos de la RFAF y D-45 dejó guardadas las URLs; faltaba fijar qué se copia, cómo se evitan duplicados y quién puede hacerlo. Decisiones confirmadas por el usuario el 2026-12-17 (cambio `rfaf-import`).
+- **Decisión.** Aplica D-06, D-08 y D-45.
+  - **Quién y cómo.** Solo el administrador, desde `/admin/equipos/[teamId]`, con una confirmación y un resumen de cinco cifras (jugadores añadidos y omitidos, partidos añadidos y omitidos, partidos sin fecha). Sin vista previa ni paso de aplicar: es una Server Action, `importTeamFromSource`, que usa `asAdmin`.
+  - **Solo inserta.** Nunca modifica, archiva ni borra. Un jugador es duplicado si su nombre normalizado coincide con el de cualquier jugador del equipo, archivados incluidos; un partido, si coinciden fecha, rival normalizado y local o visitante. Los duplicados dentro del propio lote cuentan como omitidos (gana el primero de la página). Repetir la importación inserta cero filas.
+  - **Normalización.** Solo en SQL, en línea y sin extensión nueva: se pliegan mayúsculas, tildes, ñ, ç y los espacios repetidos. Los nombres guardados conservan mayúsculas y tildes; en TypeScript solo se colapsan espacios y se cortan a 60 puntos de código antes de comparar.
+  - **Una transacción.** `import_team_from_source(p_team_id, p_players, p_matches)` es `security invoker` con `search_path` vacío; comprueba `is_club_admin()` (42501), acepta como mucho 200 elementos por lista (22023), bloquea la fila del equipo con `FOR UPDATE` para serializar importaciones y copia el formato del equipo a cada partido bajo ese mismo bloqueo. Los jugadores se añaden después del mayor `sort_order`, en el orden de la página, sin posición ni dorsal.
+  - **Qué se guarda (D-17).** Solo nombres de jugadores y, de cada partido, fecha, rival, local o visitante y jornada. Los partidos importados no llevan equipación, competición ni hora. Se importan todas las jornadas, también las pasadas. Al navegador solo vuelven cifras; ningún nombre se registra.
+  - **Equipos anteriores al 3.1.** Sin fila en `team_sources`, la pantalla pide los dos enlaces, los valida con el mismo validador y los guarda con INSERT solo después de una consulta correcta. Si ya hay fila, ganan los enlaces guardados. `team_sources` no gana ninguna concesión: editar o borrar enlaces es del paso 3.3.
+  - **Errores.** Los cinco motivos del importador se muestran en español y no llaman a la base de datos; cualquier otro error es un mensaje genérico, sin escrituras parciales.
+- **Alternativas descartadas.** Importar el dorsal (la página no lo trae) o elegir equipación; reordenar o actualizar lo existente (es el 3.3); ignorar los archivados al deduplicar; la extensión `unaccent` o una función auxiliar (exigirían concesiones propias); un interruptor de fixtures para el e2e.
+- **Consecuencias.** El camino feliz se prueba con una prueba de integración contra la pila local (`tests/integration/rfaf-import.test.ts`) y el transporte de fixtures; el e2e solo cubre caminos sin red. La migración es aditiva y se revierte con otra que elimine la función. En el cierre de la Fase 3 hay que aplicarla en la base remota.
 
 ---
 
