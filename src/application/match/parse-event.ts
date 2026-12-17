@@ -1,26 +1,12 @@
-import type { GoalMinute, MatchEvent } from "@/domain/match";
+import { MATCH_EVENT_TYPES, type GoalMinute, type MatchEvent, type MatchEventType } from "@/domain/match";
 import type { FieldError } from "@/domain/shared/field-error";
 import { err, ok, type Result } from "@/domain/shared/result";
 
 /** Longest event id the store accepts (`match_events.event_id`). */
 const EVENT_ID_MAX_LENGTH = 64;
 
-const TYPES = [
-  "lineup-set",
-  "bench-player-added",
-  "bench-player-removed",
-  "period-started",
-  "clock-paused",
-  "clock-resumed",
-  "period-ended",
-  "substitution",
-  "void",
-  "goal-scored",
-  "opponent-goal-scored",
-  "late-substitution",
-] as const satisfies readonly MatchEvent["type"][];
-
-type EventType = (typeof TYPES)[number];
+/** Every type the domain knows: the single list, so a new event type needs no second edit here. */
+const TYPES: readonly MatchEventType[] = MATCH_EVENT_TYPES;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -39,6 +25,34 @@ function parseMinute(value: unknown, errors: FieldError[]): GoalMinute | undefin
   return undefined;
 }
 
+/** The optional formation pair of a lineup: both fields or neither; a half pair or a malformed entry is an error. */
+function parseFormationPair(raw: Record<string, unknown>, errors: FieldError[]): Record<string, unknown> {
+  const { formationId, slots } = raw;
+  if (formationId === undefined && slots === undefined) return {};
+  if (slots === undefined) return errors.push({ field: "slots", code: "required" }), {};
+  if (formationId === undefined) return errors.push({ field: "formationId", code: "required" }), {};
+  return parseRequiredPair(formationId, slots, errors);
+}
+
+/** A formation id with its slot entries, both mandatory; stray keys inside an entry are dropped. */
+function parseRequiredPair(formationId: unknown, slots: unknown, errors: FieldError[]): Record<string, unknown> {
+  let valid = true;
+  if (!isText(formationId)) {
+    errors.push({ field: "formationId", code: "required" });
+    valid = false;
+  }
+  const entries = Array.isArray(slots) ? (slots as unknown[]) : null;
+  if (entries === null || !entries.every((entry) => isRecord(entry) && isText(entry.slotId) && isText(entry.playerId))) {
+    errors.push({ field: "slots", code: "required" });
+    valid = false;
+  }
+  if (!valid || entries === null) return {};
+  return {
+    formationId,
+    slots: entries.map((entry) => ({ slotId: (entry as Record<string, unknown>).slotId, playerId: (entry as Record<string, unknown>).playerId })),
+  };
+}
+
 function playerField(raw: Record<string, unknown>, key: string, errors: FieldError[]): string {
   if (isText(raw[key])) return raw[key];
   errors.push({ field: "playerId", code: "required" });
@@ -46,12 +60,12 @@ function playerField(raw: Record<string, unknown>, key: string, errors: FieldErr
 }
 
 /** The fields of one event type, rebuilt from scratch so unknown keys never travel on. */
-function parseBody(type: EventType, raw: Record<string, unknown>, errors: FieldError[]): Record<string, unknown> {
+function parseBody(type: MatchEventType, raw: Record<string, unknown>, errors: FieldError[]): Record<string, unknown> {
   switch (type) {
     case "lineup-set": {
       const starters = isTextList(raw.starters) ? raw.starters : (errors.push({ field: "starters", code: "required" }), []);
       const bench = isTextList(raw.bench) ? raw.bench : (errors.push({ field: "bench", code: "required" }), []);
-      return { starters, bench };
+      return { starters, bench, ...parseFormationPair(raw, errors) };
     }
     case "bench-player-added":
     case "bench-player-removed":
@@ -85,6 +99,16 @@ function parseBody(type: EventType, raw: Record<string, unknown>, errors: FieldE
     case "opponent-goal-scored": {
       const minute = parseMinute(raw.minute, errors);
       return minute === undefined ? {} : { minute };
+    }
+    case "formation-changed":
+      return parseRequiredPair(raw.formationId, raw.slots, errors);
+    case "positions-swapped":
+      return { firstPlayerId: playerField(raw, "firstPlayerId", errors), secondPlayerId: playerField(raw, "secondPlayerId", errors) };
+    case "player-moved": {
+      const playerId = playerField(raw, "playerId", errors);
+      if (isText(raw.slotId)) return { playerId, slotId: raw.slotId };
+      errors.push({ field: "slotId", code: "required" });
+      return { playerId, slotId: "" };
     }
     case "period-started":
     case "clock-paused":

@@ -12,7 +12,8 @@ import {
   type RecordedEvent,
   type Score,
 } from "@/domain/match";
-import type { GuestPlayer, Player, PlayerId } from "@/domain/player";
+import { defaultFormationFor, findFormation, formationsFor, remapToFormation, type FormationId, type LineupSlot } from "@/domain/formation";
+import type { GuestPlayer, Player, PlayerId, Position } from "@/domain/player";
 import type { FieldError } from "@/domain/shared/field-error";
 import { ok, type Result } from "@/domain/shared/result";
 import type { MatchFormat } from "@/domain/team";
@@ -28,6 +29,8 @@ export interface LiveRosterEntry {
   readonly name: string;
   readonly number: number | null;
   readonly goalkeeper: boolean;
+  /** The player's position (D-08), when set; guests have none. */
+  readonly position?: Position;
   /** A guest of this match (not part of the squad): the scorer picker lists guests apart. */
   readonly guest: boolean;
 }
@@ -47,6 +50,7 @@ export function liveRoster(input: {
     name: player.name,
     number: input.kitId === null ? null : (player.shirtNumbers[input.kitId] ?? null),
     goalkeeper: player.position === "GK",
+    ...(player.position === undefined ? {} : { position: player.position }),
     guest: false,
   });
   const fromGuest = (guest: GuestPlayer): LiveRosterEntry => ({
@@ -82,7 +86,7 @@ export interface LiveClock {
 
 /** A person named by a correctable event, with the role they play in it. */
 export interface CorrectionPlayer {
-  readonly role: "scorer" | "out" | "in";
+  readonly role: "scorer" | "out" | "in" | "first" | "second" | "moved";
   readonly id: PlayerId;
   readonly name: string;
 }
@@ -97,9 +101,23 @@ export interface CorrectionEntry {
   readonly type: MatchEventType;
   readonly players: readonly CorrectionPlayer[];
   readonly opponentOwnGoal: boolean;
+  /** Name of the formation a formation change moves to (for example "2-3-1"); null for any other event. */
+  readonly formationName: string | null;
+  /** Role of the slot a player moves to; null for any other event. */
+  readonly slotRole: Position | null;
   readonly minute: { readonly period: number; readonly minute: number } | null;
   readonly voided: boolean;
   readonly voidTargetId: EventId | null;
+}
+
+/**
+ * The pitch layout the console draws: who stands in each slot of which formation. `derived` is true for a legacy
+ * lineup (no stored pair), whose layout is computed from the default formation and the positions, not stored.
+ */
+export interface LiveFormation {
+  readonly formationId: FormationId;
+  readonly slots: readonly LineupSlot[];
+  readonly derived: boolean;
 }
 
 /** What the console should offer next: the lineup, a kickoff (or the next period), play, or nothing (implicit end). */
@@ -122,6 +140,8 @@ export interface LiveView {
   readonly corrections: readonly CorrectionEntry[];
   /** Goals, late substitutions and voids may be entered: a period has started (also after the end). */
   readonly canCorrect: boolean;
+  /** Who stands where right now (before kickoff: the effective starters), or null with no lineup or no formation to derive. */
+  readonly formation: LiveFormation | null;
 }
 
 /** The last period of the format has ended: the console offers nothing more and the minutes report may be built. */
@@ -151,6 +171,35 @@ function hiddenGoalMinutes(
   );
   if (!restored.ok) return new Map();
   return new Map(restored.value.goals.map((goal) => [goal.eventId, { period: goal.period, minute: goal.minute }]));
+}
+
+/** The role of a slot id; slot ids keep their role across the formations of a format, so any catalog entry will do. */
+function slotRole(slotId: string, playersOnField: number): Position | null {
+  for (const formation of formationsFor(playersOnField)) {
+    const slot = formation.slots.find((candidate) => candidate.id === slotId);
+    if (slot !== undefined) return slot.role;
+  }
+  return null;
+}
+
+/**
+ * The layout of the pitch: the projection's own, or for a legacy lineup (no pair, unknown formation) the default
+ * formation of the format filled with the players on the field by their position (goalkeeper into goal).
+ */
+function liveFormation(
+  layout: { readonly formationId: FormationId; readonly slots: readonly LineupSlot[] } | null,
+  pitch: readonly LiveRow[],
+  playersOnField: number,
+  positions: ReadonlyMap<PlayerId, Position | undefined>,
+): LiveFormation | null {
+  if (layout !== null) return { formationId: layout.formationId, slots: layout.slots, derived: false };
+  const target = defaultFormationFor(playersOnField);
+  if (target === undefined || pitch.length === 0) return null;
+  const placed = remapToFormation(
+    target,
+    pitch.map((entry) => ({ playerId: entry.id, role: entry.goalkeeper ? "GK" : (positions.get(entry.id) ?? null) })),
+  );
+  return { formationId: target.id, slots: placed.slots, derived: true };
 }
 
 /**
@@ -191,7 +240,7 @@ export function buildLiveView(input: {
   const table = projection.players.map(row);
   const lineup = log.findLast((event) => event.type === "lineup-set");
   const notStarted = projection.clock.state === "not-started";
-  const onFieldIds = new Set<PlayerId>(notStarted && lineup?.type === "lineup-set" ? lineup.starters : projection.onField);
+  const onFieldIds = new Set<PlayerId>(notStarted ? projection.starters : projection.onField);
   const called = new Set(projection.calledUp);
   const entryName = (id: PlayerId) => byId.get(id)?.name ?? UNKNOWN_PLAYER_NAME;
   const stored = new Map(log.map((event) => [event.id, event]));
@@ -212,6 +261,8 @@ export function buildLiveView(input: {
     if (event?.type === "substitution" || event?.type === "late-substitution") {
       players.push(named("out", event.outPlayerId), named("in", event.inPlayerId));
     }
+    if (event?.type === "positions-swapped") players.push(named("first", event.firstPlayerId), named("second", event.secondPlayerId));
+    if (event?.type === "player-moved") players.push(named("moved", event.playerId));
     if (event?.type === "late-substitution") minute = event.minute;
     if (event?.type === "goal-scored" || event?.type === "opponent-goal-scored") {
       minute = event.minute ?? counted.get(base.eventId) ?? hiddenLabels.get(base.eventId) ?? null;
@@ -220,6 +271,8 @@ export function buildLiveView(input: {
       ...base,
       players,
       opponentOwnGoal: event?.type === "goal-scored" && event.opponentOwnGoal === true,
+      formationName: event?.type === "formation-changed" ? (findFormation(event.formationId, format.playersOnField)?.name ?? null) : null,
+      slotRole: event?.type === "player-moved" ? slotRole(event.slotId, format.playersOnField) : null,
       minute,
     };
   });
@@ -243,5 +296,6 @@ export function buildLiveView(input: {
     undoablePeriodEnd: undoablePeriodEnd(log),
     corrections,
     canCorrect: projection.clock.state !== "not-started",
+    formation: liveFormation(projection.layout, pitch, format.playersOnField, new Map(roster.map((entry) => [entry.id, entry.position]))),
   });
 }

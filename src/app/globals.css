@@ -314,7 +314,7 @@
   .magnet[data-place="pitch"] {
     --focus: var(--on-felt);
   }
-  .magnet[data-place="bench"] {
+  .magnet:is([data-place="bench"], [data-place="out"]) {
     --magnet-size: 56px;
     --magnet-number-size: 24px;
     width: 66px;
@@ -375,25 +375,25 @@
     line-height: 18px;
     letter-spacing: 0.04em;
   }
-  .magnet[data-place="bench"] .magnet-pt {
+  .magnet:is([data-place="bench"], [data-place="out"]) .magnet-pt {
     top: -8px;
   }
-  .magnet[data-place="bench"] .magnet-disc {
+  .magnet:is([data-place="bench"], [data-place="out"]) .magnet-disc {
     background: var(--board);
     color: var(--ink);
     box-shadow:
       inset 0 0 0 3px var(--magnet),
       var(--shadow);
   }
-  .magnet[data-place="bench"][data-gk] .magnet-disc {
+  .magnet:is([data-place="bench"], [data-place="out"])[data-gk] .magnet-disc {
     box-shadow:
       inset 0 0 0 3px var(--magnet-gk),
       var(--shadow);
   }
-  .magnet[data-place="bench"] .magnet-name {
+  .magnet:is([data-place="bench"], [data-place="out"]) .magnet-name {
     color: var(--ink);
   }
-  .magnet[data-place="bench"] .magnet-delta {
+  .magnet:is([data-place="bench"], [data-place="out"]) .magnet-delta {
     top: -8px;
     right: -4px;
   }
@@ -405,14 +405,14 @@
     outline: 3px dashed var(--on-felt);
     outline-offset: 6px;
   }
-  .magnet[data-place="bench"][data-owed] .magnet-disc {
+  .magnet:is([data-place="bench"], [data-place="out"])[data-owed] .magnet-disc {
     box-shadow:
       inset 0 0 0 3px var(--magnet),
       0 0 0 4px var(--marker),
       var(--shadow);
     outline-color: var(--ink);
   }
-  .magnet[data-place="bench"][data-gk][data-owed] .magnet-disc {
+  .magnet:is([data-place="bench"], [data-place="out"])[data-gk][data-owed] .magnet-disc {
     box-shadow:
       inset 0 0 0 3px var(--magnet-gk),
       0 0 0 4px var(--marker),
@@ -427,19 +427,113 @@
       var(--lift);
     outline: 0;
   }
-  .magnet[data-place="bench"][aria-pressed="true"] .magnet-disc {
+  .magnet:is([data-place="bench"], [data-place="out"])[aria-pressed="true"] .magnet-disc {
     box-shadow:
       inset 0 0 0 3px var(--magnet),
       0 0 0 3px var(--board-2),
       0 0 0 6px var(--ink),
       var(--lift);
   }
-  .magnet[data-place="bench"][data-gk][aria-pressed="true"] .magnet-disc {
+  .magnet:is([data-place="bench"], [data-place="out"])[data-gk][aria-pressed="true"] .magnet-disc {
     box-shadow:
       inset 0 0 0 3px var(--magnet-gk),
       0 0 0 3px var(--board-2),
       0 0 0 6px var(--ink),
       var(--lift);
+  }
+
+  /* Formation pitch (D.4): slots sit at x/y of the catalog, scaled by the slot layer's container size. */
+  .formation-pitch {
+    position: relative;
+    width: 100%;
+    max-width: 560px;
+    margin-inline: auto;
+    aspect-ratio: 4 / 5;
+  }
+  .formation-slots {
+    position: absolute;
+    inset: var(--pitch-pad-block, 24px) var(--pitch-pad-inline, 12px);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    container: pitch / size;
+  }
+  .formation-slot {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform: translate(calc(var(--slot-x) * 100cqw - 50%), calc(var(--slot-y) * 100cqh - 50%));
+    transition: transform 220ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  .formation-slot[data-dragging] {
+    opacity: 0.6;
+  }
+  /* Free slot: a dashed ring and the role in words. Inert (the felt keeps panning) unless it is a button: the editor's drop and tap target. */
+  .formation-slot-empty {
+    padding: 0;
+    background: transparent;
+    font-family: inherit;
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    border: 2px dashed var(--felt-line);
+    border-radius: 50%;
+    color: var(--on-felt);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+  }
+  button.formation-slot-empty {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  /*
+   * Compact magnets for dense formations (F11) on a narrow pitch: layout-driven by the pitch's own width, so a
+   * phone gets 44px discs and a wide pitch (about 480px of slots and up) keeps the regular magnet. The 44px disc is
+   * never below the touch target. The delta badge sits beside the disc, clear of the dorsal and minutes; the owed
+   * ring is tighter (3px offset plus 3px line) and the gap to the name matches it, so the ring never reaches the name.
+   */
+  @container pitch (max-width: 479px) {
+    /* Narrow pitch: slots take their narrow place (rows of five or six are two staggered sub-rows). */
+    .formation-slot {
+      transform: translate(
+        calc(var(--slot-xn, var(--slot-x)) * 100cqw - 50%),
+        calc(var(--slot-yn, var(--slot-y)) * 100cqh - 50%)
+      );
+    }
+    .magnet[data-place][data-density="dense"] {
+      --magnet-size: 44px;
+      --magnet-number-size: 20px;
+      gap: 6px;
+      width: 48px;
+    }
+    .magnet[data-place][data-density="dense"] .magnet-minutes {
+      font-size: 13px;
+    }
+    .magnet[data-place][data-density="dense"] .magnet-name {
+      font-size: 11px;
+    }
+    .magnet[data-place][data-density="dense"] .magnet-delta {
+      top: -8px;
+      right: auto;
+      left: 38px;
+    }
+    .magnet[data-place][data-density="dense"] .magnet-pt {
+      top: -8px;
+      left: -16px;
+    }
+    .magnet[data-place][data-density="dense"][data-owed] .magnet-disc {
+      outline-offset: 3px;
+    }
+    .formation-pitch[data-density="dense"] .formation-slot-empty {
+      width: 44px;
+      height: 44px;
+    }
+  }
+  /* Candidate pulse: transform only, no colour, so the One Accent Rule holds. Reduced motion turns it off globally. */
+  .magnet[data-candidate] .magnet-disc {
+    animation: magnet-candidate 1.2s ease-in-out infinite;
   }
 
   /* Hover only where a fine pointer exists, so touch never sticks. */
@@ -450,5 +544,15 @@
     .magnet:hover .magnet-disc {
       transform: translateY(-1px);
     }
+  }
+}
+
+@keyframes magnet-candidate {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
   }
 }

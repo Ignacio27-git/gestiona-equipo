@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { MatchEvent, RecordedEvent } from "@/domain/match/events";
+import { foldMatch } from "@/domain/match/fold";
 import { activeVoidsByTarget, canonicalOrder, resolveVoids } from "@/domain/match/resolve-voids";
 import { recorded } from "@/domain/match/test-helpers";
+import type { MatchFormat } from "@/domain/team";
 
 const sub = (id: string, at: number, out = "p1", inn = "p8"): MatchEvent => ({
   id,
@@ -180,5 +182,103 @@ describe("activeVoidsByTarget", () => {
     const result = resolveVoids(log);
     expect(result.events.map((event) => event.id)).toEqual(["s"]);
     expect(result.warnings).toEqual([]);
+  });
+});
+
+describe("resolveVoids with tactical events (layout recompute)", () => {
+  const STARTERS = ["a", "b", "c", "d", "e", "f", "g"];
+  const SLOT_IDS = ["gk", "def-1", "def-2", "def-3", "mid-1", "mid-2", "fwd-1"];
+  const F7: MatchFormat = {
+    playersOnField: 7,
+    periods: 2,
+    periodMinutes: 25,
+    substitutions: { reentry: true, maxSubstitutions: { kind: "unlimited" } },
+  };
+  const lineup: MatchEvent = {
+    id: "l",
+    at: 0,
+    type: "lineup-set",
+    starters: STARTERS,
+    bench: ["h"],
+    formationId: "f7-3-2-1",
+    slots: STARTERS.map((playerId, index) => ({ slotId: SLOT_IDS[index] as string, playerId })),
+  };
+  const start: MatchEvent = { id: "s", at: 0, type: "period-started" };
+  const swap = (id: string, at: number, first: string, second: string): MatchEvent => ({
+    id,
+    at,
+    type: "positions-swapped",
+    firstPlayerId: first,
+    secondPlayerId: second,
+  });
+  const fold = (events: readonly MatchEvent[]) => foldMatch(resolveVoids(recorded(events)).events, F7, 1_000_000);
+  const placed = (events: readonly MatchEvent[]) => {
+    const result = fold(events);
+    return { at: Object.fromEntries((result.layout?.slots ?? []).map((s) => [s.slotId, s.playerId])), warnings: result.warnings };
+  };
+
+  it("voiding a swap puts both players back in their previous slots (S24)", () => {
+    const { at, warnings } = placed([lineup, start, swap("t", 10, "a", "b"), voidOf("v", "t", 20)]);
+    expect(at).toMatchObject({ gk: "a", "def-1": "b" });
+    expect(warnings).toEqual([]);
+  });
+
+  it("a swap that follows a voided substitution warns and has no effect, nothing is mutated (S25)", () => {
+    const log = recorded([lineup, start, sub("u", 10, "a", "h"), swap("t", 20, "h", "b"), voidOf("v", "u", 30)]);
+    const snapshot = JSON.parse(JSON.stringify(log));
+    const result = foldMatch(resolveVoids(log).events, F7, 1_000_000);
+    expect(result.warnings).toEqual([{ code: "tactic-ignored", eventId: "t", reason: "not-on-field" }]);
+    expect(Object.fromEntries((result.layout?.slots ?? []).map((s) => [s.slotId, s.playerId]))).toMatchObject({ gk: "a", "def-1": "b" });
+    expect(log).toEqual(snapshot);
+  });
+
+  it("restoring the substitution makes the later swap take effect again (S26, S11)", () => {
+    const events = [lineup, start, sub("u", 10, "a", "h"), swap("t", 20, "h", "b"), voidOf("v", "u", 30), voidOf("r", "v", 40)];
+    const { at, warnings } = placed(events);
+    expect(warnings).toEqual([]);
+    expect(at).toMatchObject({ gk: "b", "def-1": "h" });
+  });
+
+  it("voiding a formation change returns to the prior formation and the later swap applies when it fits (S27)", () => {
+    const slots231 = ["gk", "def-1", "def-2", "mid-1", "mid-2", "mid-3", "fwd-1"].map((slotId, index) => ({
+      slotId,
+      playerId: STARTERS[index] as string,
+    }));
+    const fc: MatchEvent = { id: "fc", at: 10, type: "formation-changed", formationId: "f7-2-3-1", slots: slots231 };
+    const events = [lineup, start, fc, swap("t", 20, "a", "b"), voidOf("v", "fc", 30)];
+    const result = fold(events);
+    expect(result.layout?.formationId).toBe("f7-3-2-1");
+    expect(result.warnings).toEqual([]);
+    expect(Object.fromEntries((result.layout?.slots ?? []).map((s) => [s.slotId, s.playerId]))).toMatchObject({ gk: "b", "def-1": "a" });
+  });
+
+  it("voiding a formation change makes a later formation-dependent move warn when it no longer fits (S27)", () => {
+    const slots231 = ["gk", "def-1", "def-2", "mid-1", "mid-2", "mid-3", "fwd-1"].map((slotId, index) => ({
+      slotId,
+      playerId: STARTERS[index] as string,
+    }));
+    const fc: MatchEvent = { id: "fc", at: 10, type: "formation-changed", formationId: "f7-2-3-1", slots: slots231 };
+    const mv: MatchEvent = { id: "m", at: 20, type: "player-moved", playerId: "g", slotId: "mid-3" };
+    const withFc = fold([lineup, start, fc, mv]);
+    expect(withFc.warnings).toEqual([{ code: "tactic-ignored", eventId: "m", reason: "slot-unavailable" }]);
+    expect(fold([lineup, start, fc, voidOf("v", "fc", 15), mv]).warnings).toEqual([
+      { code: "tactic-ignored", eventId: "m", reason: "slot-unavailable" },
+    ]);
+  });
+
+  it("skips an event type this code does not know, warns unknown-event-ignored and never reaches the fold (D6c)", () => {
+    const log = recorded([lineup, start, { id: "x", at: 5, type: "future-event" } as unknown as MatchEvent, sub("u", 10, "a", "h")]);
+    const resolved = resolveVoids(log);
+    expect(ids(resolved.events)).toEqual(["l", "s", "u"]);
+    expect(resolved.warnings).toEqual([{ code: "unknown-event-ignored", eventId: "x" }]);
+    expect(() => foldMatch(resolved.events, F7, 1_000_000)).not.toThrow();
+  });
+
+  it("a void aimed at an unknown event type is void-ignored, and unknown events are kept out of the void chains", () => {
+    const log = recorded([lineup, { id: "x", at: 5, type: "future-event" } as unknown as MatchEvent, voidOf("v", "x", 6)]);
+    const resolved = resolveVoids(log);
+    expect(resolved.warnings).toContainEqual({ code: "void-ignored", eventId: "v" });
+    expect(resolved.warnings).toContainEqual({ code: "unknown-event-ignored", eventId: "x" });
+    expect(ids(resolved.events)).toEqual(["l"]);
   });
 });

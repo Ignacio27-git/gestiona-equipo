@@ -109,6 +109,25 @@ describe("projectMatch acceptance: full seven-a-side match", () => {
   });
 });
 
+describe("projectMatch formation invariance (S16)", () => {
+  const withPair: MatchEvent = {
+    ...LINEUP,
+    formationId: "f7-3-2-1",
+    slots: STARTERS.map((playerId, index) => ({ slotId: ["gk", "def-1", "def-2", "def-3", "mid-1", "mid-2", "fwd-1"][index] as string, playerId })),
+  };
+  const rest = [start("s1", 0), pause("p1", 10), resume("r1", 12), end("e1", 30)];
+
+  it("derives identical minutes, score and warnings with and without the formation pair", () => {
+    const plain = projectOk(recorded([LINEUP, ...rest]), at(40));
+    const formed = projectOk(recorded([withPair, ...rest]), at(40));
+    const { layout: formedLayout, ...formedRest } = formed;
+    const { layout: plainLayout, ...plainRest } = plain;
+    expect(formedRest).toEqual(plainRest);
+    expect(plainLayout).toBeNull();
+    expect(formedLayout?.formationId).toBe("f7-3-2-1");
+  });
+});
+
 describe("projectMatch open match", () => {
   it("uses now only to close the running segment", () => {
     const log = recorded([LINEUP, start("p1", 0)]);
@@ -209,7 +228,7 @@ describe("projectMatch score and goals", () => {
       ["eventId", "minute", "minuteSource", "opponentOwnGoal", "period", "scorer", "side"].sort(),
     );
     expect(Object.keys(projection).sort()).toEqual(
-      ["calledUp", "clock", "goals", "onField", "periods", "players", "score", "totalElapsedSeconds", "warnings"].sort(),
+      ["calledUp", "clock", "goals", "layout", "onField", "periods", "players", "score", "starters", "totalElapsedSeconds", "warnings"].sort(),
     );
     expect(projection.players.every((player) => !("goals" in player) && !("assists" in player))).toBe(true);
   });

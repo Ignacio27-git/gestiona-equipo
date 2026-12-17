@@ -26,17 +26,33 @@ const WARNINGS: MatchWarning[] = [
   { code: "late-substitution-clamped", eventId: "e", period: 1, minute: 30, playedSeconds: 1200 },
   { code: "late-substitution-period", eventId: "e", period: 3, max: 2 },
   { code: "manual-minute-period", eventId: "e", period: 3, currentPeriod: 1, max: 2 },
+  { code: "unknown-event-ignored", eventId: "e" },
+  { code: "tactic-ignored", eventId: "e", reason: "not-started" },
+  { code: "tactic-ignored", eventId: "e", reason: "no-layout" },
+  { code: "tactic-ignored", eventId: "e", reason: "unknown-formation" },
+  { code: "tactic-ignored", eventId: "e", reason: "slots-mismatch" },
+  { code: "tactic-ignored", eventId: "e", reason: "not-on-field" },
+  { code: "tactic-ignored", eventId: "e", reason: "slot-unavailable" },
 ];
 
 describe("warningMessage", () => {
-  it.each(WARNINGS.map((warning) => [warning.code, warning] as const))("writes Spanish text for %s", (_code, warning) => {
+  it.each(WARNINGS.map((warning) => [warning.code === "tactic-ignored" ? `${warning.code} (${warning.reason})` : warning.code, warning] as const))("writes Spanish text for %s", (_code, warning) => {
     const text = warningMessage(warning);
     expect(text.length).toBeGreaterThan(10);
     expect(text).not.toBe(warning.code);
   });
 
-  it("covers every code of the domain union exactly once", () => {
-    expect(new Set(WARNINGS.map((warning) => warning.code)).size).toBe(WARNINGS.length);
+  it("covers every code of the domain union, each variant once", () => {
+    const keys = WARNINGS.map((warning) => (warning.code === "tactic-ignored" ? `${warning.code}:${warning.reason}` : warning.code));
+    expect(new Set(keys).size).toBe(WARNINGS.length);
+  });
+
+  it("says in words why a tactical event had no effect, and that nothing was blocked (S13)", () => {
+    expect(warningMessage({ code: "tactic-ignored", eventId: "e", reason: "not-on-field" })).toBe(
+      "Un intercambio o cambio de puesto se ha ignorado: un jugador no estaba en el campo en ese momento.",
+    );
+    expect(warningMessage({ code: "tactic-ignored", eventId: "e", reason: "slots-mismatch" })).toContain("formación");
+    expect(warningMessage({ code: "unknown-event-ignored", eventId: "e" })).toBe("Una acción de un tipo desconocido se ha ignorado.");
   });
 
   it("puts the numbers of the rule into the text", () => {

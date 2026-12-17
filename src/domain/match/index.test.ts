@@ -8,6 +8,7 @@ describe("match public entry", () => {
     expect(Object.keys(match).sort()).toEqual([
       "COMPETITION_MAX_LENGTH",
       "CORRECTABLE_TYPES",
+      "MATCH_EVENT_TYPES",
       "OWED_RULE",
       "ROUND_BOUNDS",
       "VOIDABLE_TYPES",
@@ -43,6 +44,9 @@ describe("match public entry", () => {
       "goal-scored",
       "opponent-goal-scored",
       "late-substitution",
+      "formation-changed",
+      "positions-swapped",
+      "player-moved",
     ]);
     expect(match.floorMinutes(119)).toBe(1);
     expect(match.fairShareSeconds(1200, 7, 10)).toBe(840);
@@ -51,7 +55,7 @@ describe("match public entry", () => {
 
   it("works end to end: validate an append, then project the log", () => {
     const first: MatchEvent = { id: "l", at: 0, type: "lineup-set", starters: ["a"], bench: [] };
-    const checked = match.checkAppend([], first);
+    const checked = match.checkAppend([], first, getFormatPreset("F7"));
     expect(checked).toEqual({ ok: true, value: first });
     const projected = match.projectMatch([{ ...first, sequence: 1 }], getFormatPreset("F7"), 0);
     if (!projected.ok) throw new Error("expected ok");

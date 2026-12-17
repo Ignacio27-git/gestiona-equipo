@@ -19,7 +19,12 @@ function playersOf(event: MatchEvent): { field: Field; id: PlayerId }[] {
       return [event.outPlayerId, event.inPlayerId].map((id) => ({ field: "playerId", id }));
     case "bench-player-added":
     case "bench-player-removed":
+    case "player-moved":
       return [{ field: "playerId", id: event.playerId }];
+    case "positions-swapped":
+      return [event.firstPlayerId, event.secondPlayerId].map((id) => ({ field: "playerId", id }));
+    case "formation-changed":
+      return event.slots.map((entry) => ({ field: "playerId", id: entry.playerId }));
     case "goal-scored":
       // an opponent own goal has no scorer, so there is nothing to look up (MG3.4)
       return event.scorer === undefined ? [] : [{ field: "scorer", id: event.scorer }];

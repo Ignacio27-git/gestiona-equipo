@@ -1,6 +1,16 @@
-import type { MatchWarning, MatchWarningCode } from "@/domain/match";
+import type { MatchWarning, MatchWarningCode, TacticIgnoredReason } from "@/domain/match";
 
 type Messages = { [C in MatchWarningCode]: (warning: Extract<MatchWarning, { code: C }>) => string };
+
+/** Why a stored swap, move or formation change had no effect (D-10): the minutes and the score never depend on it. */
+const TACTIC_IGNORED: Record<TacticIgnoredReason, string> = {
+  "not-started": "Un cambio táctico se anotó antes de empezar el partido y se ha ignorado.",
+  "no-layout": "Un cambio táctico se ha ignorado: no había una alineación con formación.",
+  "unknown-formation": "Un cambio de formación se ha ignorado: esa formación no existe para este formato.",
+  "slots-mismatch": "Un cambio de formación se ha ignorado: no coincidía con los jugadores que había en el campo.",
+  "not-on-field": "Un intercambio o cambio de puesto se ha ignorado: un jugador no estaba en el campo en ese momento.",
+  "slot-unavailable": "Un intercambio o cambio de puesto se ha ignorado: el puesto no existía o estaba ocupado.",
+};
 
 /**
  * Spanish text of every D-10 warning. The `Messages` type makes the map exhaustive: a new warning code in the domain
@@ -32,6 +42,8 @@ const MESSAGES: Messages = {
     `El periodo ${period} del cambio no se ha jugado o no existe (el formato tiene ${max}); el cambio no altera los minutos.`,
   "manual-minute-period": ({ period, max }) =>
     `El periodo ${period} del gol no se ha jugado o no existe (el formato tiene ${max}); el gol cuenta en el marcador y no se comprueba su autor.`,
+  "unknown-event-ignored": () => "Una acción de un tipo desconocido se ha ignorado.",
+  "tactic-ignored": ({ reason }) => TACTIC_IGNORED[reason],
 };
 
 export function warningMessage(warning: MatchWarning): string {

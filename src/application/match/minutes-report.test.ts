@@ -164,3 +164,16 @@ describe("buildMinutesReport", () => {
     expect(r.rows[0]).toEqual(["7", "Lucas (POR)", "10:30", "10:30", "05:00", "26:00"]);
   });
 });
+
+describe("tactical events and the report (S42)", () => {
+  it("builds the same report with or without tactical events", () => {
+    const tactical: MatchEvent[] = [
+      { id: "sw", at: 100_000, type: "positions-swapped", firstPlayerId: "p1", secondPlayerId: "p2" },
+      { id: "mv", at: 200_000, type: "player-moved", playerId: "p1", slotId: "def-1" },
+      { id: "fc", at: 300_000, type: "formation-changed", formationId: "f2-x", slots: [{ slotId: "gk", playerId: "p1" }] },
+    ];
+    const [first, ...rest] = played;
+    const withTactics = [first as MatchEvent, rest[0] as MatchEvent, ...tactical, ...rest.slice(1)];
+    expect(report(withTactics)).toEqual(report(played));
+  });
+});

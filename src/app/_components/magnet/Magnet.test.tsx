@@ -28,6 +28,19 @@ describe("Magnet", () => {
     expect(bench.getAttribute("aria-label")).not.toBe(pitchName);
   });
 
+  test("the «out» place is the editor's «No viene» magnet: its own place and spoken label", () => {
+    render(<Magnet {...base} place="out" playerId="o" />);
+    const out = screen.getByRole("button");
+    expect(out).toHaveAttribute("data-place", "out");
+    expect(out).toHaveAttribute("data-player-id", "o");
+    expect(out).toHaveAccessibleName("Álex P., dorsal 10, 12 minutos, le faltan 4, no viene");
+  });
+
+  test("an optional note (a guest) is spoken before the place", () => {
+    render(<Magnet {...base} note="invitado" />);
+    expect(screen.getByRole("button")).toHaveAccessibleName("Álex P., dorsal 10, 12 minutos, le faltan 4, invitado, en el campo");
+  });
+
   test("the label reads the player, dorsal, minutes and delta in Spanish", () => {
     render(<Magnet {...base} />);
     expect(screen.getByRole("button")).toHaveAccessibleName(
@@ -104,6 +117,16 @@ describe("Magnet", () => {
     expect(screen.getByRole("button")).toHaveAccessibleName("Álex P., sin dorsal, 12 minutos, le faltan 4, en el campo");
   });
 
+  test("bare drops the minutes, the delta badge and their words from the label (nothing has been played yet)", () => {
+    const { container, rerender } = render(<Magnet {...base} bare />);
+    expect(container.querySelector(".magnet-minutes")).toBeNull();
+    expect(container.querySelector(".magnet-delta")).toBeNull();
+    expect(screen.getByRole("button")).toHaveAccessibleName("Álex P., dorsal 10, en el campo");
+    rerender(<Magnet {...base} />);
+    expect(container.querySelector(".magnet-minutes")).toHaveTextContent("12'");
+    expect(screen.getByRole("button")).toHaveAccessibleName(/12 minutos, le faltan 4/);
+  });
+
   test("a shirt number of 0 is a real dorsal, not a missing one", () => {
     render(<Magnet {...base} number={0} />);
     expect(screen.getByText("0")).toHaveClass("type-magnet-number");
@@ -115,5 +138,43 @@ describe("Magnet", () => {
     expect(screen.getByRole("button")).toHaveAttribute("data-player-id", "p-1");
     rerender(<Magnet {...base} />);
     expect(screen.getByRole("button")).not.toHaveAttribute("data-player-id");
+  });
+
+  test("dense marks the magnet for crowded pitches and is absent otherwise", () => {
+    const { rerender } = render(<Magnet {...base} dense />);
+    expect(screen.getByRole("button")).toHaveAttribute("data-density", "dense");
+
+    rerender(<Magnet {...base} />);
+    expect(screen.getByRole("button")).not.toHaveAttribute("data-density");
+
+    rerender(<Magnet {...base} dense={false} />);
+    expect(screen.getByRole("button")).not.toHaveAttribute("data-density");
+  });
+
+  test("minutes and name carry the hooks the narrow-pitch container query shrinks, dense or not", () => {
+    const { rerender } = render(<Magnet {...base} dense />);
+    expect(screen.getByText("12'")).toHaveClass("magnet-minutes", "type-magnet-minutes");
+    expect(screen.getByText("Álex P.")).toHaveClass("magnet-name", "type-name");
+
+    rerender(<Magnet {...base} />);
+    expect(screen.getByText("12'")).toHaveClass("magnet-minutes", "type-magnet-minutes");
+    expect(screen.getByText("Álex P.")).toHaveClass("magnet-name", "type-name");
+  });
+
+  test("candidate flags a possible swap partner and is absent otherwise", () => {
+    const { rerender } = render(<Magnet {...base} candidate />);
+    expect(screen.getByRole("button")).toHaveAttribute("data-candidate");
+
+    rerender(<Magnet {...base} />);
+    expect(screen.getByRole("button")).not.toHaveAttribute("data-candidate");
+  });
+
+  test("dense and candidate keep the place, player id and pressed locators unchanged", () => {
+    render(<Magnet {...base} playerId="p-9" dense candidate selected />);
+    const button = screen.getByRole("button");
+    expect(button).toHaveAttribute("data-place", "pitch");
+    expect(button).toHaveAttribute("data-player-id", "p-9");
+    expect(button).toHaveAttribute("aria-pressed", "true");
+    expect(button).toHaveAccessibleName("Álex P., dorsal 10, 12 minutos, le faltan 4, en el campo");
   });
 });

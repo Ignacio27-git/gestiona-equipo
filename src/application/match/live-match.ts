@@ -55,7 +55,7 @@ export function recordLiveEvent(
     const known = await checkParticipants(deps, team.id, match.id, event);
     if (!known.ok) return known;
 
-    const recorded = await recordMatchEvent(deps.events, match.id, event);
+    const recorded = await recordMatchEvent(deps.events, match.id, event, match.format);
     if (!recorded.ok) return err({ kind: "invalid", issues: recorded.error });
     return ok({ log: await deps.events.list(match.id) });
   });

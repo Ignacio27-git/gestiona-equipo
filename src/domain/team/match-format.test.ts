@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { FORMAT_BOUNDS, validateMatchFormat, type MatchFormat } from "./match-format";
+import { FORMAT_BOUNDS, PLAYERS_ON_FIELD_OPTIONS, validateMatchFormat, type MatchFormat } from "./match-format";
+import { FORMAT_PRESETS } from "./presets";
 
 const base: MatchFormat = {
   playersOnField: 7,
@@ -20,7 +21,6 @@ function errorsOf(format: unknown) {
 
 describe("validateMatchFormat numeric fields", () => {
   const cases = [
-    ["playersOnField", 1, 11],
     ["periods", 1, 4],
     ["periodMinutes", 1, 60],
   ] as const;
@@ -44,17 +44,18 @@ describe("validateMatchFormat numeric fields", () => {
   });
 
   it("exposes the bounds as the single source of truth", () => {
-    expect(FORMAT_BOUNDS.playersOnField).toEqual({ min: 1, max: 11 });
+    expect(FORMAT_BOUNDS).not.toHaveProperty("playersOnField");
     expect(FORMAT_BOUNDS.periods).toEqual({ min: 1, max: 4 });
     expect(FORMAT_BOUNDS.periodMinutes).toEqual({ min: 1, max: 60 });
     expect(FORMAT_BOUNDS.maxSubstitutions).toEqual({ min: 1 });
   });
 
   it("collects every error instead of stopping at the first", () => {
-    const errors = errorsOf({ ...base, playersOnField: 12, periods: 0 });
+    const errors = errorsOf({ ...base, playersOnField: 9, periods: 0, periodMinutes: 61 });
     expect(errors).toEqual([
-      { field: "playersOnField", code: "out-of-range", min: 1, max: 11 },
+      { field: "playersOnField", code: "not-allowed", allowed: [7, 8, 11] },
       { field: "periods", code: "out-of-range", min: 1, max: 4 },
+      { field: "periodMinutes", code: "out-of-range", min: 1, max: 60 },
     ]);
   });
 
@@ -65,6 +66,41 @@ describe("validateMatchFormat numeric fields", () => {
     expect(result.value).toEqual(base);
     expect(result.value).not.toBe(input);
     expect(result.value.substitutions).not.toBe(input.substitutions);
+  });
+});
+
+describe("validateMatchFormat playersOnField allowed set", () => {
+  it("exposes the allowed players on field as the single source of truth", () => {
+    expect(PLAYERS_ON_FIELD_OPTIONS).toEqual([7, 8, 11]);
+  });
+
+  it.each([7, 8, 11])("accepts %i and returns it unchanged", (value) => {
+    expect(validateMatchFormat(withField("playersOnField", value))).toEqual({
+      ok: true,
+      value: withField("playersOnField", value),
+    });
+  });
+
+  it.each([0, 1, 6, 9, 10, 12, -1])("rejects %i as not-allowed with the allowed values and no other error", (value) => {
+    expect(errorsOf(withField("playersOnField", value))).toEqual([
+      { field: "playersOnField", code: "not-allowed", allowed: [7, 8, 11] },
+    ]);
+  });
+
+  it.each([7.5, Number.NaN, Number.POSITIVE_INFINITY, "7", null, undefined])(
+    "rejects %s as not-integer without throwing",
+    (value) => {
+      expect(errorsOf(withField("playersOnField", value))).toEqual([{ field: "playersOnField", code: "not-integer" }]);
+    },
+  );
+
+  it("reports no playersOnField error when only the substitutions are invalid", () => {
+    const errors = errorsOf({ ...base, playersOnField: 11, substitutions: { reentry: "yes", maxSubstitutions: { kind: "unlimited" } } });
+    expect(errors.map((e) => e.field)).toEqual(["substitutions.reentry"]);
+  });
+
+  it.each(Object.values(FORMAT_PRESETS))("accepts the preset with $playersOnField players", (preset) => {
+    expect(validateMatchFormat(preset).ok).toBe(true);
   });
 });
 

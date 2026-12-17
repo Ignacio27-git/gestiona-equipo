@@ -4,6 +4,7 @@ export {
   assertNever,
   CORRECTABLE_TYPES,
   isVoidable,
+  MATCH_EVENT_TYPES,
   sameEventContent,
   VOIDABLE_TYPES,
   type EventId,
@@ -15,6 +16,7 @@ export {
 } from "./events";
 export type { ClockState, ClockSummary, PeriodSummary, PlayerMinutes, Stint } from "./fold";
 export type { GoalEntry, GoalSide, Score } from "./goals";
+export type { SlotLayout, TacticIgnoredReason } from "./slots";
 export { fairShareSeconds, floorMinutes, isOwed, orderByLeastPlayed, OWED_RULE } from "./minutes";
 export { projectMatch, type MatchProjection } from "./project";
 export type { MatchWarning, MatchWarningCode } from "./warnings";

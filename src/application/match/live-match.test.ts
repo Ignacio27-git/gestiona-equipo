@@ -255,6 +255,29 @@ describe("recordLiveEvent", () => {
     expect(await s.events.list(match.id)).toHaveLength(4);
   });
 
+  it("checks the frozen match format: more starters than players on the field are invalid and nothing is stored", async () => {
+    const ids = ["a", "b", "c", "d", "e", "f", "g", "h"];
+    const { s, match } = await withPlayers(...ids);
+
+    const result = await record(s, match, { ...lineup, starters: ids, bench: [] });
+
+    expect(result).toEqual({
+      ok: false,
+      error: { kind: "invalid", issues: [{ field: "starters", code: "out-of-range", max: 7, eventId: "l1" }] },
+    });
+    expect(await s.events.list(match.id)).toEqual([]);
+  });
+
+  it("stores a lineup with its formation pair when it fits the frozen format", async () => {
+    const { s, match } = await withPlayers("a", "b");
+    const withPair = { ...lineup, formationId: "f7-3-2-1", slots: [{ slotId: "gk", playerId: "a" }] };
+
+    expect(await record(s, match, withPair)).toMatchObject({ ok: true });
+    expect(await s.events.list(match.id)).toEqual([{ ...withPair, sequence: 1 }]);
+    const clash = { ...lineup, id: "l2", at: 1_500, formationId: "f8-3-3-1", slots: [{ slotId: "gk", playerId: "a" }] };
+    expect(await record(s, match, clash)).toMatchObject({ ok: false, error: { kind: "invalid" } });
+  });
+
   it("answers not-found for an unknown, malformed or archived match", async () => {
     const { s, match } = await withPlayers("a");
     const archived = await newMatch(s, "Sevilla");

@@ -26,7 +26,7 @@ export interface CorrectionBase {
   readonly voidTargetId: EventId | null;
 }
 
-/** The correctable events (goals, substitutions, late substitutions) in canonical order, voided ones included. */
+/** The correctable events (goals, substitutions, late substitutions, tactical events) in canonical order, voided ones included. */
 export function correctionEntries(log: readonly RecordedEvent[]): CorrectionBase[] {
   const voidedBy = activeVoidsByTarget(log);
   return [...log]
@@ -71,6 +71,9 @@ export function checkAllowed(log: readonly RecordedEvent[], event: MatchEvent): 
     case "goal-scored":
     case "opponent-goal-scored":
     case "late-substitution":
+    case "formation-changed":
+    case "positions-swapped":
+    case "player-moved":
       return ok(event);
     case "lineup-set":
       return log.some((stored) => stored.type === "period-started") ? err({ kind: "match-started" }) : ok(event);

@@ -4,7 +4,7 @@ Pasos de diseño `D.n` de la Fase D de `docs/ROADMAP.md`. Aquí se anota el prog
 
 **Rama:** `feature-d-design`
 
-> **Dependencia.** D.1 y D.2 tienen que estar terminados antes de la primera interfaz (paso 1.6). D.4 tiene que estar terminado antes de la interfaz del paso 2.2.
+> **Dependencia.** D.1 y D.2 tienen que estar terminados antes de la primera interfaz (paso 1.6). D.4 tiene que estar terminado antes de la interfaz del paso 2.3.
 
 **Estados:** `[ ]` pendiente · `[~]` en curso · `[x]` hecho · `[-]` descartado
 
@@ -186,7 +186,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
-## [ ] D.4 · Campo por formación
+## [x] D.4 · Campo por formación
 
 **Objetivo.** Diseñar el campo del partido según la formación: imanes colocados en los huecos de la formación, selector de formación y gesto para intercambiar la posición de dos jugadores del campo, sobre el sistema de D.2 y la paleta de D.3 (D-43).
 
@@ -200,7 +200,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - Tema claro y oscuro, a 390 y 1440 px.
 - Comprobación con el MCP de Playwright, con capturas en `docs/design/evidence/d4-*.png`.
 
-**Depende de.** 2.1, D.3. Se hace en la rama de la Fase 2 (`feature-2-tactics`), antes de la interfaz del paso 2.2, como D.1 y D.2 antes del paso 1.6.
+**Depende de.** 2.1, D.3. Se hace en la rama de la Fase 2 (`feature-2-tactics`), antes de la interfaz del paso 2.3, como D.1 y D.2 antes del paso 1.6.
 
 **Revisar.**
 - Abrir la alineación en el móvil y ver los imanes en los huecos de cada formación de F7, F8 y F11.
@@ -214,7 +214,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 Paso D.4 de docs/DESIGN-ROADMAP.md: campo por formación. Lee antes los documentos de «Antes de empezar» de CLAUDE.md,
 y también PRODUCT.md, DESIGN.md, la interfaz del paso 1.8 de este documento y D-29, D-30, D-42 y D-43 de docs/DECISIONS.md.
 Trabaja en la rama de la Fase 2: feature-2-tactics. Va después del paso 2.1 (catálogo de formaciones) y antes de la
-interfaz del paso 2.2.
+interfaz del paso 2.3.
 Usa las skills impeccable, mobile-native y apple-design.
 Objetivo: campo del partido según la formación, con los imanes en los huecos de la formación, selector de formación
 y un gesto para intercambiar la posición de dos jugadores del campo.
@@ -228,6 +228,30 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 ```
 
 **Notas:**
+- 2026-12-15. Rama `feature-2-tactics`, cambio SDD `formation-pitch` (solo en Engram). Decisiones del usuario en D-44: gesto de intercambio sin modos (dos toques o arrastre entre imanes del campo) con barra propia «Confirmar el intercambio», sin barra con una sola selección, y el cambio con el banquillo sigue siendo la barra «Sale B · Entra …».
+- Alcance: componentes y muestrario. Las piezas viven en `src/app/_components/formation/` (`FormationPitch`, `FormationSelect`, `SwapBar`, `pitch-layout`, `pitch-selection`) y se enseñan en una sección nueva de `/muestrario` (`FormationDemo`, con F7, F8 y F11, banquillo de 3 y recolocación de demostración al cambiar de formación). **No se cablearon en la alineación ni en la consola en vivo:** eso es de los pasos 2.3 y 2.4 (ver sus Notas en `docs/ROADMAP.md`).
+- Construido:
+  - Imanes en los huecos por las coordenadas del catálogo, con deslizamiento de 220 ms y pulso de candidato (apagados con movimiento reducido); rol (POR, DEF, MED, DEL) solo en los huecos libres.
+  - Imán compacto de 44 px solo en un campo estrecho (consulta de contenedor de 479 px o menos) con formación densa; filas de 5 o 6 jugadores en dos subfilas alineadas en un campo estrecho, con las franjas repartidas por todo el alto.
+  - Selector de formación nativo, `SwapBar` con el icono nuevo `exchange`, atributos `compact` y `candidate` en `Magnet`, y el hook de arrastre compartido movido a `src/app/_components/magnet/` con la regla opcional `accepts`.
+  - Sin cambios de paleta ni de tokens: el amarillo `marker` sigue exclusivo (D-42).
+- Pruebas (Strict TDD): 2971 tests de Vitest en 240 archivos y 139 de Playwright en verde (con `formation-pitch.spec.ts` nuevo); lint, typecheck y build limpios. El ciclo rojo-verde está en el informe de aplicación del cambio SDD.
+- Revisión con el MCP de Playwright (tarea 7.1 del cambio) en `/muestrario` a 390 y 1440 px, en claro y oscuro: funcionó y encontró defectos que se corrigieron antes de cerrar el paso (insignia de diferencia, anillo y etiquetas del intercambio tapando el dorsal o el nombre en imanes compactos; F11 a 1440 px con imanes compactos innecesarios, que pasó a depender del ancho del campo; huecos de 5 o 6 jugadores sin sitio en un móvil, que pasaron a dos subfilas).
+- Capturas en `docs/design/evidence/` (`d4-<pantalla>-<ancho en px>-<tema>.png`): `d4-f7-*`, `d4-f8-*` y `d4-f11-*` (390 y 1440 px, claro y oscuro), `d4-select-390-{light,dark}`, `d4-swap-390-{light,dark}` y `d4-split-390-{light,dark}` (3-6-1 con subfilas, a 390 px). Las genera el e2e con `E2E_EVIDENCE=1`.
+- Fuera de alcance, sin cambios: la alineación, la consola en vivo y los eventos (pasos 2.3 y 2.4), y el catálogo (identificadores iguales).
+- **Entrega a la interfaz del paso 2.3 (2026-12-16).** Los componentes de D.4 ya están cableados en la alineación (`LineupEditor`) y, en solo lectura, en la consola antes del inicio:
+  - Hueco libre como destino: los huecos vacíos son botones (`data-free-slot`, 56 px; 44 px en formaciones densas) solo si el llamador pasa `onPressSlot`; sin él siguen siendo inertes, como en el muestrario.
+  - Disposición del editor, de arriba abajo: selector de formación, campo, barra «Colocar a …» (solo con un jugador del campo o del banquillo seleccionado: «Al banquillo» solo para el del campo, «No viene» y «Cancelar» en su propia fila), lista «Banquillo» y lista «No viene» (cada jugador con su botón «Convocar» de 44 px), recuento de titulares y «Guardar alineación». Las dos listas son zonas de soltar (`data-drop-zone`) de 112 px de alto como mínimo.
+  - `Magnet` gana el lugar «no viene» (solo lo usa el editor), `note` (palabra extra en la etiqueta hablada, «invitado») y `bare` (sin minutos ni diferencia antes del inicio, tampoco en la etiqueta hablada); `FormationPitch` pasa `bare` y `onPressSlot`.
+  - Capturas de la comprobación visual del paso 2.3, en claro y oscuro a 390 y 1440 px: `docs/design/evidence/lineup-new-*`, `lineup-full-selected-*` y `console-pitch-*`.
+  - Pendiente para el 2.4 (resuelto en la entrega siguiente): el campo de solo lectura de la consola lleva los minutos del imán (0' antes del inicio) y se sustituirá por el campo interactivo con el gesto de D-44.
+- **Entrega a la interfaz del paso 2.4 (2026-12-17).** El campo de la consola en vivo es interactivo desde el inicio, con el gesto de D-44 (cambio `live-tactics`; ver la Nota del paso 2.4 en `docs/DECISIONS.md`):
+  - Intercambio por dos toques o arrastre entre imanes del campo, con `SwapBar`; el cambio con el banquillo conserva la barra «Sale B · Entra …». El segundo toque en el campo ya no vuelve a elegir quién sale (hábito del 1.8).
+  - Cambio de formación con `FormationSelect` (solo las del formato), vista previa en el campo y la barra nueva `FormationChangeBar` para confirmar o cancelar. El movimiento a un hueco libre es inmediato, sin barra.
+  - Antes del inicio, el campo es de solo lectura, con «0'» en los imanes y sin selector de formación; la lista de correcciones muestra los eventos tácticos con botones de anular y recuperar.
+  - Foco en el encabezado «En el campo» tras confirmar y anuncios para lectores de pantalla («Intercambio hecho: Mario ↔ Diego.», «Formación cambiada a 2-3-1.», «Elena pasa a delantero.»).
+  - Los huecos libres (`data-free-slot`) se dibujan siempre que haya alguno libre, no solo con un jugador levantado, porque un arrastre los necesita como destino.
+  - **Revisión con el MCP de Playwright (orquestador, 2026-12-17)**, a 390 y 1440 px, en claro y oscuro, sobre `pnpm dev` contra la pila local de Supabase: sin desbordamiento horizontal, márgenes de 16 px, tema oscuro correcto, consola limpia salvo el 404 de `/favicon.ico`. Un defecto, corregido en `26539d6`: la indicación para lectores de pantalla no mencionaba el movimiento a un hueco libre. Capturas: `docs/design/evidence/mcp-tactics-*` (consola, intercambio, formación, hueco libre y campo antes del inicio).
 
 ---
 
@@ -264,7 +288,7 @@ Calendario del equipo y formulario del partido, construidos con el sistema de D.
 **Componentes de pantalla** (`src/app/equipos/[teamId]/partidos/_components/`):
 - `CalendarSection`: sección con título y lista; «Próximos» y «Jugados» se muestran siempre, con estado vacío («No hay partidos próximos. Añade el primero.» y «Todavía no hay partidos jugados.»), y «Archivados» solo si hay alguno.
 - `MatchRow`: tarjeta con el rival (se parte en varias líneas, no desborda), fecha y hora en español y hora de Madrid («Hora por confirmar» si no hay hora), «Local» o «Visitante» con texto, y jornada, competición y equipación cuando existen. Enlace «Editar» de 56 px con nombre accesible por rival; en «Archivados», «Ver» y «Recuperar» en dos columnas.
-- `MatchForm`: rival, condición («Local» o «Visitante» con `ChoiceField`), fecha, hora opcional con su ayuda, equipación (`ChoiceField` con «Sin equipación»; preseleccionada si el equipo tiene exactamente una activa, y al editar incluye la equipación archivada del propio partido), jornada, competición y el grupo «Formato de este partido» (jugadores en el campo, periodos y minutos por periodo) con la nota de que solo afecta a este partido. Al editar, «Archivar partido» va como formulario aparte.
+- `MatchForm`: rival, condición («Local» o «Visitante» con `ChoiceField`), fecha, hora opcional con su ayuda, equipación (`ChoiceField` con «Sin equipación»; preseleccionada si el equipo tiene exactamente una activa, y al editar incluye la equipación archivada del propio partido), jornada, competición y el grupo «Formato de este partido» (periodos y minutos por periodo; los jugadores en el campo ya no se piden: salen del equipo, paso 2.2) con la nota de que solo afecta a este partido. Al editar, «Archivar partido» va como formulario aparte.
 - `ArchivedMatch`: página de solo lectura de un partido archivado (lista de datos) con el botón «Recuperar partido».
 - La página del equipo enlaza a «Partidos» junto a «Plantilla» (dos `LinkButton` principales).
 
@@ -372,3 +396,13 @@ Botones del informe en la consola y en la página del partido, y el PDF (cambio 
 | 2026-12-15 | D.3 | Las capturas se llaman `d3-<pantalla>-<ancho en px>-<tema>.png` (por ejemplo `d3-equipos-390-dark.png`), no con `mobile` ni `desktop` como en D.2 y en la especificación del cambio. | Los nombres indican el ancho exacto y se pueden emparejar con las capturas de D.2. Las pantallas reales se tomaron con el MCP de Playwright y `emulateMedia` (no con el e2e). |
 | 2026-12-15 | D.3 | Las rampas tonales de `colorMeta` se derivaron de cada color con factores de croma fijos (0,42; 0,79; 1; 1; 1; 0,84; 0,47; 0,16) y no con el recorte de gama de la herramienta original. Los valores canónicos coinciden con los que da la herramienta. | El JSON ya se mantenía a mano desde D.2; así la conversión es reproducible y sin dependencias. |
 | 2026-12-15 | D.4 | Se añade el paso D.4 (campo por formación) para la nueva Fase 2 «Táctica en el campo». Se hace en la rama `feature-2-tactics`, después del paso 2.1 y antes de la interfaz del 2.2, no en la rama de la Fase D. | Decisión del usuario (D-43): formaciones e intercambio de posiciones necesitan un diseño propio del campo antes de su interfaz, como D.1 y D.2 antes del paso 1.6. |
+| 2026-12-15 | D.4 | El cambio supera el presupuesto de revisión de 800 líneas (unas 2500 líneas modificadas). | Excepción de tamaño autorizada de antemano (D-01, `exception-ok`): va en un único PR con un commit por unidad de trabajo (reducer, disposición, componentes, estilos, muestrario, e2e y documentos), legible commit a commit. |
+| 2026-12-15 | D.4 | Se ajustaron las coordenadas del catálogo de formaciones (paso 2.1): filas densas de F11 (`ROW_Y[4]` y reparto de borde a borde), `ROW_Y[3]` en 0,68, 0,44 y 0,20, tres en línea en x 0,17, 0,5 y 0,83 y el portero en y 0,94. Los identificadores no cambian. | Las pruebas e2e y la revisión visual mostraron imanes solapados o fuera del campo. Las coordenadas no son contrato (D-43), solo los identificadores. |
+| 2026-12-15 | D.4 | La densidad compacta pasa de «siempre en F11» a «solo en un campo estrecho» (consulta de contenedor de 479 px o menos), y el imán compacto se queda en 44 px. | La revisión con el MCP de Playwright mostró que a 1440 px el imán normal cabe y es mejor para el partido. Enmienda la regla de 64 px de `DESIGN.md` solo para formaciones densas en un campo estrecho (D-44). |
+| 2026-12-15 | D.4 | En un campo estrecho, las filas de 5 o 6 jugadores se dibujan como dos subfilas alineadas, con imanes compactos y las franjas repartidas por todo el alto. Es solo disposición, sin cambios en el catálogo. | Añadido tras la revisión visual: con imanes normales las franjas medían unos 67 px frente a 84 px de imán y se solapaban. El usuario confirmó los imanes compactos y después pidió columnas alineadas en lugar de zigzag. |
+| 2026-12-15 | D.4 | El paso no cablea nada en la alineación ni en la consola en vivo: solo componentes y muestrario. | Alcance acordado: la interfaz real llega en los pasos 2.3 y 2.4, que heredan los componentes. |
+| 2026-12-15 | D.4 | Se reinició el registro de intentos de `gentle-ai` (ledger de intentos) del cambio durante la aplicación. | Aprobado por el usuario; es una incidencia de la herramienta de orquestación, sin efecto en el código. |
+| 2026-12-16 | D.4 | Entrega de D.4 al paso 2.3: los huecos libres admiten `onPressSlot` (opt-in), `Magnet` gana el lugar «no viene», `note` y `bare` y el editor añade la barra «Colocar a …», no previstos en D.4 (el muestrario no cambia). | Lo pidieron el editor con listas y arrastre y las decisiones del usuario del paso 2.3 (D-44, Nota del paso 2.3). |
+| 2026-12-16 | D.4 | La comprobación visual del 2.3 detectó dos defectos del primer lote: minutos «0'» y «en su reparto» en los imanes del editor antes del inicio, y «Cancelar» de la barra «Colocar a …» desbordando su botón a 390 px. Corregidos (`bare` y una fila propia para «Cancelar»). | Revisión con Playwright directo, porque el MCP no estaba disponible para el agente. El orquestador la repitió con el MCP el 2026-12-17 (claro y oscuro, 390 y 1440 px), sin defectos nuevos: capturas `mcp-lineup-*` y `mcp-console-*`. |
+| 2026-12-17 | D.4 | La interfaz del paso 2.4 cablea el campo interactivo en la consola en vivo con el gesto de D-44, añade `FormationChangeBar` (no prevista en D.4) y dibuja los huecos libres como botones siempre que haya alguno libre, no solo con un jugador levantado. | Un arrastre necesita los huecos libres como destino, y el cambio de formación necesita una barra de confirmación propia (decisiones del usuario del paso 2.4). |
+| 2026-12-17 | D.4 | La comprobación visual del 2.4 detectó un defecto: la indicación para lectores de pantalla del campo no mencionaba el movimiento a un hueco libre. Corregido en `26539d6`. | Revisión del orquestador con el MCP de Playwright (claro y oscuro, 390 y 1440 px): capturas `mcp-tactics-*`. |

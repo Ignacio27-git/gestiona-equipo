@@ -2,6 +2,7 @@ export type { ErrorCode, FieldError, FieldPath } from "@/domain/shared/field-err
 export { addKit, archiveKit, renameKit, validateKits, type Kit, type KitId } from "./kit";
 export {
   FORMAT_BOUNDS,
+  PLAYERS_ON_FIELD_OPTIONS,
   validateMatchFormat,
   type MatchFormat,
   type SubstitutionLimit,

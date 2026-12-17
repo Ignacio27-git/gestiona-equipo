@@ -102,6 +102,54 @@ export function describeEventStoreContract(name: string, createFixture: () => Pr
       expect(await store.list(MATCH)).toEqual([{ ...lineup, sequence: 1 }]);
     });
 
+    it("round-trips a lineup-set with its formation pair unchanged (S14)", async () => {
+      const withPair: MatchEvent = {
+        id: "e0",
+        at: 0,
+        type: "lineup-set",
+        starters: ["a", "b"],
+        bench: ["c"],
+        formationId: "f7-3-2-1",
+        slots: [
+          { slotId: "gk", playerId: "a" },
+          { slotId: "def-1", playerId: "b" },
+        ],
+      };
+      await store.append(MATCH, withPair);
+      expect(await store.list(MATCH)).toEqual([{ ...withPair, sequence: 1 }]);
+    });
+
+    const tactical: MatchEvent[] = [
+      {
+        id: "t1",
+        at: 3_000,
+        type: "formation-changed",
+        formationId: "f7-2-3-1",
+        slots: [
+          { slotId: "gk", playerId: "a" },
+          { slotId: "def-1", playerId: "b" },
+        ],
+      },
+      { id: "t2", at: 3_500, type: "positions-swapped", firstPlayerId: "a", secondPlayerId: "b" },
+      { id: "t3", at: 4_000, type: "player-moved", playerId: "a", slotId: "def-2" },
+    ];
+
+    it("round-trips the three tactical events unchanged, in order (S1)", async () => {
+      for (const event of tactical) stored(await store.append(MATCH, event));
+      expect(await store.list(MATCH)).toEqual(tactical.map((event, index) => ({ ...event, sequence: index + 1 })));
+    });
+
+    it("treats an identical tactical event as a retry and the same id with other slots as a duplicate (S17)", async () => {
+      const [change] = tactical;
+      if (change?.type !== "formation-changed") throw new Error("fixture");
+      const first = stored(await store.append(MATCH, change));
+      const retry = stored(await store.append(MATCH, { ...change, slots: change.slots.map((entry) => ({ ...entry })) }));
+      expect(retry).toEqual(first);
+      const clash = await store.append(MATCH, { ...change, slots: [{ slotId: "gk", playerId: "b" }] });
+      expect(clash).toEqual({ ok: false, error: [{ field: "eventId", code: "duplicate", eventId: "t1" }] });
+      expect(await store.list(MATCH)).toEqual([first]);
+    });
+
     it("does not keep a reference to the appended event", async () => {
       const mutable = { id: "e0", at: 0, type: "lineup-set" as const, starters: ["a"], bench: [] as string[] };
       await store.append(MATCH, mutable);

@@ -14,6 +14,7 @@ import { Scoreboard } from "@/app/_components/scoreboard/Scoreboard";
 import { SubstituteButton } from "@/app/_components/substitute-button/SubstituteButton";
 import { SwitchField } from "@/app/_components/switch-field/SwitchField";
 import { TextField } from "@/app/_components/text-field/TextField";
+import { FormationDemo } from "@/app/muestrario/_components/FormationDemo";
 import { ThemeScope } from "@/app/muestrario/_components/ThemeScope";
 import { BENCH, LONG_NAME, MATCH, PITCH_LINES } from "@/app/muestrario/_fixtures";
 import { parseTheme } from "@/app/muestrario/_lib/theme";
@@ -23,7 +24,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-const ICONS: IconName[] = ["ball", "swap", "pause", "play", "x"];
+const ICONS: IconName[] = ["ball", "swap", "exchange", "pause", "play", "x"];
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -94,6 +95,10 @@ export default async function ShowcasePage({ searchParams }: PageProps<"/muestra
               </div>
             </div>
           </div>
+        </Section>
+
+        <Section title="Formación en el campo">
+          <FormationDemo />
         </Section>
 
         <Section title="Insignias de diferencia">

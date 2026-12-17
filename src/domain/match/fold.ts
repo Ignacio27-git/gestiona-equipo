@@ -9,6 +9,7 @@ import {
 } from "@/domain/match/goals";
 import { placeManualMinute, type Placement, type PeriodStart, type Timeline, type TimelineSegment } from "@/domain/match/place-manual-minute";
 import type { PlayerId } from "@/domain/player";
+import { applyTactic, layoutFromLineup, reconcileLayout, substituteInLayout, type SlotLayout } from "@/domain/match/slots";
 import type { ActiveEvent } from "@/domain/match/resolve-voids";
 import type { MatchWarning } from "@/domain/match/warnings";
 import type { MatchFormat } from "@/domain/team";
@@ -52,6 +53,10 @@ export interface FoldResult {
   readonly totalElapsedSeconds: number;
   /** Players currently called up: starters, then bench, then late additions. */
   readonly calledUp: readonly PlayerId[];
+  /** The effective starters: the lineup's, edited by substitutions made before kickoff. */
+  readonly starters: readonly PlayerId[];
+  /** Who stands in which slot now (derived from the lineup pair and the tactical events); null for a legacy lineup. */
+  readonly layout: SlotLayout | null;
   readonly onField: readonly PlayerId[];
   /** Called-up players, plus removed players who already played, in roster order. */
   readonly players: readonly PlayerMinutes[];
@@ -79,6 +84,7 @@ interface FoldState {
   clock: ClockState;
   started: boolean;
   starters: readonly PlayerId[];
+  layout: SlotLayout | null;
   lineupId: string | undefined;
   substitutions: number;
   /** Insertion order is the roster order: starters, bench, late additions. */
@@ -144,13 +150,19 @@ function newEntry(): RosterEntry {
   return { ms: 0, periodMs: [], calledUp: true, stints: [] };
 }
 
-function setLineup(state: FoldState, event: { id: string; starters: readonly PlayerId[]; bench: readonly PlayerId[] }): void {
+function setLineup(
+  state: FoldState,
+  event: Extract<ActiveEvent, { readonly type: "lineup-set" }>,
+  format: MatchFormat,
+): void {
   if (state.started) {
     state.warnings.push({ code: "lineup-after-start", eventId: event.id });
     return;
   }
   state.roster = new Map([...event.starters, ...event.bench].map((playerId) => [playerId, newEntry()]));
   state.starters = event.starters;
+  const seeded = layoutFromLineup(event, format.playersOnField);
+  state.layout = seeded === null ? null : reconcileLayout(seeded, event.starters, format.playersOnField);
   state.lineupId = event.id;
 }
 
@@ -225,9 +237,32 @@ function swapPlayers(state: FoldState, event: Swap, at: number, format: MatchFor
   if (state.onField.has(event.outPlayerId)) leaveField(state, event.outPlayerId, at);
   else state.warnings.push({ code: "out-not-on-field", eventId: event.id });
   bringIn(state, event.id, event.inPlayerId, at, format);
+  state.layout = substituteInLayout(state.layout, event.outPlayerId, event.inPlayerId, [...state.onField], format.playersOnField);
+}
+
+/**
+ * A substitution made before kickoff is a lineup edit (R-A5): the incoming player replaces the outgoing starter in the
+ * effective starters and takes their slot. Nobody takes the field, no stint opens and it does not count as a substitution.
+ */
+function substituteBeforeKickoff(state: FoldState, event: Swap, format: MatchFormat): void {
+  if (!state.starters.includes(event.outPlayerId)) {
+    state.warnings.push({ code: "out-not-on-field", eventId: event.id });
+    return;
+  }
+  if (state.starters.includes(event.inPlayerId)) {
+    state.warnings.push({ code: "in-already-on-field", eventId: event.id });
+    return;
+  }
+  if (!state.roster.get(event.inPlayerId)?.calledUp) {
+    state.warnings.push({ code: "in-not-called-up", eventId: event.id });
+    addCalledUp(state, event.inPlayerId);
+  }
+  state.starters = state.starters.map((playerId) => (playerId === event.outPlayerId ? event.inPlayerId : playerId));
+  state.layout = substituteInLayout(state.layout, event.outPlayerId, event.inPlayerId, state.starters, format.playersOnField);
 }
 
 function substitute(state: FoldState, event: Swap & { at: number }, format: MatchFormat): void {
+  if (!state.started) return substituteBeforeKickoff(state, event, format);
   advance(state, event.at);
   swapPlayers(state, event, event.at, format);
 }
@@ -303,6 +338,16 @@ function startPeriod(state: FoldState, event: { id: string; at: number; sequence
   if (state.period > format.periods) {
     state.warnings.push({ code: "period-count", eventId: event.id, period: state.period, max: format.periods });
   }
+}
+
+type TacticEvent = Extract<ActiveEvent, { readonly type: "formation-changed" | "positions-swapped" | "player-moved" }>;
+
+/** Tactical events only move players between slots: no clock, minutes, score or on-field change (R-A4). */
+function applyTacticEvent(state: FoldState, event: TacticEvent, format: MatchFormat): void {
+  const present = state.started ? [...state.onField] : state.starters;
+  const outcome = applyTactic(state.layout, event, present, state.started, format.playersOnField);
+  state.layout = outcome.layout;
+  if (outcome.ignored !== null) state.warnings.push({ code: "tactic-ignored", eventId: event.id, reason: outcome.ignored });
 }
 
 type GoalEvent = Extract<ActiveEvent, { readonly type: "goal-scored" | "opponent-goal-scored" }>;
@@ -392,7 +437,7 @@ function applyEvent(state: FoldState, event: ActiveEvent, format: MatchFormat): 
       if (isOpen(state)) state.clock = "paused";
       break;
     case "lineup-set":
-      setLineup(state, event);
+      setLineup(state, event, format);
       break;
     case "bench-player-added":
     case "bench-player-removed":
@@ -408,15 +453,22 @@ function applyEvent(state: FoldState, event: ActiveEvent, format: MatchFormat): 
     case "late-substitution":
       applyLateSubstitution(state, event, format);
       break;
+    case "formation-changed":
+    case "positions-swapped":
+    case "player-moved":
+      applyTacticEvent(state, event, format);
+      break;
     default:
       return assertNever(event);
   }
 }
 
-function summarizePlayers(state: FoldState): Pick<FoldResult, "calledUp" | "onField" | "players"> {
+function summarizePlayers(state: FoldState): Pick<FoldResult, "calledUp" | "starters" | "layout" | "onField" | "players"> {
   const entries = [...state.roster.entries()];
   return {
     calledUp: entries.filter(([, entry]) => entry.calledUp).map(([playerId]) => playerId),
+    starters: state.starters,
+    layout: state.layout,
     onField: [...state.onField],
     players: entries
       .filter(([, entry]) => entry.calledUp || entry.stints.length > 0)
@@ -466,6 +518,7 @@ function newState(
     clock: "not-started",
     started: false,
     starters: [],
+    layout: null,
     lineupId: undefined,
     substitutions: 0,
     roster: new Map(),

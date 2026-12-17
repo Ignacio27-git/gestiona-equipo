@@ -19,13 +19,15 @@ export interface MatchFormat {
 }
 
 export const FORMAT_BOUNDS = {
-  playersOnField: { min: 1, max: 11 },
   periods: { min: 1, max: 4 },
   periodMinutes: { min: 1, max: 60 },
   maxSubstitutions: { min: 1 },
 } as const;
 
-type NumericField = "playersOnField" | "periods" | "periodMinutes";
+/** The only team sizes a match can be played with: F7, F8 and F11. */
+export const PLAYERS_ON_FIELD_OPTIONS = [7, 8, 11] as const;
+
+type NumericField = "periods" | "periodMinutes";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -46,6 +48,24 @@ function checkInt(
   const aboveMax = bounds.max !== undefined && value > bounds.max;
   if (belowMin || aboveMax) {
     errors.push({ field, code: "out-of-range", ...bounds });
+    return undefined;
+  }
+  return value;
+}
+
+/** Integer check against a closed set: not-integer wins over not-allowed. */
+function checkAllowed(
+  field: "playersOnField",
+  value: unknown,
+  allowed: readonly number[],
+  errors: FieldError[],
+): number | undefined {
+  if (typeof value !== "number" || !Number.isInteger(value)) {
+    errors.push({ field, code: "not-integer" });
+    return undefined;
+  }
+  if (!allowed.includes(value)) {
+    errors.push({ field, code: "not-allowed", allowed });
     return undefined;
   }
   return value;
@@ -79,7 +99,7 @@ function checkSubstitutions(value: unknown, errors: FieldError[]): SubstitutionR
 /** Validates every field and returns a fresh MatchFormat, or all field errors. */
 export function validateMatchFormat(format: MatchFormat): Result<MatchFormat, FieldError[]> {
   const errors: FieldError[] = [];
-  const playersOnField = checkInt("playersOnField", format.playersOnField, FORMAT_BOUNDS.playersOnField, errors);
+  const playersOnField = checkAllowed("playersOnField", format.playersOnField, PLAYERS_ON_FIELD_OPTIONS, errors);
   const periods = checkInt("periods", format.periods, FORMAT_BOUNDS.periods, errors);
   const periodMinutes = checkInt("periodMinutes", format.periodMinutes, FORMAT_BOUNDS.periodMinutes, errors);
   const substitutions = checkSubstitutions(format.substitutions, errors);

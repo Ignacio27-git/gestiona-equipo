@@ -43,11 +43,25 @@ describe("MatchForm", () => {
     expect(screen.getByText("Si todavía no se sabe, déjala vacía y se mostrará «Hora por confirmar».")).toBeInTheDocument();
     expect(screen.getByLabelText("Jornada")).not.toBeRequired();
     expect(screen.getByLabelText("Competición")).not.toBeRequired();
-    expect(screen.getByLabelText("Jugadores en el campo")).toHaveValue("7");
     expect(screen.getByLabelText("Periodos")).toHaveValue("2");
     expect(screen.getByLabelText("Minutos por periodo")).toHaveValue("25");
     expect(screen.getByRole("button", { name: "Añadir partido" })).toHaveAttribute("type", "submit");
     expect(screen.queryByRole("button", { name: "Archivar partido" })).toBeNull();
+  });
+
+  it("has no players-on-field control: the team decides it", () => {
+    const { container, unmount } = render(<MatchForm team={TEAM} />);
+
+    expect(screen.queryByLabelText("Jugadores en el campo")).toBeNull();
+    expect(screen.queryByRole("group", { name: "Jugadores en el campo" })).toBeNull();
+    expect(container.querySelector('[name="playersOnField"]')).toBeNull();
+    expect(screen.queryByRole("radio", { name: /Fútbol/ })).toBeNull();
+    expect(screen.getByLabelText("Periodos")).toHaveValue("2");
+    expect(screen.getByLabelText("Minutos por periodo")).toHaveValue("25");
+    unmount();
+
+    render(<MatchForm team={TEAM} match={MATCH} />);
+    expect(screen.queryByLabelText("Jugadores en el campo")).toBeNull();
   });
 
   it("preselects the only active kit of the team, and lets the coach clear it (S3.1)", () => {

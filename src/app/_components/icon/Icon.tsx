@@ -1,4 +1,4 @@
-export type IconName = "ball" | "swap" | "pause" | "play" | "x";
+export type IconName = "ball" | "swap" | "exchange" | "pause" | "play" | "x";
 
 type IconProps = {
   name: IconName;
@@ -14,6 +14,7 @@ const SHAPES: Record<IconName, React.ReactNode> = {
     </>
   ),
   swap: <path d="M7 4v14M3 14l4 4 4-4M17 20V6M13 10l4-4 4 4" />,
+  exchange: <path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" />,
   pause: <path d="M8 5v14M16 5v14" />,
   play: <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" />,
   x: <path d="M6 6l12 12M18 6L6 18" />,

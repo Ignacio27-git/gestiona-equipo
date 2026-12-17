@@ -24,6 +24,19 @@ describe("parseFormatForm", () => {
     });
   });
 
+  it.each([["8", 8], ["11", 11]])("reads the radio value %s as the whole number %i", (value, expected) => {
+    const parsed = parseFormatForm(form({ ...BASE, playersOnField: value }));
+    expect((parsed.format as { playersOnField: number }).playersOnField).toBe(expected);
+  });
+
+  it("passes a tampered 9 on so the domain refuses it, and turns a missing choice into NaN", () => {
+    const tampered = parseFormatForm(form({ ...BASE, playersOnField: "9" }));
+    expect((tampered.format as { playersOnField: number }).playersOnField).toBe(9);
+
+    const missing = parseFormatForm(form({ ...BASE, playersOnField: "" }));
+    expect(Number.isNaN((missing.format as { playersOnField: number }).playersOnField)).toBe(true);
+  });
+
   it("reads the maximum only for a limited rule and ignores it for the other two", () => {
     const limited = parseFormatForm(form({ ...BASE, limit: "limited", limitMax: "5" }));
     expect((limited.format as { substitutions: unknown }).substitutions).toEqual({ reentry: false, maxSubstitutions: { kind: "limited", max: 5 } });

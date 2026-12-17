@@ -1,7 +1,12 @@
 import { DeltaBadge } from "@/app/_components/delta-badge/DeltaBadge";
 
+/** «out» is the lineup editor's «No viene» list; only the editor renders it. */
+type Place = "pitch" | "bench" | "out";
+
+const PLACE_LABEL: Record<Place, string> = { pitch: "en el campo", bench: "en el banquillo", out: "no viene" };
+
 type MagnetProps = {
-  place: "pitch" | "bench";
+  place: Place;
   /** Shirt number of the match's kit; null when the player has none (shown as a dash). */
   number: number | null;
   /** Lets a pointer drag find the magnet under the pointer (`data-player-id`). */
@@ -13,7 +18,15 @@ type MagnetProps = {
   delta: number;
   owed: boolean;
   goalkeeper: boolean;
+  /** Extra word for the spoken label only, e.g. «invitado». */
+  note?: string;
   selected?: boolean;
+  /** Before kickoff nothing has been played: no minutes, no delta badge, and neither in the spoken label. */
+  bare?: boolean;
+  /** Crowded pitch (F11): the stylesheet shrinks the magnet to a 44 px disc while the pitch is narrow. */
+  dense?: boolean;
+  /** Possible swap partner while another pitch magnet is selected (pulses; motion only). */
+  candidate?: boolean;
   onPress?: () => void;
 };
 
@@ -24,15 +37,15 @@ function describeDelta(delta: number): string {
 }
 
 /** Player magnet. The ring colour is a supporting cue: the dorsal, the label and the «PT» mark carry the role. */
-export function Magnet({ place, playerId, number, name, minutes, delta, owed, goalkeeper, selected, onPress }: MagnetProps) {
+export function Magnet({ place, playerId, number, name, minutes, delta, owed, goalkeeper, note, selected, bare, dense, candidate, onPress }: MagnetProps) {
   const label = [
     name,
     number === null ? "sin dorsal" : `dorsal ${number}`,
-    `${minutes} minutos`,
-    describeDelta(delta),
-    ...(owed ? ["necesita minutos"] : []),
+    ...(bare ? [] : [`${minutes} minutos`, describeDelta(delta)]),
+    ...(owed && !bare ? ["necesita minutos"] : []),
     ...(goalkeeper ? ["portero"] : []),
-    place === "pitch" ? "en el campo" : "en el banquillo",
+    ...(note ? [note] : []),
+    PLACE_LABEL[place],
   ].join(", ");
 
   return (
@@ -43,19 +56,23 @@ export function Magnet({ place, playerId, number, name, minutes, delta, owed, go
       data-player-id={playerId}
       data-owed={owed ? "" : undefined}
       data-gk={goalkeeper ? "" : undefined}
+      data-density={dense ? "dense" : undefined}
+      data-candidate={candidate ? "" : undefined}
       aria-pressed={Boolean(selected)}
       aria-label={label}
       onClick={onPress}
     >
       <span className="magnet-disc">
         <span className="type-magnet-number">{number ?? "–"}</span>
-        <span className="type-magnet-minutes">{`${minutes}'`}</span>
+        {bare ? null : <span className="magnet-minutes type-magnet-minutes">{`${minutes}'`}</span>}
       </span>
       <span className="magnet-name type-name">{name}</span>
       {goalkeeper ? <span className="magnet-pt">PT</span> : null}
-      <span className="magnet-delta">
-        <DeltaBadge delta={delta} owed={owed} />
-      </span>
+      {bare ? null : (
+        <span className="magnet-delta">
+          <DeltaBadge delta={delta} owed={owed} />
+        </span>
+      )}
     </button>
   );
 }

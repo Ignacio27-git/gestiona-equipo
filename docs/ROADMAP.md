@@ -381,10 +381,10 @@ El detalle de cada paso, con su Revisar y su prompt de arranque, está en
 - [x] **D.1 · Dirección visual.** Personalidad, referencias, tipografía y color. Elegida «Pizarra táctica» (D-29).
 - [x] **D.2 · Sistema de diseño.** Tokens, componentes base, tema claro y oscuro y muestrario `/muestrario`. Sistema de diseño cerrado (D-30).
 - [x] **D.3 · Paleta deportiva.** Paleta «Estadio» en el PR `-closeout` de la Fase 1 (D-42).
-- [ ] **D.4 · Campo por formación.** Imanes en los huecos de la formación, selector de formación e intercambio de posiciones (D-43).
+- [x] **D.4 · Campo por formación.** Imanes en los huecos de la formación, selector de formación e intercambio de posiciones, en componentes y muestrario (D-43, D-44).
 
 D.1 y D.2 tienen que estar terminados antes de la primera interfaz (paso 1.6). D.4 tiene que
-estar terminado antes de la interfaz del paso 2.2.
+estar terminado antes de la interfaz del paso 2.3.
 
 ---
 
@@ -409,7 +409,7 @@ El PR `-closeout` de la Fase 1 lleva también la planificación de la nueva Fase
 **Cambio SDD.** `team-domain`
 
 **Entregables.**
-- Formato (jugadores en el campo, periodos, duración) con sugerencias F7, F8 y F11, validado con límites (1–11 jugadores, 1–4 periodos, 1–60 minutos).
+- Formato (jugadores en el campo, periodos, duración) con sugerencias F7, F8 y F11, validado con límites (1–11 jugadores, 1–4 periodos, 1–60 minutos; los jugadores en el campo pasan a ser solo 7, 8 u 11 en el paso 2.2).
 - Reglas de cambios (reentrada, máximo) con sus valores por defecto; el límite puede ser ilimitado, un máximo o «sin fijar».
 - Equipo con nombre (máximo 60 caracteres) y formato explícito, sin formato por defecto; renombrar y cambiar el formato devuelven un equipo nuevo.
 - `resolveMatchFormat`: instantánea del formato de un partido (formato del equipo más cambios puntuales) para que el paso 1.7 la guarde.
@@ -940,9 +940,9 @@ hacer un cambio (D-43). Los minutos y el marcador no cambian: siguen derivándos
 (D-11).
 
 El paso D.4 de `docs/DESIGN-ROADMAP.md` (campo por formación) se hace en esta rama, después del
-2.1 y antes de la interfaz del 2.2, como D.1 y D.2 antes del paso 1.6.
+2.1 y antes de la interfaz del 2.3, como D.1 y D.2 antes del paso 1.6.
 
-## [ ] 2.1 · Formaciones
+## [x] 2.1 · Formaciones
 
 **Objetivo.** Catálogo de formaciones predefinidas por formato en el dominio puro (D-04, D-43).
 
@@ -982,11 +982,76 @@ Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
 ```
 
-**Notas:**
+**Notas:** 2026-12-15 · Implementado en `feature-2-tactics` (cambio SDD `formations`, un único PR con `size:exception`).
+- Construido: `src/domain/formation/` (TypeScript puro, D-04) con `formation.ts` (`Formation`, `FormationSlot`, `validateFormation`), `catalog.ts` (`FORMATIONS`, `formationsFor`, `defaultFormationFor`), `suggest.ts` (`suggestedSlots`) y `index.ts` como entrada pública. `FieldPath` gana `slots`, `slots.id`, `slots.role`, `slots.x` y `slots.y`, sin códigos de error nuevos.
+- Catálogo (17 formaciones, en este orden; la primera de cada formato es la inicial, sin campo extra): F7 3-2-1, 2-3-1, 3-1-2, 2-2-2; F8 3-3-1, 3-2-2, 2-3-2, 3-1-3; F11 4-4-2, 4-3-3, 4-2-3-1, 3-5-2, 3-6-1, 3-4-3, 5-3-2, 5-4-1, 5-2-3.
+- Los identificadores son estables y solo se añaden: la formación es `f{jugadores}-{líneas}` (por ejemplo `f7-3-2-1`) y el hueco, `gk` y `def-N`, `mid-N`, `fwd-N` numerados desde 1 de izquierda a derecha (en el 4-2-3-1, `mid-1` y `mid-2` son la banda baja y `mid-3` a `mid-5`, la alta). El paso siguiente que guarde formaciones persistirá el par (formación, hueco). Un test con la lista literal de ids falla si se renombra o quita alguno.
+- Las coordenadas (`x` e `y` en [0, 1], `y = 1` es la portería propia) no forman parte del contrato estable: D.4 puede ajustarlas.
+- El 4-2-3-1 tiene **5 centrocampistas** (2 + 3 en dos bandas de `y`), 4 defensas y 1 delantero: la propuesta decía «seis jugadores en el medio», lo que no cuadra con 10 jugadores de campo.
+- `suggestedSlots` nunca rechaza: la posición del jugador (D-08) solo ordena la sugerencia; si no queda hueco libre de su rol devuelve todos los libres, y solo es vacío si no queda ninguno.
+- Tamaño: unas 760 líneas con los documentos (la previsión era de 750 a 1.000), en un solo PR con un commit por unidad de trabajo; se pidió `size:exception` por precaución, autorizada de antemano en «Cómo trabajamos» y anotada en el registro de desviaciones.
+- Documentos actualizados: `docs/ROADMAP.md` (estas Notas, el paso nuevo 2.2 y la renumeración), `docs/DESIGN-ROADMAP.md` (referencias vivas de D.4), `docs/DECISIONS.md` (nota en D-43) y `docs/ARCHITECTURE.md` (mapa de carpetas y sección «Formaciones»).
+- Verificación final (2026-12-15, `sdd-verify` sobre `formations`): PASS con avisos, sin críticos; `pnpm lint` y `pnpm typecheck` limpios, `pnpm test` 2773 en verde.
+- Avisos: evidencia RED→GREEN en prosa y RED de «módulo no encontrado» en las unidades 2–4.
+- Cambio SDD `formations` archivado el 2026-12-15.
 
 ---
 
-## [ ] 2.2 · Formación en la alineación
+## [x] 2.2 · Formato de partido: 7, 8 u 11 jugadores
+
+**Objetivo.** Limitar los jugadores en el campo del formato del equipo y del partido a 7, 8 u 11, los tres que tienen formaciones (D-43), y enmendar D-09.
+
+**Cambio SDD.** `match-format-limits`
+
+**Entregables.**
+- `validateMatchFormat` solo acepta 7, 8 u 11 jugadores en el campo (hoy admite de 1 a 11, `FORMAT_BOUNDS`); el resto se rechaza con un error de campo y sin lanzar.
+- Los presets F7, F8 y F11 no cambian; el formato de un partido se sigue congelando con `resolveMatchFormat` (D-31, D-37).
+- El formulario del equipo ofrece solo esas tres opciones (tres botones de opción) para los jugadores en el campo; el formulario del partido ya no ofrece ese campo y el partido toma siempre el número del equipo (periodos y minutos por periodo siguen siendo modificables por partido).
+- Qué pasa con un equipo o un partido ya guardado con otro número de jugadores: se decidió con el usuario el 2026-12-15 (lectura estricta, sin migración ni restricción en la base de datos).
+- Enmienda de D-09 en `docs/DECISIONS.md`: los jugadores en el campo ya no son libres, y los valores predefinidos dejan de ser solo sugerencias para ese campo.
+- TypeScript puro en el dominio (D-04), con Strict TDD. Los minutos y el marcador no cambian.
+
+**Depende de.** 1.1, 2.1.
+
+**Revisar.**
+- Ejecutar `pnpm test` y ver en verde los tests del formato con 7, 8 y 11 y con valores rechazados (por ejemplo 6, 9 y 12).
+- En el móvil, abrir el formulario del equipo y comprobar que solo ofrece 7, 8 u 11 jugadores en el campo.
+- Abrir un partido ya guardado y comprobar que se ve y se calcula como antes.
+- Abrir el formulario del partido y comprobar que ya no ofrece los jugadores en el campo.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new match-format-limits
+Paso 2.2 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md, D-09 y
+D-43 de docs/DECISIONS.md.
+Trabaja en la rama de la Fase 2: feature-2-tactics.
+Objetivo: limitar los jugadores en el campo del formato del equipo y del partido a 7, 8 u 11 (D-43)
+y enmendar D-09.
+Entregables: validateMatchFormat solo acepta 7, 8 u 11 jugadores en el campo y rechaza el resto con
+un error de campo; los presets y resolveMatchFormat no cambian (D-31, D-37); el formulario del
+equipo ofrece solo esas tres opciones y el del partido ya no ofrece el campo (el partido toma el
+número del equipo); enmienda de D-09 en docs/DECISIONS.md. Los minutos y el marcador no cambian.
+TypeScript puro en el dominio (D-04); Strict TDD.
+Antes de la propuesta, pregúntame qué hacer con un equipo o un partido ya guardado con otro número
+de jugadores: es una decisión de producto abierta y no la decides tú.
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:** 2026-12-15 · Implementado en `feature-2-tactics` (cambio SDD `match-format-limits`, un único PR con un commit por unidad de trabajo). Enmienda de D-09 y notas en D-31 y D-37.
+- Decisiones del usuario (2026-12-15): lectura y escritura estrictas (solo 7, 8 u 11); sin migración y sin restricción `CHECK` en la base de datos (una fila guardada con otro número falla al leerse como cualquier formato guardado inválido); en el formulario del equipo, tres botones de opción («Fútbol 7», «Fútbol 8» y «Fútbol 11») que solo cambian los jugadores en el campo; el formulario del partido pierde el campo y no muestra una línea de solo lectura con el número del equipo; `saveMatch` ignora en silencio un `playersOnField` enviado a mano en lugar de rechazarlo.
+- Construido: `FieldError` gana el código `not-allowed` y el campo opcional `allowed`; `PLAYERS_ON_FIELD_OPTIONS` (`[7, 8, 11]`) sustituye a `FORMAT_BOUNDS.playersOnField` y se reexporta por `@/domain/team` y `@/application/team/presentation`; un valor entero fuera del conjunto da `not-allowed` y uno no entero sigue dando `not-integer`. `playersOnFieldLabel` y `playersOnFieldOptions` en `format-options.ts`; mensaje «Jugadores en el campo: elige 7, 8 u 11.»; `MatchForm`, `parseMatchForm` y `saveMatch` dejan de leer `playersOnField` (el número sale del equipo al crear y de la instantánea del partido al editar). Un test del catálogo de formaciones comprueba que sus tamaños coinciden con `PLAYERS_ON_FIELD_OPTIONS`.
+- `resolveMatchFormat`, los presets, los minutos y el marcador no cambian (solo se ajustaron expectativas de tests que usaban 12 o 40 jugadores).
+- Documentos actualizados: `docs/DECISIONS.md` (enmienda de D-09 y notas en D-31, D-37 y D-43), `docs/ROADMAP.md` (estas Notas, los entregables y el prompt de arranque del paso, y la mención de los límites en el paso 1.1), `docs/ARCHITECTURE.md` (mapa de carpetas) y `docs/DESIGN-ROADMAP.md` (descripción de `MatchForm`).
+- Verificación (2026-12-15, apply): `pnpm lint` y `pnpm typecheck` limpios, `pnpm test` 2812 en verde y `pnpm test:e2e` 92 en verde. Comprobación visual con el MCP de Playwright contra el Supabase local (360, 390 y 768 px): el formulario del equipo muestra el grupo «Jugadores en el campo» con tres botones de opción de 56 px, sin desbordamiento horizontal, que se recorren con las flechas del teclado; el formulario del partido ya no tiene el campo (en «Formato de este partido» solo quedan periodos y minutos).
+- Verificación final (2026-12-15, `sdd-verify` sobre `match-format-limits` en `bc38e55`): PASS sin avisos; 7 de 7 requisitos y 31 de 31 escenarios; `pnpm test` 2812 en verde y `pnpm test:e2e` 92 en verde.
+- Avisos: ninguno bloqueante. Dos sugerencias no bloqueantes: (1) el test de `save-match` etiquetado como MFL-R7.S3 («ignora el override en edición / valor manipulado no válido») es solo un subcaso del escenario S3 de la especificación («override igual al del equipo»); conviene renombrarlo para la trazabilidad. (2) El texto histórico «1–11» se mantiene en D-31 (`docs/DECISIONS.md`, línea 326) y en el paso 1.1 (`docs/ROADMAP.md`, línea 412), ambos con notas de enmienda; puede reescribirse la próxima vez que se editen esos documentos.
+- Cambio SDD `match-format-limits` archivado el 2026-12-15.
+
+---
+
+## [x] 2.3 · Formación en la alineación
 
 **Objetivo.** Elegir la formación al poner la alineación y colocar a cada titular en un hueco.
 
@@ -994,11 +1059,13 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 **Entregables.**
 - El evento `lineup-set` gana la formación y el hueco de cada titular. Los eventos solo se añaden (D-11): una alineación guardada sin formación se sigue leyendo y mostrando como hoy (compatible hacia atrás, sin reescribir eventos).
-- Editor de alineación con selector de formación (solo las del formato congelado del partido, D-37) y colocación de los titulares en los huecos, con el diseño de D.4.
-- La formación inicial queda fijada en el partido, en la línea del formato congelado (D-37); cambiarla durante el partido llega en el 2.3.
+- Editor de alineación con selector de formación (solo las del formato congelado del partido, D-37) y colocación de los titulares en los huecos, con el diseño de D.4: campo, lista del banquillo y lista de «No viene», con toques y arrastre, y cada movimiento aplicado al instante (solo «Guardar alineación» registra).
+- Los titulares no pueden ser más que los huecos del formato (enmienda de D-09), validado en el servidor con `checkAppend(log, evento, formato)`.
+- La consola en vivo muestra, antes del inicio, la formación guardada como un campo de solo lectura (alcance ampliado de D-44); una alineación antigua se ve como hoy.
+- La formación inicial queda fijada en el partido, en la línea del formato congelado (D-37); cambiarla durante el partido llega en el 2.4.
 - Los minutos y el marcador no cambian.
 
-**Depende de.** 2.1, D.4.
+**Depende de.** 2.1, 2.2, D.4.
 
 **Revisar.**
 - Abrir la alineación de un partido en el móvil, elegir una formación y colocar a los titulares; arrancar el partido y ver los imanes en sus huecos.
@@ -1009,7 +1076,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ```text
 /gentle-sdd-new lineup-formation
-Paso 2.2 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md, D-43 de
+Paso 2.3 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md, D-43 de
 docs/DECISIONS.md y las Notas de D.4 de docs/DESIGN-ROADMAP.md.
 Trabaja en la rama de la Fase 2: feature-2-tactics.
 Objetivo: elegir la formación al poner la alineación y colocar a cada titular en un hueco (D-43).
@@ -1018,16 +1085,34 @@ solo se añaden (D-11); una alineación guardada sin formación se sigue leyendo
 (compatible hacia atrás, sin reescribir eventos); editor de alineación con selector de formación
 (solo las del formato congelado del partido, D-37) y colocación de los titulares con el diseño de
 D.4; la formación inicial queda fijada en el partido. Los minutos y el marcador no cambian.
+Reutiliza los componentes de src/app/_components/formation/ (D-44) y decide el hueco libre como destino.
+Editor con campo, banquillo y «No viene» (toques y arrastre, cambios al instante); tope de titulares igual al
+número de huecos (enmienda de D-09); campo de solo lectura en la consola antes del inicio.
 Comprobación con el MCP de Playwright en claro y oscuro, a 390 y 1440 px.
 Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
 ```
 
 **Notas:**
+- Lo que hereda de D.4 (2026-12-15, cambio `formation-pitch`, D-44; ver las Notas de D.4 en `docs/DESIGN-ROADMAP.md`). Los componentes están hechos y probados, pero **sin cablear**: `FormationPitch`, `FormationSelect` y `SwapBar` en `src/app/_components/formation/`, el reductor de selección `pitch-selection.ts` y la disposición `pitch-layout.ts` (densidad, roles y colocación en el campo estrecho). Solo se usan en `/muestrario` (`FormationDemo`).
+- El hook `use-magnet-drag` es compartido (`src/app/_components/magnet/`) y admite la regla opcional `accepts`; la alineación puede reutilizarlo para arrastrar entre huecos.
+- **Decisión pendiente para este paso:** el hueco libre no es hoy un destino (ni se toca ni se suelta sobre él). Este paso decide si un jugador se puede mover a un hueco libre y con qué evento.
+- El selector de formación solo ofrece las del formato congelado del partido (`formationsFor`). La demostración recoloca a los jugadores por orden de hueco al cambiar de formación; el mapeo real y su evento son de este paso y del 2.4 (D-43).
+- Tras los intercambios, el orden de tabulación (orden de los jugadores) puede diferir del orden visual del campo; conviene revisarlo con el teclado.
+- Capturas de referencia: `docs/design/evidence/d4-*.png`.
+- **Estado (2026-12-16, rama `feature-2-tactics`, cambio SDD `lineup-formation`, un solo PR con `size:exception`).** Implementado y con todas las comprobaciones en verde; cambio archivado el 2026-12-17 y paso cerrado. Decisiones del usuario antes de implementar: tope de titulares como enmienda de D-09 (con una línea de referencia en D-10), campo de solo lectura en la consola antes del inicio, editor con campo + banquillo + «No viene», movimientos al instante, toques y arrastre, y todos los convocados empiezan en «No viene» en una alineación nueva. Detalle técnico en D-44 (Nota del paso 2.3) y en `docs/ARCHITECTURE.md`.
+- **Construido.**
+  - Dominio: `lineup-set` con la pareja opcional `formationId` y `slots`; `checkAppend(log, evento, formato)`; `remapToFormation` y `findFormation`; el pliegue no cambia (minutos y marcador idénticos con o sin formación).
+  - Aplicación: `parseMatchEvent` conserva y valida la pareja (media pareja es error), `recordMatchEvent` recibe el formato y `LiveView.lineupFormation` expone la pareja (null en una alineación antigua).
+  - Interfaz: el hueco libre y las listas como destinos de `pitch-selection` y `use-magnet-drag` (opcionales, sin cambio del 1.8 por defecto); `Magnet` con lugar «No viene» y sin minutos antes del inicio; editor `LineupEditor` sobre el modelo puro `lineup-board`; campo de solo lectura en `LiveConsole`.
+- **Desviación corregida tras la primera pasada.** El editor rechazaba soltar un jugador de «No viene» sobre un hueco ocupado; el requisito pedía colocarlo y mandar al ocupante al banquillo. Corregido, con toque y con arrastre (`9a9f568`).
+- **Revisión visual (2026-12-16).** El MCP de Playwright no estaba disponible para el agente de esta fase; se hizo con Playwright directo y una prueba temporal, no versionada, sobre la compilación de producción y datos de prueba que se borraron: editor y consola con formación, en claro y oscuro, a 390 y 1440 px, sin desbordamiento horizontal y con todos los objetivos de 44 × 44 px o más. Encontró dos defectos que se corrigieron: los imanes del editor mostraban «0'» e «en su reparto» antes del inicio (ahora no llevan minutos ni diferencia, ni en la etiqueta hablada) y «Cancelar» de la barra «Colocar a …» se salía de su botón a 390 px (ahora ocupa su propia fila). Capturas en `docs/design/evidence/` (`lineup-new-*`, `lineup-full-selected-*` y `console-pitch-*`, con el ancho y el tema).
+- **Revisión con el MCP de Playwright (2026-12-17).** El orquestador repitió la pasada con el MCP sobre `pnpm dev` contra la pila local de Supabase, con un equipo de F7 sembrado y borrado después: en el editor de alineación probó «Convocar», la colocación de banquillo a hueco libre con dos toques y la barra «Colocar a …»; en la consola, el campo con la formación guardada y el arrastre previo al inicio (banquillo sobre campo abre «Sale · Entra», como en 1.8). En claro y oscuro, a 390 y 1440 px, sin desbordamiento horizontal ni etiquetas recortadas, y sin defectos nuevos. Capturas `docs/design/evidence/mcp-lineup-*` y `mcp-console-*`. Queda para el 2.4: antes del inicio, ese arrastre muestra el aviso «El jugador que sale no estaba en el campo», que ya existía en 1.8 (este paso no toca el pliegue ni los avisos).
+- **Para revisar a mano.** Antes del inicio, la consola (también con formación) conserva el arrastre del paso 1.8 entre banquillo y campo, sin gesto de toque ni de intercambio. Sigue mostrando «0'» en el banquillo y la tabla (igual que en el paso 1.8), pero el campo de solo lectura sí lleva los minutos del imán; conviene decidir si en el 2.4 se unifica.
 
 ---
 
-## [ ] 2.3 · Táctica en directo
+## [x] 2.4 · Táctica en directo
 
 **Objetivo.** Cambiar la formación durante el partido e intercambiar la posición de dos jugadores
 del campo sin hacer un cambio.
@@ -1041,8 +1126,10 @@ del campo sin hacer un cambio.
 - Pruebas que demuestran que los minutos y el marcador no cambian con estos eventos.
 - Forma segura sin conexión (D-12): id generado por quien crea el evento y reintento idempotente. Funciona con el flujo en vivo actual y servirá al almacén local de la Fase 4.
 - Gestos de D.4: el intercambio no se confunde con el cambio con el banquillo.
+- Mover a un jugador del campo a un hueco libre (decisión pendiente del 2.3, decidida con el usuario aquí): evento propio, anulable, aplicado al instante.
+- Corregir el aviso falso antes del inicio: al preparar un cambio arrastrando un imán del banquillo sobre uno del campo, la barra muestra «El jugador que sale no estaba en el campo» aunque esté en la alineación, porque antes del primer periodo el cálculo de quién está en el campo da un campo vacío (comportamiento heredado del paso 1.8, visto en la revisión del 2.3). Antes del inicio, el jugador que sale debe contar como en el campo si es titular de la alineación guardada.
 
-**Depende de.** 2.2.
+**Depende de.** 2.3.
 
 **Revisar.**
 - En un partido en vivo, cambiar la formación y comprobar que los imanes se recolocan y los minutos no cambian.
@@ -1053,7 +1140,7 @@ del campo sin hacer un cambio.
 
 ```text
 /gentle-sdd-new live-tactics
-Paso 2.3 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md, D-43 de
+Paso 2.4 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md, D-43 de
 docs/DECISIONS.md y las Notas de D.4 de docs/DESIGN-ROADMAP.md.
 Trabaja en la rama de la Fase 2: feature-2-tactics.
 Objetivo: cambiar la formación durante el partido e intercambiar la posición de dos jugadores del
@@ -1063,12 +1150,37 @@ jugadores del campo, que solo se añaden (D-11) y se pueden anular como las dem�
 (paso 1.9); en un cambio, el suplente que entra ocupa el hueco del que sale; pruebas que demuestran
 que los minutos y el marcador no cambian; forma segura sin conexión (D-12: id del creador, reintento
 idempotente) dentro del flujo en vivo actual; gestos de D.4, con el intercambio distinto del cambio
-con el banquillo. Comprobación con el MCP de Playwright en claro y oscuro, a 390 y 1440 px.
+con el banquillo (D-44), cambiando el hábito del paso 1.8 de volver a elegir «sale» tocando otro
+imán del campo; mover a un jugador del campo a un hueco libre con un evento propio; corregir el aviso falso «El jugador que sale no estaba en el campo» al preparar
+un cambio antes del inicio (heredado del paso 1.8: antes del inicio, el que sale cuenta como en el
+campo si es titular de la alineación guardada). Comprobación con el MCP de Playwright en claro y
+oscuro, a 390 y 1440 px.
 Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
 ```
 
 **Notas:**
+- Lo que hereda de D.4 (2026-12-15, D-44). Gesto de intercambio listo en componentes: `SwapBar`, el reductor `pitch-selection.ts` (selección única sin barra, intercambio, sustitución y reinicio con el tercer toque) y el hook compartido `use-magnet-drag` con `accepts` para arrastrar de campo a campo. Falta cablearlos en `LiveConsole` con los eventos reales.
+- **Cambio de hábito del paso 1.8 que se cablea aquí:** hoy, con un imán del banquillo seleccionado, tocar otro imán del campo vuelve a elegir quién sale. Con D-44, dos toques sobre imanes del campo preparan un intercambio y un toque del banquillo sobre un jugador ya elegido forma la sustitución «Sale B · Entra …». Hay que reescribir las pruebas de la consola (unitarias y e2e) que dependían del hábito anterior.
+- Cambio de formación: la demostración recoloca por orden de hueco solo como demostración. El mapeo real de jugadores a huecos y los eventos de cambio de formación y de intercambio (anulables, D-11, D-39, D-43) se definen aquí.
+- Tras los intercambios, el orden de tabulación puede diferir del orden visual del campo; revisarlo con el teclado (el camino de teclado es el de los dos toques, y Escape cancela y devuelve el foco).
+- Nunca dos barras a la vez (intercambio o sustitución); una sola selección en el campo no muestra barra.
+- **Estado (2026-12-17, rama `feature-2-tactics`, cambio SDD `live-tactics`, un solo PR con `size:exception`).** Implementado; el paso se marca `[x]` solo al archivar el cambio SDD (ver «Estados»).
+- Comprobación completa (2026-12-17, tras `26539d6`): `pnpm lint` y `pnpm typecheck` limpios; `pnpm test`, 3233 pruebas en 247 archivos; `pnpm test:e2e`, 152 pruebas; `pnpm build` correcto. `pnpm test:integration` contra la pila local, 28 pruebas en 3 archivos.
+- **Commits.** `bbb9c30` (dominio), `0822274` (aplicación), `2cc9a72` (consola), `82f1b3a` (e2e) y `26539d6` (corrección: la indicación para lectores de pantalla del campo menciona el movimiento a un hueco libre, hallada en la pasada visual).
+- **Decisiones del usuario antes de implementar (D-43, D-44; detalle en la Nota del paso 2.4 de `docs/DECISIONS.md`).** El intercambio vale para dos jugadores cualesquiera del campo, portero incluido (el rol del hueco es una sugerencia). El movimiento a un hueco libre entra en el alcance (decisión del 2.3 que quedaba abierta) y se registra al instante, sin barra de confirmación. Un cambio antes del inicio edita la lista de titulares efectiva y no cuenta para el límite de cambios. Los eventos tácticos aparecen solo en la lista de correcciones, no en el feed en vivo.
+- **Construido.**
+  - Dominio: tres eventos nuevos, anulables y corregibles, `formation-changed` (`formationId`, `slots`), `positions-swapped` (`firstPlayerId`, `secondPlayerId`) y `player-moved` (`playerId`, `slotId`); `MATCH_EVENT_TYPES` como lista única de tipos; `checkAppend` valida formación del formato, huecos, ids duplicados y que el partido haya empezado; `src/domain/match/slots.ts` deriva la disposición de huecos en la segunda pasada del pliegue; `remapLayout` en `src/domain/formation/remap.ts` (compartido con el editor de la alineación); el pliegue devuelve la disposición y los titulares efectivos. Los eventos tácticos nunca avanzan el reloj: los minutos y el marcador son idénticos con o sin ellos. Un evento táctico que no encaja (por ejemplo, tras anular un movimiento previo) se ignora con el aviso `tactic-ignored` y su motivo, sin lanzar.
+  - Cambio antes del inicio: ya no genera «El jugador que sale no estaba en el campo»; edita los titulares efectivos, sin tramo ni jugador en el campo.
+  - Aplicación: `parseMatchEvent` con los tres tipos derivados de `MATCH_EVENT_TYPES`, lista de permitidos y participantes, y la proyección de la consola (`view.formation`, `LiveRosterEntry.position`, etiquetas de la lista de correcciones); el informe y el PDF no cambian.
+  - Consola: `pitchSelection` sustituye al borrador de cambio (se elimina `substitution-draft.ts`); dos toques o arrastre entre imanes del campo preparan el intercambio con `SwapBar`; el cambio con el banquillo conserva `SubstitutionBar` y el hueco; el selector de formación (solo las del formato) muestra una vista previa y `FormationChangeBar` confirma; el movimiento a un hueco libre es inmediato; antes del inicio, el campo es de solo lectura con «0'» en los imanes y el arrastre del 1.8; una alineación antigua sin formación se ve con una formación derivada y se materializa con dos eventos al cambiarla; correcciones con las etiquetas «Intercambio», «Formación» y «Cambio de puesto», anulables y recuperables.
+- **Cambio de hábito del 1.8.** Con un imán del campo elegido, tocar otro del campo ya no vuelve a elegir quién sale: prepara un intercambio. Se reescribieron las pruebas unitarias y e2e afectadas (S28 y S33 de la consola y `live-match.spec.ts`).
+- **Pruebas.** Strict TDD: ciclo rojo-verde por unidad en el informe de aplicación del cambio SDD (solo en Engram). Tras la unidad 3: 3.232 tests de Vitest en 247 archivos; `live-tactics.spec.ts` nuevo con 11 pruebas e2e y el resto de e2e en verde salvo `auth.spec.ts`, que fallaba por el equipo local «MCP F7» (ver «Entorno local»). Las pruebas de integración de Supabase del almacén no se ejecutaron en la unidad 2 (necesitan Docker).
+- **Revisión visual con el MCP de Playwright (2026-12-17, orquestador).** Sobre `pnpm dev` contra la pila local de Supabase (hay que exportar `SUPABASE_URL`, la clave publicable y la secreta desde `supabase status`, porque `.env.local` apunta a otro entorno), a 390 y 1440 px, en claro y oscuro: consola en pausa, intercambio con dos toques y `SwapBar`, vista previa de formación con `FormationChangeBar` y su confirmación, movimiento a un hueco libre (partido en pausa con 6 titulares), lista de correcciones con los botones de anular y campo antes del inicio (solo lectura, imanes con «0'», sin selector de formación). Sin desbordamiento horizontal, con márgenes de 16 px, tema oscuro correcto, foco en el encabezado «En el campo» tras confirmar y anuncios («Intercambio hecho: Mario ↔ Diego.», «Formación cambiada a 2-3-1.», «Elena pasa a delantero.»). Consola limpia salvo el 404 habitual de `/favicon.ico`. Un defecto, corregido en `26539d6`: la indicación para lectores de pantalla no mencionaba el movimiento a un hueco libre. Capturas `docs/design/evidence/mcp-tactics-*` (ocho archivos). Detalle en `docs/DESIGN-ROADMAP.md`.
+- **Entorno local.** Un equipo local sobrante, «MCP F7», de una pasada visual anterior, hacía fallar `auth.spec.ts`; se borró de la pila local, con su permiso, junto con los datos ficticios de esa pasada.
+- **Reversión.** Una vez guardados eventos tácticos, volver a código anterior al 2.4 exige purgar antes los tres tipos con SQL de operador (ver el registro de desviaciones); a partir del 2.4, un tipo desconocido avisa con `unknown-event-ignored` en lugar de romper el pliegue.
+- **Para revisar a mano.** Antes de fusionar, comprobar con SQL si hay partidos guardados con un cambio antes del inicio: ahora se pliegan a minutos corregidos (desviación aceptada, ver el registro). Los huecos libres se dibujan como botones desde el inicio siempre que haya alguno libre (un arrastre los necesita como destino), no solo con un jugador del campo levantado; un toque sobre ellos no hace nada sin un jugador levantado.
+- **Archivo (2026-12-17).** Cambio SDD `live-tactics` archivado con verificación PASS (0 críticos); informe de archivo en Engram, `sdd/live-tactics/archive-report`.
 
 ---
 
@@ -1459,3 +1571,16 @@ completa, incluidos Revisar y Prompt de arranque.
 | 2026-12-15 | D.3 | El paso D.3 (paleta deportiva) se completa dentro del PR `-closeout` de la Fase 1, con un cambio de tamaño superior al presupuesto de revisión (excepción autorizada de antemano). Ver las Notas de D.3 y el registro de `docs/DESIGN-ROADMAP.md`. | La paleta «Estadio» (D-42) sustituye los colores de D.1/D.2; la Fase 1 queda lista para cerrarse. |
 | 2026-12-15 | 1.11 | El apaño de `docs/BACKUPS.md` §8a (exportar `SUPABASE_PROJECT_ID=gestiona-equipo`) se sustituye por la causa: una línea `SUPABASE_PROJECT_ID` con la referencia del proyecto alojado en `.env.local`. El CLI lee los `.env*` del proyecto y esa variable sobrescribe el `project_id` local de `supabase/config.toml`, así que `supabase status` (y `scripts/local-supabase-env.ts`, y con él la preparación del e2e) buscaba contenedores con otro nombre. Se borró la línea y se corrigió §8a. | No era un `supabase link` (no hay `supabase/.temp/project-ref`). La referencia alojada solo se usa con `--project-ref`, como hace `migrations.yml`. |
 | 2026-12-15 | Fases 2–5 | Se inserta la Fase 2 «Táctica en el campo» (rama `feature-2-tactics`, pasos 2.1 Formaciones, 2.2 Formación en la alineación y 2.3 Táctica en directo) tras la Fase 1, con el paso D.4 (campo por formación) en `docs/DESIGN-ROADMAP.md`. Las fases siguientes se renumeran: el importador de la RFAF pasa a Fase 3 (pasos 3.1–3.3, rama `feature-3-rfaf-importer`), sin conexión y PWA a Fase 4 (4.1–4.3, `feature-4-offline-pwa`) y familias y estadísticas a Fase 5 (5.1–5.2, `feature-5-families-stats`). Las filas fechadas de este registro, las Notas y el contenido de los pasos cerrados y las decisiones tomadas conservan la numeración antigua. | Decisión del usuario (D-43): elegir la formación al poner la alineación, cambiarla durante el partido e intercambiar posiciones sin hacer un cambio son vitales para el entrenador. La planificación viaja en el PR `-closeout` de la Fase 1. |
+| 2026-12-15 | 2.1 | El paso 2.1 se hace con `size:exception` en un solo PR con un commit por unidad de trabajo: la previsión de líneas (750 a 1.000) podía pasar del presupuesto de 800 y el resultado final queda en unas 760. | Excepción autorizada de antemano en «Cómo trabajamos» (D-01); el cambio es un módulo de dominio nuevo con muchos tests y documentos. |
+| 2026-12-15 | 2.2 | Se inserta el paso 2.2 «Formato de partido: 7, 8 u 11 jugadores» (cambio `match-format-limits`) antes de la formación en la alineación y se renumeran los pasos abiertos: la formación en la alineación pasa de 2.2 a 2.3 y la táctica en directo de 2.3 a 2.4. Las referencias vivas (títulos, «Depende de», prompts de arranque, D.4 en `docs/DESIGN-ROADMAP.md`) usan la numeración nueva; las filas fechadas, las Notas y D-43 conservan la antigua. | Decisión del usuario tomada al revisar el diseño del 2.1: solo 7, 8 y 11 jugadores tienen formaciones, así que el formato debe limitarse a esos valores (enmienda de D-09). |
+| 2026-12-16 | 2.3 | El paso 2.3 se hace con `size:exception` en un solo PR con un commit por unidad de trabajo (autorizado de antemano por la preparación por defecto de «Cómo trabajamos», D-01). Líneas reales de código y pruebas (sin documentos ni capturas): 2.260 añadidas y 220 borradas en 42 archivos (unos 60 % son pruebas), frente a la previsión de 1.470 a 1.670 y el presupuesto de revisión de 800. El registro nativo de intentos bloqueó el lote 2 en 1.609 líneas contra un tope de 1.200 y el usuario aprobó reiniciarlo. | La colocación en huecos, el tope de titulares, el editor con listas y arrastre y el campo de solo lectura forman una unidad que no se puede partir sin dejar la alineación a medias. |
+| 2026-12-16 | 2.3 | El alcance de D-44 se amplía: la consola en vivo muestra antes del inicio un campo de solo lectura con la formación guardada (D-44 dejaba la consola para el 2.4). El arrastre previo al inicio del paso 1.8 (imán del banquillo sobre uno del campo, y al revés) se conserva con formación, por decisión del usuario tras la revisión del primer lote; no hay gesto de toque ni de intercambio, que siguen siendo del 2.4 junto con el cambio en directo. | Decisión del usuario antes de proponer el cambio: ver la formación al abrir la consola sin esperar al 2.4. |
+| 2026-12-16 | 2.3 | Enmienda de D-09 con una referencia en D-10: los titulares de una alineación nueva no pueden superar los jugadores en el campo del partido (tope validado en `checkAppend`); los eventos guardados no se revalidan. | Decisión del usuario tras el diseño («ya no se pueden guardar más titulares que huecos»). |
+| 2026-12-16 | 2.3 | El primer lote del editor rechazaba soltar un jugador de «No viene» sobre un hueco ocupado, contra el requisito R-C1b; se corrigió en el lote 3 (`9a9f568`), con toque y arrastre. Además, `Magnet` gana `note` (palabra «invitado» en la etiqueta hablada, que antes llevaban los radios) y `bare` (sin minutos antes del inicio), no previstas en el diseño. | Detectado al contrastar el código con el requisito; el cambio de la etiqueta y de `bare` surgió de la revisión visual. |
+| 2026-12-16 | 2.3 | La revisión visual del agente de implementación no pudo hacerse con el MCP de Playwright (herramienta no disponible para él) y se hizo con Playwright directo, como ya ocurrió en 1.8 a 1.10. El 2026-12-17 el orquestador repitió la pasada con el MCP, sin defectos nuevos. | Ver las Notas del paso 2.3. |
+| 2026-12-17 | 2.4 | El paso 2.4 se hace con `size:exception` en un solo PR con un commit por unidad de trabajo (autorizado de antemano por la preparación por defecto de «Cómo trabajamos», D-01): unas 3.800 líneas de código y pruebas (3.542 añadidas y 287 borradas, la mayor parte pruebas, más los documentos) frente al presupuesto de revisión de 800. | Eventos, pliegue, aplicación, consola y e2e forman una unidad que no se puede partir sin dejar el directo a medias. |
+| 2026-12-17 | 2.4 | El objetivo del registro nativo de intentos (`gentle-ai`) del cambio se reinició una vez con la autorización del usuario: el tope de líneas de la unidad 1 era demasiado bajo por la instantánea de regresión del pliegue (`fold-golden`). | Incidencia de la herramienta de orquestación, sin efecto en el código. |
+| 2026-12-17 | 2.4 | Revertir a código anterior al 2.4 exige antes una purga SQL de operador de los tres tipos tácticos: `delete from match_events where event->>'type' in ('formation-changed','positions-swapped','player-moved')`; las anulaciones dirigidas a ellos pasan a `void-ignored`. Desde el 2.4, un tipo desconocido avisa con `unknown-event-ignored` en lugar de romper el pliegue. | Los eventos solo se añaden (D-11) y el código anterior no conoce los tipos nuevos; la tolerancia deja el pliegue total (D-33) ante tipos futuros. |
+| 2026-12-17 | 2.4 | Un partido guardado con un cambio antes del inicio ahora se pliega a minutos corregidos (el cambio edita los titulares efectivos y ya no genera un tramo inexistente). El usuario comprueba con SQL, antes de fusionar, si existe alguno. | Corrige el aviso falso heredado del 1.8 (entregable del paso); aceptado por el usuario (decisión 3 de la ronda posterior al diseño). |
+| 2026-12-17 | 2.4 | Los huecos libres se dibujan como botones desde el inicio siempre que haya alguno libre, no solo con un jugador del campo levantado. | Un arrastre necesita los huecos como destino antes de que haya una selección por toque; sin un jugador levantado, tocarlos no hace nada. |
+| 2026-12-17 | 2.4 | El movimiento a un hueco libre entra en el alcance del paso (evento `player-moved`, inmediato y anulable). | Decisión del usuario; el 2.3 dejó abierto si ese movimiento existía y con qué evento (D-44, Nota del 2.3). |

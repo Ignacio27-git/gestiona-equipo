@@ -1,4 +1,4 @@
-import { isVoidable, type EventId, type RecordedEvent } from "@/domain/match/events";
+import { isVoidable, MATCH_EVENT_TYPES, type EventId, type RecordedEvent } from "@/domain/match/events";
 import type { MatchWarning } from "@/domain/match/warnings";
 
 /**
@@ -19,6 +19,8 @@ export interface ResolvedLog {
   readonly events: readonly ActiveEvent[];
   readonly warnings: readonly MatchWarning[];
 }
+
+const KNOWN_TYPES: ReadonlySet<string> = new Set(MATCH_EVENT_TYPES);
 
 /** Ascending `at`, ties by ascending `sequence`; input array order is irrelevant. */
 export function canonicalOrder(log: readonly RecordedEvent[]): RecordedEvent[] {
@@ -123,12 +125,18 @@ export function activeVoidsByTarget(log: readonly RecordedEvent[]): ReadonlyMap<
  * it, so void-of-void reactivates and several voids on one target OR together.
  * Voids are applied by descending sequence: a void always targets a lower
  * sequence, so a void's own state is settled before it acts on its target.
- * Unusable voids are ignored and reported as `void-ignored` (canonical order).
+ * Unusable voids are ignored and reported as `void-ignored` (canonical order). An event of a type this code does not
+ * know (a log written by a newer version) is skipped and reported as `unknown-event-ignored`, so the fold never meets it.
  */
 export function resolveVoids(log: readonly RecordedEvent[]): ResolvedLog {
-  const { ordered, warnings, voidedBy } = settleVoids(log);
+  const { ordered, warnings: voidWarnings, voidedBy } = settleVoids(log);
+  const warnings: MatchWarning[] = [...voidWarnings];
   const events: ActiveEvent[] = [];
   for (const event of ordered) {
+    if (!KNOWN_TYPES.has(event.type)) {
+      warnings.push({ code: "unknown-event-ignored", eventId: event.id });
+      continue;
+    }
     if (event.type === "void") continue;
     if (!voidedBy.has(event.id)) events.push(event);
     else if (event.type === "period-ended") {

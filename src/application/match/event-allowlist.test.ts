@@ -172,3 +172,35 @@ describe("undoablePeriodEnd", () => {
     expect(undoablePeriodEnd(log(lineup, start1, end1, voidOf("v", "pe1"), end2))).toBe("pe2");
   });
 });
+
+describe("tactical events (R-A2, R-A3)", () => {
+  const formation: MatchEvent = { id: "fc", at: 12, type: "formation-changed", formationId: "f7-2-3-1", slots: [{ slotId: "gk", playerId: "a" }] };
+  const swap: MatchEvent = { id: "sw", at: 13, type: "positions-swapped", firstPlayerId: "a", secondPlayerId: "b" };
+  const move: MatchEvent = { id: "mv", at: 14, type: "player-moved", playerId: "a", slotId: "def-1" };
+
+  it.each([formation, swap, move])("admits $type while the match runs and after it ended (S4)", (event) => {
+    expect(checkAllowed(log(lineup, start1), event)).toEqual({ ok: true, value: event });
+    expect(checkAllowed(log(lineup, start1, end1, start2, end2), event)).toEqual({ ok: true, value: event });
+  });
+
+  it("leaves the kickoff timing to checkAppend, so the allowlist admits it before kickoff too (S5)", () => {
+    expect(checkAllowed(log(lineup), swap)).toEqual({ ok: true, value: swap });
+  });
+
+  it("admits the void of a tactical event and the restore of that void", () => {
+    const stored = log(lineup, start1, formation, swap, move);
+    for (const target of ["fc", "sw", "mv"]) expect(checkAllowed(stored, voidOf(`v-${target}`, target)).ok).toBe(true);
+    const voided = log(lineup, start1, swap, voidOf("v1", "sw"));
+    expect(checkAllowed(voided, voidOf("v2", "v1")).ok).toBe(true);
+    expect(checkAllowed(voided, voidOf("v3", "sw")).ok).toBe(false);
+  });
+
+  it("lists them as correctable entries with their void state", () => {
+    const stored = log(lineup, start1, formation, swap, move, voidOf("v1", "sw"));
+    expect(correctionEntries(stored)).toEqual([
+      { eventId: "fc", type: "formation-changed", voided: false, voidTargetId: null },
+      { eventId: "sw", type: "positions-swapped", voided: true, voidTargetId: "v1" },
+      { eventId: "mv", type: "player-moved", voided: false, voidTargetId: null },
+    ]);
+  });
+});

@@ -1,0 +1,546 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`fold golden (pre-2.4 behavior) > goals, late substitution and voids 1`] = `
+{
+  "calledUp": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f",
+    "g",
+    "h",
+    "i",
+  ],
+  "clock": {
+    "elapsedSeconds": 1500,
+    "period": 1,
+    "state": "ended",
+  },
+  "goals": [
+    {
+      "eventId": "g1",
+      "minute": 6,
+      "minuteSource": "derived",
+      "opponentOwnGoal": false,
+      "period": 1,
+      "scorer": "d",
+      "side": "own",
+    },
+    {
+      "eventId": "g2",
+      "minute": 7,
+      "minuteSource": "derived",
+      "opponentOwnGoal": false,
+      "period": 1,
+      "scorer": null,
+      "side": "opponent",
+    },
+  ],
+  "onField": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "f",
+    "g",
+    "h",
+  ],
+  "periods": [
+    {
+      "elapsedSeconds": 1500,
+      "ended": true,
+      "number": 1,
+    },
+  ],
+  "players": [
+    {
+      "periodSeconds": [
+        1500,
+      ],
+      "playerId": "a",
+      "seconds": 1500,
+      "stints": [
+        {
+          "in": 0,
+          "out": null,
+        },
+      ],
+    },
+    {
+      "periodSeconds": [
+        1500,
+      ],
+      "playerId": "b",
+      "seconds": 1500,
+      "stints": [
+        {
+          "in": 0,
+          "out": null,
+        },
+      ],
+    },
+    {
+      "periodSeconds": [
+        1500,
+      ],
+      "playerId": "c",
+      "seconds": 1500,
+      "stints": [
+        {
+          "in": 0,
+          "out": null,
+        },
+      ],
+    },
+    {
+      "periodSeconds": [
+        1500,
+      ],
+      "playerId": "d",
+      "seconds": 1500,
+      "stints": [
+        {
+          "in": 0,
+          "out": null,
+        },
+      ],
+    },
+    {
+      "periodSeconds": [
+        180,
+      ],
+      "playerId": "e",
+      "seconds": 180,
+      "stints": [
+        {
+          "in": 0,
+          "out": 180000,
+        },
+      ],
+    },
+    {
+      "periodSeconds": [
+        1500,
+      ],
+      "playerId": "f",
+      "seconds": 1500,
+      "stints": [
+        {
+          "in": 0,
+          "out": null,
+        },
+      ],
+    },
+    {
+      "periodSeconds": [
+        1500,
+      ],
+      "playerId": "g",
+      "seconds": 1500,
+      "stints": [
+        {
+          "in": 0,
+          "out": null,
+        },
+      ],
+    },
+    {
+      "periodSeconds": [
+        1320,
+      ],
+      "playerId": "h",
+      "seconds": 1320,
+      "stints": [
+        {
+          "in": 180000,
+          "out": null,
+        },
+      ],
+    },
+    {
+      "periodSeconds": [
+        0,
+      ],
+      "playerId": "i",
+      "seconds": 0,
+      "stints": [],
+    },
+  ],
+  "score": {
+    "opponent": 1,
+    "own": 1,
+  },
+  "totalElapsedSeconds": 1500,
+  "warnings": [],
+}
+`;
+
+exports[`fold golden (pre-2.4 behavior) > odd stored logs warn and never throw 1`] = `
+{
+  "calledUp": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f",
+    "g",
+    "h",
+    "i",
+    "q",
+  ],
+  "clock": {
+    "elapsedSeconds": 599,
+    "period": 1,
+    "state": "running",
+  },
+  "goals": [],
+  "onField": [
+    "b",
+    "c",
+    "d",
+    "e",
+    "f",
+    "g",
+  ],
+  "periods": [
+    {
+      "elapsedSeconds": 599,
+      "ended": false,
+      "number": 1,
+    },
+  ],
+  "players": [
+    {
+      "periodSeconds": [
+        59,
+      ],
+      "playerId": "a",
+      "seconds": 59,
+      "stints": [
+        {
+          "in": 1,
+          "out": 60000,
+        },
+      ],
+    },
+    {
+      "periodSeconds": [
+        599,
+      ],
+      "playerId": "b",
+      "seconds": 599,
+      "stints": [
+        {
+          "in": 1,
+          "out": null,
+        },
+      ],
+    },
+    {
+      "periodSeconds": [
+        599,
+      ],
+      "playerId": "c",
+      "seconds": 599,
+      "stints": [
+        {
+          "in": 1,
+          "out": null,
+        },
+      ],
+    },
+    {
+      "periodSeconds": [
+        599,
+      ],
+      "playerId": "d",
+      "seconds": 599,
+      "stints": [
+        {
+          "in": 1,
+          "out": null,
+        },
+      ],
+    },
+    {
+      "periodSeconds": [
+        599,
+      ],
+      "playerId": "e",
+      "seconds": 599,
+      "stints": [
+        {
+          "in": 1,
+          "out": null,
+        },
+      ],
+    },
+    {
+      "periodSeconds": [
+        599,
+      ],
+      "playerId": "f",
+      "seconds": 599,
+      "stints": [
+        {
+          "in": 1,
+          "out": null,
+        },
+      ],
+    },
+    {
+      "periodSeconds": [
+        599,
+      ],
+      "playerId": "g",
+      "seconds": 599,
+      "stints": [
+        {
+          "in": 1,
+          "out": null,
+        },
+      ],
+    },
+    {
+      "periodSeconds": [
+        0,
+      ],
+      "playerId": "h",
+      "seconds": 0,
+      "stints": [],
+    },
+    {
+      "periodSeconds": [
+        0,
+      ],
+      "playerId": "i",
+      "seconds": 0,
+      "stints": [],
+    },
+    {
+      "periodSeconds": [
+        0,
+      ],
+      "playerId": "q",
+      "seconds": 0,
+      "stints": [],
+    },
+  ],
+  "score": {
+    "opponent": 0,
+    "own": 0,
+  },
+  "totalElapsedSeconds": 599,
+  "warnings": [
+    {
+      "code": "in-already-on-field",
+      "eventId": "sub1",
+    },
+    {
+      "code": "lineup-after-start",
+      "eventId": "l2",
+    },
+  ],
+}
+`;
+
+exports[`fold golden (pre-2.4 behavior) > plain match with in-match substitutions 1`] = `
+{
+  "calledUp": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f",
+    "g",
+    "h",
+    "i",
+  ],
+  "clock": {
+    "elapsedSeconds": 1200,
+    "period": 2,
+    "state": "ended",
+  },
+  "goals": [],
+  "onField": [
+    "d",
+    "e",
+    "f",
+    "g",
+    "i",
+    "a",
+    "b",
+  ],
+  "periods": [
+    {
+      "elapsedSeconds": 1680,
+      "ended": true,
+      "number": 1,
+    },
+    {
+      "elapsedSeconds": 1200,
+      "ended": true,
+      "number": 2,
+    },
+  ],
+  "players": [
+    {
+      "periodSeconds": [
+        540,
+        600,
+      ],
+      "playerId": "a",
+      "seconds": 1140,
+      "stints": [
+        {
+          "in": 60000,
+          "out": 600000,
+        },
+        {
+          "in": 3000000,
+          "out": null,
+        },
+      ],
+    },
+    {
+      "periodSeconds": [
+        1680,
+        840,
+      ],
+      "playerId": "b",
+      "seconds": 2520,
+      "stints": [
+        {
+          "in": 60000,
+          "out": 2700000,
+        },
+        {
+          "in": 3060000,
+          "out": null,
+        },
+      ],
+    },
+    {
+      "periodSeconds": [
+        1680,
+        660,
+      ],
+      "playerId": "c",
+      "seconds": 2340,
+      "stints": [
+        {
+          "in": 60000,
+          "out": 3060000,
+        },
+      ],
+    },
+    {
+      "periodSeconds": [
+        1680,
+        1200,
+      ],
+      "playerId": "d",
+      "seconds": 2880,
+      "stints": [
+        {
+          "in": 60000,
+          "out": null,
+        },
+      ],
+    },
+    {
+      "periodSeconds": [
+        1680,
+        1200,
+      ],
+      "playerId": "e",
+      "seconds": 2880,
+      "stints": [
+        {
+          "in": 60000,
+          "out": null,
+        },
+      ],
+    },
+    {
+      "periodSeconds": [
+        1680,
+        1200,
+      ],
+      "playerId": "f",
+      "seconds": 2880,
+      "stints": [
+        {
+          "in": 60000,
+          "out": null,
+        },
+      ],
+    },
+    {
+      "periodSeconds": [
+        1680,
+        1200,
+      ],
+      "playerId": "g",
+      "seconds": 2880,
+      "stints": [
+        {
+          "in": 60000,
+          "out": null,
+        },
+      ],
+    },
+    {
+      "periodSeconds": [
+        1140,
+        600,
+      ],
+      "playerId": "h",
+      "seconds": 1740,
+      "stints": [
+        {
+          "in": 600000,
+          "out": 3000000,
+        },
+      ],
+    },
+    {
+      "periodSeconds": [
+        0,
+        900,
+      ],
+      "playerId": "i",
+      "seconds": 900,
+      "stints": [
+        {
+          "in": 2700000,
+          "out": null,
+        },
+      ],
+    },
+  ],
+  "score": {
+    "opponent": 0,
+    "own": 0,
+  },
+  "totalElapsedSeconds": 2880,
+  "warnings": [
+    {
+      "code": "period-over-duration",
+      "eventId": "s1",
+      "limitSeconds": 1500,
+      "period": 1,
+    },
+    {
+      "code": "max-substitutions",
+      "count": 4,
+      "eventId": "sub4",
+      "max": 3,
+    },
+  ],
+}
+`;
