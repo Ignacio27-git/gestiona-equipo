@@ -12,6 +12,8 @@ import {
 } from "@/application/access/coach-accounts";
 import { assignCoach, createTeam, listTeams, removeCoach, teamAssignments } from "@/application/access/team-admin";
 import type { Viewer } from "@/application/access/viewer";
+import { createTeamFromSource, previewTeamImport } from "@/application/importer/team-onboarding";
+import { rfafSourceValidator } from "@/infrastructure/rfaf";
 import { createAdminAuthClient } from "@/infrastructure/supabase/admin";
 import { createCoachAccounts, type AdminAuthClient } from "@/infrastructure/supabase/coach-accounts";
 import { readSupabaseEnv } from "@/infrastructure/supabase/env";
@@ -19,6 +21,8 @@ import { createMemberships } from "@/infrastructure/supabase/memberships";
 import { createSessionClient } from "@/infrastructure/supabase/server-client";
 import { createTeamCatalog } from "@/infrastructure/supabase/team-catalog";
 import { createViewerSource } from "@/infrastructure/supabase/viewer";
+
+import { createRfafImporter } from "./rfaf";
 
 interface AdminRequest {
   readonly viewer: Viewer | null;
@@ -93,4 +97,23 @@ export async function assignCoachToTeam(input: { teamId: unknown; userId: unknow
 export async function removeCoachFromTeam(input: { teamId: unknown; userId: unknown }) {
   const { viewer, deps } = await adminRequest();
   return removeCoach(deps, viewer, input);
+}
+
+/** Admin only: validates both links, then one import (team page and calendar page). Nothing is stored. */
+export async function previewRfafTeam(input: { calendarUrl: unknown; teamUrl: unknown }) {
+  const { viewer } = await adminRequest();
+  // The importer is only a recipe until an import starts, so a refused request builds nothing.
+  return previewTeamImport({ validator: rfafSourceValidator, importer: createRfafImporter() }, viewer, input);
+}
+
+/** Admin only: creates team, first kit and source links together, without any request to the RFAF. */
+export async function createRfafTeam(input: {
+  name: unknown;
+  preset: unknown;
+  kitName: unknown;
+  calendarUrl: unknown;
+  teamUrl: unknown;
+}) {
+  const { viewer, deps } = await adminRequest();
+  return createTeamFromSource({ validator: rfafSourceValidator, teams: deps.teams }, viewer, input);
 }

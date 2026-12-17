@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { createAdminAuthClient, createSessionClient } = vi.hoisted(() => ({
   createAdminAuthClient: vi.fn(),
@@ -12,7 +12,14 @@ vi.mock("@/infrastructure/supabase/env", () => ({
 vi.mock("@/infrastructure/supabase/server-client", () => ({ createSessionClient }));
 vi.mock("@/infrastructure/supabase/admin", () => ({ createAdminAuthClient }));
 
-import { createCoachAccount, deactivateCoachAccount, listCoachAccounts, listAllTeams } from "@/composition/admin";
+import {
+  createCoachAccount,
+  createRfafTeam,
+  deactivateCoachAccount,
+  listCoachAccounts,
+  listAllTeams,
+  previewRfafTeam,
+} from "@/composition/admin";
 
 const ADMIN_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
 
@@ -82,5 +89,75 @@ describe("composition admin wiring", () => {
 
     expect(await listAllTeams()).toEqual({ ok: true, value: [] });
     expect(createAdminAuthClient).not.toHaveBeenCalled();
+  });
+});
+
+describe("composition RFAF onboarding wiring", () => {
+  const LINKS = {
+    calendarUrl:
+      "https://www.rfaf.es/pnfg/NPcd/NFG_VisCalendario_Vis?cod_primaria=1000120&codtemporada=22&codcompeticion=48466362&codgrupo=48466366&CodJornada=9",
+    teamUrl: "https://www.rfaf.es/pnfg/NPcd/NFG_VisEquipos?cod_primaria=1000119&Codigo_Equipo=45111796",
+  };
+
+  beforeEach(() => {
+    createAdminAuthClient.mockReset();
+    createSessionClient.mockReset();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("refuses a coach before any network or write (S-RTO-1)", async () => {
+    createSessionClient.mockReturnValue(sessionAs({ id: "coach" }, false));
+    const network = vi.fn();
+    vi.stubGlobal("fetch", network);
+
+    expect(await previewRfafTeam(LINKS)).toEqual({ ok: false, error: { kind: "forbidden" } });
+    expect(await createRfafTeam({ name: "A", preset: "F7", kitName: "Local", ...LINKS })).toEqual({
+      ok: false,
+      error: { kind: "forbidden" },
+    });
+    expect(network).not.toHaveBeenCalled();
+  });
+
+  it("rejects an off-host link for an admin with zero requests (S-RTO-3)", async () => {
+    createSessionClient.mockReturnValue(sessionAs({ id: ADMIN_ID }, true));
+    const network = vi.fn();
+    vi.stubGlobal("fetch", network);
+
+    const result = await previewRfafTeam({ ...LINKS, teamUrl: "https://evil.example/pnfg/NPcd/NFG_VisEquipos" });
+
+    expect(result).toEqual({
+      ok: false,
+      error: { kind: "invalid", issues: [{ field: "teamUrl", code: "invalid" }] },
+    });
+    expect(network).not.toHaveBeenCalled();
+  });
+
+  it("builds the importer only when the admin's links pass: blank contact reports misconfigured with no request", async () => {
+    createSessionClient.mockReturnValue(sessionAs({ id: ADMIN_ID }, true));
+    const network = vi.fn();
+    vi.stubGlobal("fetch", network);
+    vi.stubEnv("RFAF_CONTACT", "");
+
+    expect(await previewRfafTeam(LINKS)).toEqual({ ok: false, error: { kind: "import", reason: "misconfigured" } });
+    expect(network).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
+
+  it("confirm creates through the catalog with the validated links and never touches the network (S-RTO-11)", async () => {
+    const rpc = vi.fn(async (fn: string) => ({
+      data: fn === "is_club_admin" ? true : { id: "t1", name: "Benjamin", format: "F7", created_at: "2026-12-17T00:00:00Z" },
+      error: null,
+    }));
+    createSessionClient.mockReturnValue({ ...sessionAs({ id: ADMIN_ID }, true), rpc });
+    const network = vi.fn();
+    vi.stubGlobal("fetch", network);
+
+    await createRfafTeam({ name: "Benjamin", preset: "F7", kitName: "Local", ...LINKS });
+
+    expect(network).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledWith(
+      "create_team_with_source",
+      expect.objectContaining({ p_name: "Benjamin", p_kit_name: "Local", p_calendar_url: LINKS.calendarUrl, p_team_url: LINKS.teamUrl }),
+    );
   });
 });

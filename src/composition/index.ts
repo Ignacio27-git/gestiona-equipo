@@ -36,10 +36,12 @@ export async function signOutCurrentUser(): Promise<void> {
 export {
   assignCoachToTeam,
   createCoachAccount,
+  createRfafTeam,
   createTeamFromPreset,
   deactivateCoachAccount,
   listAllTeams,
   listCoachAccounts,
+  previewRfafTeam,
   reactivateCoachAccount,
   removeCoachFromTeam,
   resetCoachAccountPassword,
