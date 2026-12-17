@@ -1126,6 +1126,7 @@ del campo sin hacer un cambio.
 - Pruebas que demuestran que los minutos y el marcador no cambian con estos eventos.
 - Forma segura sin conexión (D-12): id generado por quien crea el evento y reintento idempotente. Funciona con el flujo en vivo actual y servirá al almacén local de la Fase 4.
 - Gestos de D.4: el intercambio no se confunde con el cambio con el banquillo.
+- Corregir el aviso falso antes del inicio: al preparar un cambio arrastrando un imán del banquillo sobre uno del campo, la barra muestra «El jugador que sale no estaba en el campo» aunque esté en la alineación, porque antes del primer periodo el cálculo de quién está en el campo da un campo vacío (comportamiento heredado del paso 1.8, visto en la revisión del 2.3). Antes del inicio, el jugador que sale debe contar como en el campo si es titular de la alineación guardada.
 
 **Depende de.** 2.3.
 
@@ -1149,7 +1150,10 @@ jugadores del campo, que solo se añaden (D-11) y se pueden anular como las dem�
 que los minutos y el marcador no cambian; forma segura sin conexión (D-12: id del creador, reintento
 idempotente) dentro del flujo en vivo actual; gestos de D.4, con el intercambio distinto del cambio
 con el banquillo (D-44), cambiando el hábito del paso 1.8 de volver a elegir «sale» tocando otro
-imán del campo. Comprobación con el MCP de Playwright en claro y oscuro, a 390 y 1440 px.
+imán del campo; corregir el aviso falso «El jugador que sale no estaba en el campo» al preparar
+un cambio antes del inicio (heredado del paso 1.8: antes del inicio, el que sale cuenta como en el
+campo si es titular de la alineación guardada). Comprobación con el MCP de Playwright en claro y
+oscuro, a 390 y 1440 px.
 Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
 ```
