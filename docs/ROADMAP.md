@@ -1051,7 +1051,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
-## [ ] 2.3 · Formación en la alineación
+## [x] 2.3 · Formación en la alineación
 
 **Objetivo.** Elegir la formación al poner la alineación y colocar a cada titular en un hueco.
 
@@ -1100,7 +1100,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - El selector de formación solo ofrece las del formato congelado del partido (`formationsFor`). La demostración recoloca a los jugadores por orden de hueco al cambiar de formación; el mapeo real y su evento son de este paso y del 2.4 (D-43).
 - Tras los intercambios, el orden de tabulación (orden de los jugadores) puede diferir del orden visual del campo; conviene revisarlo con el teclado.
 - Capturas de referencia: `docs/design/evidence/d4-*.png`.
-- **Estado (2026-12-16, rama `feature-2-tactics`, cambio SDD `lineup-formation`, un solo PR con `size:exception`).** Implementado y con todas las comprobaciones en verde; el paso **no se marca como terminado hasta archivar el cambio**. Decisiones del usuario antes de implementar: tope de titulares como enmienda de D-09 (con una línea de referencia en D-10), campo de solo lectura en la consola antes del inicio, editor con campo + banquillo + «No viene», movimientos al instante, toques y arrastre, y todos los convocados empiezan en «No viene» en una alineación nueva. Detalle técnico en D-44 (Nota del paso 2.3) y en `docs/ARCHITECTURE.md`.
+- **Estado (2026-12-16, rama `feature-2-tactics`, cambio SDD `lineup-formation`, un solo PR con `size:exception`).** Implementado y con todas las comprobaciones en verde; cambio archivado el 2026-12-17 y paso cerrado. Decisiones del usuario antes de implementar: tope de titulares como enmienda de D-09 (con una línea de referencia en D-10), campo de solo lectura en la consola antes del inicio, editor con campo + banquillo + «No viene», movimientos al instante, toques y arrastre, y todos los convocados empiezan en «No viene» en una alineación nueva. Detalle técnico en D-44 (Nota del paso 2.3) y en `docs/ARCHITECTURE.md`.
 - **Construido.**
   - Dominio: `lineup-set` con la pareja opcional `formationId` y `slots`; `checkAppend(log, evento, formato)`; `remapToFormation` y `findFormation`; el pliegue no cambia (minutos y marcador idénticos con o sin formación).
   - Aplicación: `parseMatchEvent` conserva y valida la pareja (media pareja es error), `recordMatchEvent` recibe el formato y `LiveView.lineupFormation` expone la pareja (null en una alineación antigua).
