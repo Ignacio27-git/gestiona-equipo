@@ -354,6 +354,23 @@ Botones del informe en la consola y en la página del partido, y el PDF (cambio 
 
 **Resultados de la revisión visual (2026-12-14).** No pude usar el MCP de Playwright desde la ejecución del agente, así que la revisión se hizo con las pruebas de diseño del e2e y las capturas anteriores abiertas una a una. Después, el orquestador hizo la pasada con el MCP: revisó las cuatro capturas y dibujó un PDF de muestra con pdf.js (`report-pdf-a4.png`). Las capturas muestran los botones a ancho completo, sin recortes a 360 y 390 px. El PDF sale en A4 vertical con el título, el marcador, la fecha, la competición, la tabla con filas alternas y la leyenda; los acentos, la ñ, la ª y la raya se ven bien con las fuentes estándar. Queda abrir el PDF real en el móvil, como pide «Revisar» del paso 1.10.
 
+## Interfaz del paso 3.1 · Alta del equipo desde la RFAF
+
+Pantalla `/admin/equipos/nuevo/rfaf` y un enlace nuevo en `/admin/equipos/nuevo` (cambio SDD `rfaf-team-links`, un PR con `size:exception`). Decisión: D-45. Aquí solo se anota lo visual.
+
+**Sin componentes nuevos en `src/app/_components/`.** Reutiliza `TextField` (gana el tipo `url`, para que el móvil ofrezca el teclado de enlaces), `ChoiceField`, `ActionButton`, `LinkButton` y `FormMessage`. `RfafTeamForm` (de cliente, junto a la página) compone la pantalla.
+
+- **Entrada.** `/admin/equipos/nuevo` gana el botón de contorno «Dar de alta desde la RFAF» encima del formulario manual, que no cambia.
+- **En reposo.** Dos campos de enlace («Enlace del calendario» y «Enlace del equipo», 56 px) y el botón principal «Ver vista previa». «Crear equipo» no existe todavía.
+- **Consultando.** Texto «Consultando la RFAF…» (`role="status"`, con la marca de los avisos) y el botón desactivado; la vista previa anterior se oculta mientras llega la nueva.
+- **Error.** `FormMessage` con el texto en español de cada motivo (o de cada enlace erróneo) y, debajo, el botón de contorno «Dar de alta a mano» hacia `/admin/equipos/nuevo`. Los enlaces escritos se conservan. Ningún texto técnico llega a la pantalla.
+- **Vista previa.** Nombre del equipo (título), lista «Jugadores» (solo nombres) y lista «Partidos» (rival y, debajo, `Jornada 9 · 20 dic 2026 · 11:30 · Local`; «Fecha por confirmar» si falta). La fecha se compone sin datos de idioma para que servidor y navegador coincidan. Debajo, el formulario de confirmación: nombre (con el de la RFAF, editable), primera equipación, formato y «Crear equipo». Editar un enlace tras la vista previa oculta todo esto.
+- **Reglas aplicadas.** Estado con texto y no solo con el color; objetivos de 56 px o más; sin tarjetas nuevas; una sola acción principal por bloque.
+
+**Comprobaciones automáticas.** Pruebas de componente del formulario (estados, lista de jugadores y partidos, pendiente, error con enlace manual, invalidación al editar, campos enviados) y `tests/e2e/rfaf-onboarding.spec.ts` (3 pruebas contra el servidor sin contacto).
+
+**Revisión visual con el MCP de Playwright: pendiente.** El agente que implementó el paso no tenía las herramientas del MCP de Playwright, así que no hizo la pasada a 390 px (claro y oscuro) de `/admin/equipos/nuevo` y de `/admin/equipos/nuevo/rfaf` en reposo, error, consulta, vista previa y confirmación. Debe hacerla quien revise el paso; las correcciones que salgan se anotarán aquí. Con `RFAF_CONTACT` vacío se llega al estado de error sin red; la vista previa real necesita el contacto en `.env.local`.
+
 ---
 
 # Registro de desviaciones
@@ -406,3 +423,4 @@ Botones del informe en la consola y en la página del partido, y el PDF (cambio 
 | 2026-12-16 | D.4 | La comprobación visual del 2.3 detectó dos defectos del primer lote: minutos «0'» y «en su reparto» en los imanes del editor antes del inicio, y «Cancelar» de la barra «Colocar a …» desbordando su botón a 390 px. Corregidos (`bare` y una fila propia para «Cancelar»). | Revisión con Playwright directo, porque el MCP no estaba disponible para el agente. El orquestador la repitió con el MCP el 2026-12-17 (claro y oscuro, 390 y 1440 px), sin defectos nuevos: capturas `mcp-lineup-*` y `mcp-console-*`. |
 | 2026-12-17 | D.4 | La interfaz del paso 2.4 cablea el campo interactivo en la consola en vivo con el gesto de D-44, añade `FormationChangeBar` (no prevista en D.4) y dibuja los huecos libres como botones siempre que haya alguno libre, no solo con un jugador levantado. | Un arrastre necesita los huecos libres como destino, y el cambio de formación necesita una barra de confirmación propia (decisiones del usuario del paso 2.4). |
 | 2026-12-17 | D.4 | La comprobación visual del 2.4 detectó un defecto: la indicación para lectores de pantalla del campo no mencionaba el movimiento a un hueco libre. Corregido en `26539d6`. | Revisión del orquestador con el MCP de Playwright (claro y oscuro, 390 y 1440 px): capturas `mcp-tactics-*`. |
+| 2026-12-17 | 3.1 | La revisión visual del paso con el MCP de Playwright queda pendiente: el agente de implementación no disponía de esas herramientas. El tamaño del PR (`size:exception`) se anota en `docs/ROADMAP.md`. | Mismo caso que el 1.10: la pasada la hace el orquestador o la persona que revisa y anota aquí lo que encuentre. |
