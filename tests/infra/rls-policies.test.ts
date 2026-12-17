@@ -101,6 +101,19 @@ describe("real migrations (S-TA-18, D-25)", () => {
     expect(findRecursivePolicies(sql)).toEqual([]);
   });
 
+  test("the team_sources migration is least-privilege: RLS and grants in one file, select and insert only (RTO-9)", () => {
+    const file = files.find((name) => /^\d{14}_team_sources\.sql$/.test(name));
+    expect(file, "an <ts>_team_sources.sql migration must exist").toBeDefined();
+    const sql = stripSqlNoise(readRepoFile(`${MIGRATIONS_DIR}/${file}`));
+    expect(sql).toContain("create table public.team_sources");
+    expect(sql).toContain("alter table public.team_sources enable row level security");
+    expect(sql).toContain("revoke all on table public.team_sources from public, anon, authenticated");
+    expect(sql).toContain("grant select, insert on table public.team_sources to authenticated");
+    expect(sql).not.toMatch(/create policy \w+ on public\.team_sources\s+for (update|delete|all)/);
+    expect(sql).not.toMatch(/grant[^;]*(update|delete|all)[^;]*on (table )?public\.team_sources[^;]*to/);
+    expect(findRecursivePolicies(sql)).toEqual([]);
+  });
+
   test("the auth-teams migration exists and creates the three public tables with policies", () => {
     const file = files.find((name) => /^\d{14}_auth_teams\.sql$/.test(name));
     expect(file, "an <ts>_auth_teams.sql migration must exist").toBeDefined();
