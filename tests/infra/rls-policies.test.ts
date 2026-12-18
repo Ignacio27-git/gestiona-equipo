@@ -114,6 +114,22 @@ describe("real migrations (S-TA-18, D-25)", () => {
     expect(findRecursivePolicies(sql)).toEqual([]);
   });
 
+  test("the rfaf-refresh migration guards source_ref and adds no grant or policy on team_sources (RR-12, RR-13)", () => {
+    const file = files.find((name) => /^\d{14}_rfaf_refresh\.sql$/.test(name));
+    expect(file, "an <ts>_rfaf_refresh.sql migration must exist").toBeDefined();
+    const sql = stripSqlNoise(readRepoFile(`${MIGRATIONS_DIR}/${file}`));
+    for (const table of ["players", "matches"]) {
+      expect(sql, `${table} column grant`).toContain(`grant update (source_ref) on table public.${table} to authenticated`);
+      expect(sql, `${table} guard trigger`).toMatch(
+        new RegExp(String.raw`create trigger ${table}_guard_source_ref\s+before insert or update of source_ref on public\.${table}`),
+      );
+    }
+    expect(sql).toContain("create function app_private.guard_source_ref()");
+    expect(sql).not.toMatch(/team_sources/);
+    expect(findAppPrivateGrants(sql)).toEqual([]);
+    expect(findRecursivePolicies(sql)).toEqual([]);
+  });
+
   test("the auth-teams migration exists and creates the three public tables with policies", () => {
     const file = files.find((name) => /^\d{14}_auth_teams\.sql$/.test(name));
     expect(file, "an <ts>_auth_teams.sql migration must exist").toBeDefined();

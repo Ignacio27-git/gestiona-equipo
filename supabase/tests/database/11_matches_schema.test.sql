@@ -13,7 +13,7 @@ insert into public.kits (id, team_id, name) values
 select has_table('public', 'matches', 'matches table exists');
 select columns_are('public', 'matches', array[
   'id', 'team_id', 'opponent', 'is_home', 'kit_id', 'match_date', 'kickoff_at', 'round', 'competition',
-  'format', 'archived_at', 'created_at', 'updated_at'], 'matches has exactly the designed columns');
+  'format', 'archived_at', 'created_at', 'updated_at', 'source_ref'], 'matches has exactly the designed columns');
 select is((select relrowsecurity from pg_class where oid = 'public.matches'::regclass), true, 'RLS is on for matches');
 select has_index('public', 'matches', 'matches_team_active_date_idx', 'the active-calendar partial index exists');
 
