@@ -21,9 +21,9 @@ export function ThemeScope({ initial, children }: ThemeScopeProps) {
     <div
       data-testid="theme-scope"
       data-theme={theme === "auto" ? undefined : theme}
-      className="min-h-dvh bg-board text-ink"
+      className="flex-1 bg-board text-ink"
     >
-      <div className="mx-auto max-w-[1240px] px-3 pt-[calc(12px+env(safe-area-inset-top))] pb-[calc(24px+env(safe-area-inset-bottom))]">
+      <div className="mx-auto max-w-[1240px] px-3 pt-3 pb-6">
         <p className="mb-6">
           <button
             type="button"
