@@ -21,7 +21,8 @@
     "db:status": "supabase status",
     "test:db": "supabase test db",
     "test:integration": "vitest run --config vitest.integration.config.ts",
-    "rfaf:spike": "tsx scripts/rfaf-spike.ts"
+    "rfaf:spike": "tsx scripts/rfaf-spike.ts",
+    "sw:build": "tsx scripts/build-sw-cli.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
@@ -44,6 +45,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.3.1",
+    "esbuild": "0.28.2",
     "eslint": "^10",
     "eslint-config-next": "16.5.0",
     "jsdom": "^31.0.1",
