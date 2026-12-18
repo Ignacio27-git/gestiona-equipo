@@ -134,3 +134,36 @@ export interface TeamSourceStore {
 export interface TeamImportStore {
   importTeam(teamId: string, rows: ImportRows): Promise<ImportCounts>;
 }
+
+// Current state of a team for the refresh plan (step 3.3). Read-only, admin only.
+
+/** A player of the team as stored: archived ones included, so the plan can tell silent skips from links. */
+export interface SourcePlayerRow {
+  readonly id: string;
+  readonly name: string;
+  readonly sourceRef: string | null;
+  readonly archived: boolean;
+}
+
+/** A match of the team as stored. `hasEvents` marks a match that was played (touched by a link at most, Q2). */
+export interface SourceMatchRow {
+  readonly id: string;
+  readonly opponent: string;
+  /** ISO date (YYYY-MM-DD). */
+  readonly date: string;
+  readonly isHome: boolean;
+  readonly round: number | null;
+  readonly sourceRef: string | null;
+  readonly archived: boolean;
+  readonly hasEvents: boolean;
+}
+
+export interface SourceState {
+  readonly players: readonly SourcePlayerRow[];
+  readonly matches: readonly SourceMatchRow[];
+}
+
+/** Reads the stored rows of a team (the `team_source_state` RPC). Throws `SourceStateDenied` / `SourceStateNotFound`. */
+export interface TeamSourceState {
+  read(teamId: string): Promise<SourceState>;
+}
