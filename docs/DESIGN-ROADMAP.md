@@ -406,6 +406,27 @@ Quedan para la revisión manual del cierre de la Fase 3:
 
 ---
 
+## Interfaz del paso 3.3 · Actualizar desde la RFAF
+
+Sección de `/admin/equipos/[teamId]` (cambio SDD `rfaf-refresh`, un PR de fase con `size:exception`). Decisión: D-47. Aquí solo se anota lo visual.
+
+**Sin componentes nuevos en `src/app/_components/`.** Reutiliza `ActionButton` y `FormMessage`. `RfafRefreshForm` y `ImportSummaryView` (el resumen compartido con la importación) viven junto a la página y se componen en el mismo lugar que el formulario del 3.2.
+
+- **Dos modos.** Sin fila en `team_sources`: la sección «Importar desde la RFAF» del 3.2 (enlaces e importación de un clic). Con fila: solo «Actualizar desde la RFAF»; la importación de un clic y el formulario de enlaces no se muestran.
+- **En reposo.** Título, una línea de ayuda y el botón principal «Actualizar desde la RFAF».
+- **Consultando.** «Consultando la RFAF…» (`role="status"`) y el botón desactivado.
+- **Vista previa.** Región «Cambios propuestos» con tres grupos: «Se añadirán», «Se vincularán» y «Avisos». Cada fila muestra el nombre del jugador o «Jornada N · dd/mm/aaaa · Rival (local o visitante)», con una línea de explicación; un partido jugado lo indica. «Confirmar actualización» solo existe si hay añadidos o vínculos; «Cancelar» vuelve al reposo sin ninguna llamada. Sin cambios: «No hay cambios que aplicar.».
+- **Datos obsoletos.** La vista previa nueva sustituye a la anterior con el aviso «Los datos han cambiado desde la vista previa…».
+- **Error.** `FormMessage` con el texto en español del motivo; se puede reintentar.
+- **Resultado.** Región «Resultado de la actualización» con «Actualización completada.» y siete filas: jugadores añadidos, vinculados y omitidos; partidos añadidos, vinculados, omitidos por existir y omitidos por no tener fecha. La importación del 3.2 usa la misma lista (siete filas en lugar de cinco).
+- **Reglas aplicadas.** Estado con texto y no solo con el color; objetivos de 64 px (`ActionButton`); una sola acción principal por bloque; los nombres solo existen en la respuesta (sin campos ocultos).
+
+**Comprobaciones automáticas.** Pruebas de componente del formulario (grupos con nombres, confirmar solo con cambios, campos ocultos, resumen de siete filas, pendiente, cancelar, obsoleto, error), de la acción y de la página (modo según `team_sources`) y una prueba e2e actualizada en `tests/e2e/rfaf-onboarding.spec.ts` (servidor sin contacto: «RFAF no disponible», cero peticiones, ninguna fila cambiada).
+
+**Revisión visual con el MCP de Playwright (regla 14): pendiente.** El MCP no conectó durante la ejecución (`CONNECT_TIMEOUT`), así que no se hizo ninguna pasada a 390 px. Queda para la revisión manual del cierre de la Fase 3, en los dos modos y los dos temas: reposo, consultando, vista previa con añadidos, vínculos y avisos, obsoleto, error y resumen con vinculados. Tampoco se ha comprobado el desbordamiento horizontal de las filas largas de partido.
+
+---
+
 # Registro de desviaciones
 
 | Fecha | Paso | Qué cambió | Por qué |
@@ -458,3 +479,4 @@ Quedan para la revisión manual del cierre de la Fase 3:
 | 2026-12-17 | D.4 | La comprobación visual del 2.4 detectó un defecto: la indicación para lectores de pantalla del campo no mencionaba el movimiento a un hueco libre. Corregido en `26539d6`. | Revisión del orquestador con el MCP de Playwright (claro y oscuro, 390 y 1440 px): capturas `mcp-tactics-*`. |
 | 2026-12-17 | 3.1 | La revisión visual con el MCP de Playwright la hizo el orquestador y es parcial: tema oscuro a 390 px, estados en reposo, error y enlace no válido, sin defectos. El tema claro y los estados de consulta, vista previa y confirmación quedan para la revisión del usuario. El tamaño del PR (`size:exception`) se anota en `docs/ROADMAP.md`. | El agente de implementación no tenía el MCP. La vista previa real exige consultar rfaf.es, y eso se deja a la revisión manual del paso («Revisar», punto 1). |
 | 2026-12-17 | 3.2 | La revisión visual con el MCP de Playwright de la sección de importación la hizo el orquestador, porque el agente de implementación no tenía el MCP. Cubre 390 px en tema oscuro y claro, con los estados en reposo, confirmación, enlace no válido, error y cancelar, y no encontró defectos que bloqueen. También vio que al cancelar seguía visible el error anterior, ya corregido. El resumen de éxito requiere una importación real y se revisa a mano al cerrar la Fase 3. El tamaño del PR (`size:exception`) se anota en `docs/ROADMAP.md`. | Regla 14: lo visual se comprueba con el MCP de Playwright; la importación real exige consultar `rfaf.es`. |
+| 2026-12-18 | 3.3 | La revisión visual con el MCP de Playwright de la sección «Actualizar desde la RFAF» no se hizo: el MCP no conectó (`CONNECT_TIMEOUT`). La interfaz solo tiene comprobación automática (componente y e2e sin red) y queda para la revisión manual del cierre de la Fase 3. | Herramienta no disponible; no se simula. |
