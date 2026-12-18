@@ -22,7 +22,8 @@
     "test:db": "supabase test db",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "rfaf:spike": "tsx scripts/rfaf-spike.ts",
-    "sw:build": "tsx scripts/build-sw-cli.ts"
+    "sw:build": "tsx scripts/build-sw-cli.ts",
+    "pwa:assets": "tsx scripts/pwa-assets/generate.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
