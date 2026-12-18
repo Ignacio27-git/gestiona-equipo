@@ -72,8 +72,8 @@ test("valid-looking links on a server without RFAF contact show «RFAF no dispon
   expect(rfafRequests).toEqual([]);
 });
 
-// Team page import (step 3.2). The server has a blank RFAF_CONTACT, so a confirmed import ends as
-// «RFAF no disponible» before any request; the happy path is covered by the integration test (D-45).
+// Team page import (step 3.2) and refresh (step 3.3). The server has a blank RFAF_CONTACT, so an import or a refresh
+// ends as «RFAF no disponible» before any request; the happy path is covered by the integration tests (D-45).
 
 /** A throwaway team nobody belongs to; an admin reaches it anyway. Removed by `dispose`. */
 async function createLegacyTeam(withSource: boolean) {
@@ -110,30 +110,28 @@ test("a coach is sent away from the team admin page and its import (RI-1)", asyn
 
     await expect(page).toHaveURL(/\/equipos$/);
     await expect(page.getByRole("button", { name: "Importar desde la RFAF" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Actualizar desde la RFAF" })).toHaveCount(0);
   } finally {
     await team.dispose();
   }
 });
 
-test("a team with stored links asks for confirmation, then shows «RFAF no disponible» with no request and no rows (RI-1, RI-11)", async ({ page }) => {
+test("a team with stored links shows only the refresh: «RFAF no disponible» with no request and no rows changed (RR-1, RR-9, RR-15 S3)", async ({ page }) => {
   const rfafRequests = watchRfafRequests(page);
   const team = await createLegacyTeam(true);
   try {
     await signIn(page, ADMIN_ACCOUNT);
     await page.goto(`/admin/equipos/${team.teamId}`);
 
-    await expect(page.getByRole("heading", { level: 2, name: "Importar desde la RFAF" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Actualizar desde la RFAF" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Importar desde la RFAF" })).toHaveCount(0);
     await expect(page.getByLabel("Enlace del calendario")).toHaveCount(0);
-    await page.getByRole("button", { name: "Importar desde la RFAF" }).click();
-    await expect(page.getByRole("button", { name: "Confirmar importación" })).toBeVisible();
-    await page.getByRole("button", { name: "Cancelar" }).click();
-    await expect(page.getByRole("button", { name: "Confirmar importación" })).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Importar desde la RFAF" }).click();
-    await page.getByRole("button", { name: "Confirmar importación" }).click();
+    await page.getByRole("button", { name: "Actualizar desde la RFAF" }).click();
 
     await expect(page.getByRole("alert").filter({ hasText: "RFAF no disponible" })).toHaveCount(1);
-    await expect(page.getByRole("region", { name: "Resultado de la importación" })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Cambios propuestos" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Confirmar actualización" })).toHaveCount(0);
     expect(rfafRequests).toEqual([]);
     expect([await team.count("players"), await team.count("matches")]).toEqual([0, 0]);
   } finally {
@@ -148,6 +146,8 @@ test("a legacy team without links shows the links form; invalid links are reject
     await signIn(page, ADMIN_ACCOUNT);
     await page.goto(`/admin/equipos/${team.teamId}`);
 
+    await expect(page.getByRole("button", { name: "Importar desde la RFAF" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Actualizar desde la RFAF" })).toHaveCount(0);
     await page.getByLabel("Enlace del calendario").fill(VALID_CALENDAR);
     await page.getByLabel("Enlace del equipo").fill("https://evil.example/pnfg/NPcd/NFG_VisEquipos?Codigo_Equipo=1");
     await page.getByRole("button", { name: "Importar desde la RFAF" }).click();
