@@ -21,9 +21,9 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 | D-09 | Formato de partido configurable | Tomada | 2026-12-03 |
 | D-10 | Reglas de cambios configurables | Tomada | 2026-12-03 |
 | D-11 | Partido en vivo basado en eventos | Tomada | 2026-12-03 |
-| D-12 | Primero sin conexión | Tomada | 2026-12-03 |
+| D-12 | Primero sin conexión | Tomada | 2026-12-03 (enmendada 2026-12-18) |
 | D-13 | Goles y marcador | Tomada | 2026-12-03 |
-| D-14 | Informe de minutos en PDF | Tomada | 2026-12-03 (enmendada 2026-12-14) |
+| D-14 | Informe de minutos en PDF | Tomada | 2026-12-03 (enmendada 2026-12-14 y 2026-12-18) |
 | D-15 | `gestorMinutosRFAF` solo como referencia de ideas | Tomada | 2026-12-03 |
 | D-16 | Estadísticas visibles para las familias | Abierta | Paso 5.2 |
 | D-17 | Foto de la ficha federativa y privacidad | Abierta | Candidatas |
@@ -57,6 +57,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 | D-45 | Alta del equipo desde las URLs de la RFAF (paso 3.1) | Tomada | 2026-12-17 |
 | D-46 | Importar plantilla y calendario desde la RFAF (paso 3.2) | Tomada | 2026-12-17 (enmendada 2026-12-18) |
 | D-47 | Actualizar desde la RFAF: reglas de fusión y vista previa (paso 3.3) | Tomada | 2026-12-18 |
+| D-48 | PWA instalable y caché del service worker (paso 4.1) | Tomada | 2026-12-18 |
 
 ---
 
@@ -160,6 +161,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 - **Decisión.** El partido en vivo funciona sin conexión: los eventos se guardan en local (IndexedDB) y se sincronizan al volver la red. Un único dispositivo registra cada partido. La importación de la RFAF y la administración necesitan conexión.
 - **Alternativas descartadas.** App solo en línea; edición simultánea desde varios dispositivos.
 - **Consecuencias.** Sin conflictos de fusión: cada partido tiene un único escritor.
+- **Enmienda (2026-12-18, paso 4.1, D-48).** Antes de que exista el almacén local (paso 4.2), la pantalla del partido carga sin red porque un service worker guarda una copia de las páginas ya abiertas; los eventos siguen solo en memoria hasta el 4.2.
 
 ### D-13 · Goles y marcador
 
@@ -174,6 +176,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 - **Decisión.** PDF generado en el cliente (funciona sin conexión) y compartido con la Web Share API con archivo; si no está disponible, se descarga.
 - **Alternativas descartadas.** PDF generado en el servidor (necesita red).
 - **Consecuencias.** La librería de PDF va en el cliente; se elige en el paso 1.10 (D-40).
+- **Enmienda (2026-12-18, paso 4.1, D-48).** Los fragmentos de jsPDF se precargan al abrir la pantalla del partido (`preloadPdfLibrary`) para que el service worker los guarde y el informe se genere sin red.
 - **Enmienda (2026-12-14, paso 1.10).** El informe lleva el resultado final pero no los goleadores: es solo de minutos por jugador y periodo. Decisión del usuario al diseñar el paso 1.10; el PDF no lista goles. Los goleadores siguen guardándose y mostrándose en la consola (D-13, D-34).
 
 ### D-15 · `gestorMinutosRFAF` solo como referencia de ideas
@@ -606,6 +609,24 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
   - **Datos de menores (D-17 sigue abierta).** Los nombres solo viajan en la respuesta de la vista previa; no se guardan fuera de lo que se inserta, no se registran en logs, no van en campos ocultos ni en URLs.
 - **Alternativas descartadas.** Un RPC nuevo `apply_team_refresh` (dos reglas de fusión que mantener); un RPC `security definer` para escribir `source_ref` (rompe el patrón invoker de D-25); referencias con hash; decidir el modo de la página por filas con `source_ref` (un equipo del 3.1 no tiene ninguna y la importación no exige `team_sources`); vincular antes de avisar del conflicto; reescribir enlaces o añadir UPDATE a `team_sources`; actualizar nombres o fechas de filas vinculadas.
 - **Consecuencias.** Un refresco cuesta 8 peticiones HTTP. Un jugador que la RFAF renombra aparece como alta más un aviso de «ya no aparece», nunca como sobrescritura. Un partido vinculado cuyo partido de la RFAF pierde la fecha aparece como «ya no aparece» porque el importador descarta los partidos sin fecha. La migración `20261219090000_rfaf_refresh.sql` es aditiva y se revierte con una compensatoria que restaura el cuerpo de 3.2, elimina `team_source_state`, el disparador, los índices y las columnas; en el cierre de la Fase 3 hay que aplicarla en la base remota.
+
+### D-48 · PWA instalable y caché del service worker (paso 4.1)
+
+- **Contexto.** Primer paso de la Fase 4. D-12 pide que el partido en vivo funcione sin conexión, pero el almacén local de eventos llega en el 4.2. Este paso hace la app instalable y deja que las pantallas del partido ya abiertas carguen sin red. Decisiones confirmadas por el usuario el 2026-12-18 (cambio `pwa`).
+- **Decisión.** Enmienda D-12 y D-14.
+  - **Service worker a mano.** `public/sw.js` es un archivo generado con esbuild a partir de TypeScript (política pura en `src/application/pwa`, adaptador en `src/infrastructure/pwa`) y versionado; una prueba comprueba que no se desvía. Sin Serwist ni lista de precaché. Solo se registra en producción (`PwaRegistrar`, en `src/app/_pwa`).
+  - **Ámbito y estrategias.** Navegaciones a `/equipos` y `/equipos/**`: red primero con 3 s de espera, copia guardada y, si no hay copia y la red falla, `/offline.html`. `/_next/static/**`: caché primero. `/fonts`, `/icons` y el manifiesto: obsoleto mientras se revalida. Nada de RSC (`_rsc`, cabecera `RSC`), ni POST, ni acciones de servidor, ni otros orígenes, ni `/entrar`, ni `/admin/**` (nunca se guardan).
+  - **Qué se guarda.** Solo respuestas correctas, no redirigidas, de tipo básico y HTML. Se ignora `Cache-Control` a propósito: Next envía `no-store` en las páginas y aquí queremos justo la copia. Clave: origen más ruta. No se guardan las respuestas con `aviso` o `error` en la URL.
+  - **Límites.** LRU de 6 páginas visitadas más 2 fijadas (`/directo` y `/alineacion` del último partido calentado); caché estática con tope de 400 entradas (FIFO). Nombres `ge-shell-v1`, `ge-static-v1` y `ge-pages-v1`; al activarse se borran los demás `ge-*`.
+  - **Calentamiento.** Al abrir un partido con red, el worker pide `/directo` y `/alineacion`, extrae los fragmentos estáticos del HTML (máx. 60, concurrencia 4) y la página precarga la librería del PDF. Se vuelve a calentar, con 1,5 s de espera, tras cada evento confirmado en la consola para que la copia no pierda el saque ni los eventos.
+  - **Purga.** Al cargar `/entrar` (que cubre el cierre de sesión y la sesión caducada) se borra la caché de páginas, desde el worker y desde la propia página como respaldo. La caché estática no es personal y se conserva.
+  - **Actualización.** Un worker nuevo espera y se activa en el siguiente arranque; nunca `skipWaiting` (lo comprueba una prueba de arquitectura). Aviso discreto «Nueva versión lista: se aplicará la próxima vez que abras la app.» con «Entendido» (oculto en `/directo`, sin recarga forzada).
+  - **Instalación.** Manifiesto con `start_url` `/equipos`, `display` `standalone`, sin `orientation`, `theme_color` y `background_color` `#0d1626`, `short_name` «Gestiona Equipo»; iconos 192, 512 y maskable 512, apple-touch 180, favicon y 24 imágenes de arranque de iPhone (12 tamaños, vertical y horizontal; sin iPad). iOS: `appleWebApp` con barra de estado `black-translucent` y márgenes de zona segura en el `body`. Sin botón de instalar propio.
+  - **Entrega.** `/sw.js` sale con `Cache-Control: no-cache, no-store, must-revalidate`, tipo JavaScript, `Service-Worker-Allowed: /` y CSP `default-src 'self'`; `/offline.html` con `no-cache`. El Proxy no intercepta esas rutas.
+  - **Red lenta sin copia (enmienda del usuario, 2026-12-18).** Si pasan los 3 s y no hay copia, el worker sigue esperando a la red en lugar de mostrar la página sin conexión; «Sin conexión» solo aparece cuando la red falla de verdad. Con copia, se sirve a los 3 s como pide el diseño. Esto sustituye al escenario «sin copia: `/offline.html`» de la especificación para el caso de la red lenta.
+  - **Datos de menores (regla 11; D-17 sigue abierta).** El usuario acepta de forma explícita que el HTML con nombres y dorsales de menores quede sin cifrar en el dispositivo, con purga al cargar `/entrar` y al cerrar sesión. Fotos y documentos siguen vetados.
+- **Alternativas descartadas.** Serwist y precaché en la compilación; `skipWaiting` con aviso; versión de caché por despliegue; cachear RSC; escribir la caché desde la página (carreras en el índice); iPad en las imágenes de arranque.
+- **Consecuencias.** Tras una visita con red, `/directo` y `/alineacion` cargan en modo avión, pero registrar eventos sin red sigue sin persistir hasta el 4.2. Quien comparta el dispositivo sin cerrar sesión ve las copias del usuario anterior (el cierre de sesión las borra). Un cambio de la política exige regenerar `public/sw.js` (`pnpm sw:build`).
 
 ---
 
