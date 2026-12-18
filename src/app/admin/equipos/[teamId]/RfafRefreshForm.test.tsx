@@ -109,6 +109,62 @@ describe("RfafRefreshForm", () => {
     expect(screen.getByRole("group", { name: "Avisos" })).toBeInTheDocument();
   });
 
+  it("names the only action «Volver» when there is nothing to apply, and it returns to idle without a call", async () => {
+    actions.refreshRfafTeamAction.mockResolvedValueOnce(
+      preview({ plan: { ...PLAN, additions: { players: [], matches: [] }, links: { players: [], matches: [] } } }),
+    );
+    render(<RfafRefreshForm teamId={TEAM_ID} />);
+    fireEvent.click(screen.getByRole("button", { name: "Actualizar desde la RFAF" }));
+    await screen.findByText("No hay cambios que aplicar.");
+
+    expect(screen.queryByRole("button", { name: "Cancelar" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Volver" }));
+
+    expect(screen.getByRole("button", { name: "Actualizar desde la RFAF" })).toHaveFocus();
+    expect(actions.refreshRfafTeamAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("moves focus to the proposed changes after the preview, so keyboard users keep their place", async () => {
+    await openPreview();
+
+    expect(screen.getByRole("region", { name: "Cambios propuestos" })).toHaveFocus();
+  });
+
+  it("moves focus to the result after confirming, and «Volver a actualizar» returns to idle without a call", async () => {
+    await openPreview();
+    actions.refreshRfafTeamAction.mockResolvedValueOnce({ kind: "done", summary: SUMMARY });
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar actualización" }));
+
+    const summary = await screen.findByRole("region", { name: "Resultado de la actualización" });
+    expect(summary).toHaveFocus();
+
+    fireEvent.click(screen.getByRole("button", { name: "Volver a actualizar" }));
+
+    expect(screen.queryByRole("region", { name: "Resultado de la actualización" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Actualizar desde la RFAF" })).toHaveFocus();
+    expect(actions.refreshRfafTeamAction).toHaveBeenCalledTimes(2);
+
+    actions.refreshRfafTeamAction.mockResolvedValueOnce(preview());
+    fireEvent.click(screen.getByRole("button", { name: "Actualizar desde la RFAF" }));
+    expect(await screen.findByRole("region", { name: "Cambios propuestos" })).toHaveFocus();
+  });
+
+  it("moves focus to the error after a failed request", async () => {
+    actions.refreshRfafTeamAction.mockResolvedValueOnce({ kind: "error", message: "RFAF no disponible: la conexión con la RFAF no está configurada." });
+    render(<RfafRefreshForm teamId={TEAM_ID} />);
+    fireEvent.click(screen.getByRole("button", { name: "Actualizar desde la RFAF" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toContainElement(alert);
+  });
+
+  it("does not steal focus on the first render", () => {
+    render(<RfafRefreshForm teamId={TEAM_ID} />);
+
+    expect(document.body).toHaveFocus();
+  });
+
   it("confirms with only the team id, the step and the opaque fingerprint: no names, plan or links in hidden fields (RR-3 S2)", async () => {
     const { container } = await openPreview();
 
@@ -167,6 +223,7 @@ describe("RfafRefreshForm", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
 
+    expect(screen.getByRole("button", { name: "Actualizar desde la RFAF" })).toHaveFocus();
     expect(screen.queryByRole("region", { name: "Cambios propuestos" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Confirmar actualización" })).toBeNull();
     expect(screen.getByRole("button", { name: "Actualizar desde la RFAF" })).toBeEnabled();

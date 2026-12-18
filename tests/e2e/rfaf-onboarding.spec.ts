@@ -130,6 +130,8 @@ test("a team with stored links shows only the refresh: «RFAF no disponible» wi
     await page.getByRole("button", { name: "Actualizar desde la RFAF" }).click();
 
     await expect(page.getByRole("alert").filter({ hasText: "RFAF no disponible" })).toHaveCount(1);
+    // Focus follows the outcome instead of falling to <body> when the pressed button goes away.
+    await expect(page.locator(":focus")).toContainText("RFAF no disponible");
     await expect(page.getByRole("region", { name: "Cambios propuestos" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Confirmar actualización" })).toHaveCount(0);
     expect(rfafRequests).toEqual([]);

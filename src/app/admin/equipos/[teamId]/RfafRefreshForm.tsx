@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, type ReactNode } from "react";
+import { useActionState, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 
 import { ActionButton } from "@/app/_components/action-button/ActionButton";
 import { FormMessage } from "@/app/_components/form-message/FormMessage";
@@ -52,11 +52,11 @@ function warningItem(warning: RefreshWarning, index: number) {
   );
 }
 
-function PlanView({ plan }: { plan: RefreshPlan }) {
+function PlanView({ plan, ref }: { plan: RefreshPlan; ref: Ref<HTMLElement> }) {
   const { additions, links, warnings } = plan;
   const hasChanges = additions.players.length + additions.matches.length + links.players.length + links.matches.length > 0;
   return (
-    <section aria-label="Cambios propuestos" className="flex flex-col gap-4">
+    <section ref={ref} tabIndex={-1} aria-label="Cambios propuestos" className="flex flex-col gap-4">
       {hasChanges ? null : <p className="type-body">No hay cambios que aplicar.</p>}
       <Group title="Se añadirán" empty={additions.players.length + additions.matches.length === 0}>
         {additions.players.map((player, index) => (
@@ -103,28 +103,53 @@ function PlanView({ plan }: { plan: RefreshPlan }) {
  */
 export function RfafRefreshForm({ teamId }: { teamId: string }) {
   const [state, action, pending] = useActionState(refreshRfafTeamAction, IDLE);
-  // Cancelling returns to the idle view; the next submission returns a new state object, which shows again.
+  // Cancelling, «Volver» and «Volver a actualizar» return to the idle view; the next submission returns a new
+  // state object, which shows again.
   const [dismissed, setDismissed] = useState<RfafRefreshState | null>(null);
+  // Whatever a request produced (proposed changes, result or error) takes focus, so keyboard and screen-reader
+  // users are not dropped on <body> when the button they pressed is disabled and then removed.
+  const outcome = useRef<HTMLElement>(null);
+  const form = useRef<HTMLFormElement>(null);
 
-  if (state.kind === "done") {
-    return <ImportSummaryView summary={state.summary} title="Resultado de la actualización" notice="Actualización completada." />;
+  useEffect(() => {
+    if (state.kind !== "idle") outcome.current?.focus();
+  }, [state]);
+  useEffect(() => {
+    if (dismissed !== null) form.current?.querySelector<HTMLElement>('button[type="submit"]')?.focus();
+  }, [dismissed]);
+
+  if (state.kind === "done" && state !== dismissed) {
+    return (
+      <ImportSummaryView ref={outcome} summary={state.summary} title="Resultado de la actualización" notice="Actualización completada.">
+        <ActionButton tone="outline" label="Volver a actualizar" onPress={() => setDismissed(state)} />
+      </ImportSummaryView>
+    );
   }
 
   const preview = state.kind === "preview" && state !== dismissed ? state : null;
   const canConfirm = preview !== null && preview.plan.additions.players.length + preview.plan.additions.matches.length + preview.plan.links.players.length + preview.plan.links.matches.length > 0;
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form ref={form} action={action} className="flex flex-col gap-4">
       <input type="hidden" name="teamId" value={teamId} />
       <input type="hidden" name="step" value={preview ? "confirm" : "preview"} />
       {preview ? <input type="hidden" name="fingerprint" value={preview.fingerprint} /> : null}
       {pending ? <FormMessage notice="Consultando la RFAF…" /> : null}
-      {state.kind === "error" && !pending && state !== dismissed ? <FormMessage error={state.message} /> : null}
+      {state.kind === "error" && !pending && state !== dismissed ? (
+        <div
+          ref={(node) => {
+            outcome.current = node;
+          }}
+          tabIndex={-1}
+        >
+          <FormMessage error={state.message} />
+        </div>
+      ) : null}
       {preview && !pending && preview.stale ? <FormMessage notice={REFRESH_STALE_MESSAGE} /> : null}
-      {preview ? <PlanView plan={preview.plan} /> : null}
+      {preview ? <PlanView plan={preview.plan} ref={outcome} /> : null}
       {preview ? (
         <>
           {canConfirm ? <ActionButton tone="primary" label="Confirmar actualización" submit disabled={pending} /> : null}
-          <ActionButton tone="outline" label="Cancelar" disabled={pending} onPress={() => setDismissed(state)} />
+          <ActionButton tone="outline" label={canConfirm ? "Cancelar" : "Volver"} disabled={pending} onPress={() => setDismissed(state)} />
         </>
       ) : (
         <ActionButton tone="primary" label="Actualizar desde la RFAF" submit disabled={pending} />

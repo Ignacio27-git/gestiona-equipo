@@ -1,3 +1,5 @@
+import type { ReactNode, Ref } from "react";
+
 import { FormMessage } from "@/app/_components/form-message/FormMessage";
 import { SUMMARY_LABELS } from "@/app/admin/_messages";
 import type { ImportSummary } from "@/application/importer/team-importer";
@@ -16,9 +18,23 @@ const ROWS: readonly { label: string; value: (summary: ImportSummary) => number 
  * The counts the database returned after an import or a refresh (RR-15, P7): added, linked and skipped rows.
  * The values are the RPC's own, so what is shown is what was written. Names never appear here.
  */
-export function ImportSummaryView({ summary, title, notice }: { summary: ImportSummary; title: string; notice: string }) {
+export function ImportSummaryView({
+  summary,
+  title,
+  notice,
+  ref,
+  children,
+}: {
+  summary: ImportSummary;
+  title: string;
+  notice: string;
+  /** When given, the region can take focus from code (tabIndex -1), e.g. after the request that produced it. */
+  ref?: Ref<HTMLElement>;
+  /** Optional actions shown after the counts. */
+  children?: ReactNode;
+}) {
   return (
-    <section aria-label={title} className="flex flex-col gap-3">
+    <section ref={ref} tabIndex={ref ? -1 : undefined} aria-label={title} className="flex flex-col gap-3">
       <FormMessage notice={notice} />
       {summary.linksAlreadyRegistered ? (
         <FormMessage notice="Los enlaces ya estaban registrados: se mantienen los guardados y no se han modificado." />
@@ -31,6 +47,7 @@ export function ImportSummaryView({ summary, title, notice }: { summary: ImportS
           </div>
         ))}
       </dl>
+      {children}
     </section>
   );
 }
