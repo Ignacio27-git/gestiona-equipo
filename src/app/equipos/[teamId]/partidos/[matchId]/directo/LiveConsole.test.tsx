@@ -7,6 +7,9 @@ import type { MatchEvent, RecordedEvent } from "@/domain/match";
 const { recordLiveEventAction, renderMinutesReportPdf } = vi.hoisted(() => ({ recordLiveEventAction: vi.fn(), renderMinutesReportPdf: vi.fn() }));
 vi.mock("@/app/equipos/[teamId]/partidos/[matchId]/directo/actions", () => ({ recordLiveEventAction }));
 vi.mock("@/infrastructure/pdf", () => ({ renderMinutesReportPdf }));
+vi.mock("@/app/_pwa/OfflineWarmup", () => ({
+  OfflineWarmup: ({ revision }: { revision?: number }) => <span data-testid="offline-warmup" data-revision={revision ?? ""} />,
+}));
 
 import { LiveConsole } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/LiveConsole";
 
@@ -69,6 +72,17 @@ describe("LiveConsole", () => {
     renderMinutesReportPdf.mockResolvedValue(new Blob(["%PDF-1.3"], { type: "application/pdf" }));
   });
   afterEach(() => vi.useRealTimers());
+
+  test("asks to renew the offline copy with the length of the log, so each recorded event re-warms it", async () => {
+    fakeServer([LINEUP, START]);
+    renderConsole([LINEUP, START]);
+    expect(screen.getByTestId("offline-warmup")).toHaveAttribute("data-revision", "2");
+
+    fireEvent.click(screen.getByRole("button", { name: "Pausar el reloj" }));
+    await screen.findByRole("button", { name: "Reanudar el reloj" });
+
+    expect(screen.getByTestId("offline-warmup")).toHaveAttribute("data-revision", "3");
+  });
 
   test("shows the score, the clock derived from the log, and the players with their minutes (S4.2)", () => {
     renderConsole([LINEUP, START]);

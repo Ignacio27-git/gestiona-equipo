@@ -14,6 +14,9 @@ const { liveMatchFor, notFound, redirect, renderMinutesReportPdf } = vi.hoisted(
 vi.mock("@/composition", () => ({ liveMatchFor }));
 vi.mock("@/infrastructure/pdf", () => ({ renderMinutesReportPdf }));
 vi.mock("next/navigation", () => ({ redirect, notFound }));
+vi.mock("@/app/_pwa/OfflineWarmup", () => ({
+  OfflineWarmup: ({ revision }: { revision?: number }) => <span data-testid="offline-warmup" data-revision={revision ?? ""} />,
+}));
 vi.mock("@/app/equipos/[teamId]/partidos/[matchId]/directo/actions", () => ({ recordLiveEventAction: vi.fn() }));
 
 import LivePage from "@/app/equipos/[teamId]/partidos/[matchId]/directo/page";

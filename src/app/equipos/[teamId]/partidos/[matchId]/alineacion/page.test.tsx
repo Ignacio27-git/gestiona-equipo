@@ -14,6 +14,9 @@ vi.mock("@/composition", () => ({ liveMatchFor }));
 vi.mock("next/navigation", () => ({ redirect, notFound, useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/app/equipos/[teamId]/partidos/[matchId]/directo/actions", () => ({ recordLiveEventAction: vi.fn() }));
 vi.mock("@/app/equipos/[teamId]/partidos/[matchId]/alineacion/actions", () => ({ addGuestAction: vi.fn() }));
+vi.mock("@/app/_pwa/OfflineWarmup", () => ({
+  OfflineWarmup: ({ revision }: { revision?: number }) => <span data-testid="offline-warmup" data-revision={revision ?? ""} />,
+}));
 
 import LineupPage from "@/app/equipos/[teamId]/partidos/[matchId]/alineacion/page";
 
@@ -41,6 +44,12 @@ async function renderPage(search: Record<string, string> = {}) {
 }
 
 describe("lineup page", () => {
+  it("keeps the live console and the lineup ready offline while it is open", async () => {
+    liveMatchFor.mockResolvedValue({ ok: true, value: LOADED });
+    await renderPage();
+    expect(screen.getByTestId("offline-warmup")).toBeInTheDocument();
+  });
+
   beforeEach(() => {
     liveMatchFor.mockReset();
     redirect.mockClear();

@@ -15,6 +15,9 @@ const { matchFor, matchReportFor, notFound, redirect, renderMinutesReportPdf } =
 vi.mock("@/composition", () => ({ matchFor, matchReportFor }));
 vi.mock("@/infrastructure/pdf", () => ({ renderMinutesReportPdf }));
 vi.mock("next/navigation", () => ({ redirect, notFound }));
+vi.mock("@/app/_pwa/OfflineWarmup", () => ({
+  OfflineWarmup: ({ revision }: { revision?: number }) => <span data-testid="offline-warmup" data-revision={revision ?? ""} />,
+}));
 vi.mock("@/app/equipos/[teamId]/partidos/actions", () => ({
   saveMatchAction: vi.fn(),
   archiveMatchAction: vi.fn(),
@@ -53,6 +56,12 @@ async function renderPage(search: Record<string, string> = {}) {
 }
 
 describe("match page", () => {
+  it("keeps the live console and the lineup ready offline while it is open", async () => {
+    matchFor.mockResolvedValue({ ok: true, value: { team: TEAM, match: MATCH, archived: false } });
+    await renderPage();
+    expect(screen.getByTestId("offline-warmup")).toBeInTheDocument();
+  });
+
   beforeEach(() => {
     matchFor.mockReset();
     matchReportFor.mockReset();

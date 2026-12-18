@@ -1,1 +1,1 @@
-export { renderMinutesReportPdf } from "./render-minutes-report";
+export { preloadPdfLibrary, renderMinutesReportPdf } from "./render-minutes-report";

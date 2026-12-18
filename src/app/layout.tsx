@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { preload } from "react-dom";
 
+import { PwaRegistrar } from "@/app/_pwa/PwaRegistrar";
+
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -26,7 +28,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
 
   return (
     <html lang="es" className="h-full antialiased">
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {children}
+        <PwaRegistrar />
+      </body>
     </html>
   );
 }

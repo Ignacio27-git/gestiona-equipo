@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
+import { OfflineWarmup } from "@/app/_pwa/OfflineWarmup";
 import { FormMessage } from "@/app/_components/form-message/FormMessage";
 import { LinkButton } from "@/app/_components/link-button/LinkButton";
 import { exitIfRefused } from "@/app/equipos/[teamId]/_guard";
@@ -53,6 +54,7 @@ export default async function LineupPage({
 
   return (
     <>
+      <OfflineWarmup />
       <header className="flex flex-col gap-1">
         <h1 className="type-headline break-words">Alineación · {match.opponent}</h1>
       </header>

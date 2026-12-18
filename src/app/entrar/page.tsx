@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { PurgeOnMount } from "@/app/_pwa/PurgeOnMount";
 import { sanitizeNext } from "@/application/access/route-guard";
 import { LoginForm } from "@/app/entrar/LoginForm";
 
@@ -10,6 +11,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/entrar">) 
 
   return (
     <main className="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-center gap-6 px-4 py-8">
+      <PurgeOnMount />
       <header className="flex flex-col gap-1">
         <p className="type-label text-ink-2">Gestiona Equipo</p>
         <h1 className="type-headline">Entrar</h1>
