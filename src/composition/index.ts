@@ -44,6 +44,7 @@ export {
   listCoachAccounts,
   previewRfafTeam,
   reactivateCoachAccount,
+  refreshRfafTeam,
   removeCoachFromTeam,
   resetCoachAccountPassword,
   rfafSourceStatus,

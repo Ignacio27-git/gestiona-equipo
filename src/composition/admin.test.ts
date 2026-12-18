@@ -1,4 +1,7 @@
 // @vitest-environment node
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { createAdminAuthClient, createSessionClient } = vi.hoisted(() => ({
@@ -11,6 +14,11 @@ vi.mock("@/infrastructure/supabase/env", () => ({
 }));
 vi.mock("@/infrastructure/supabase/server-client", () => ({ createSessionClient }));
 vi.mock("@/infrastructure/supabase/admin", () => ({ createAdminAuthClient }));
+// The real importer spaces its requests with a sleep; the wiring under test is everything else.
+vi.mock("@/composition/rfaf", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/composition/rfaf")>();
+  return { ...original, createRfafImporter: (overrides = {}) => original.createRfafImporter({ sleep: async () => undefined, ...overrides }) };
+});
 
 import {
   createCoachAccount,
@@ -20,6 +28,7 @@ import {
   listCoachAccounts,
   listAllTeams,
   previewRfafTeam,
+  refreshRfafTeam,
   rfafSourceStatus,
 } from "@/composition/admin";
 import { FORMAT_PRESETS } from "@/domain/team";
@@ -249,5 +258,130 @@ describe("composition RFAF import wiring", () => {
       },
     });
     expect(network).not.toHaveBeenCalled();
+  });
+});
+
+describe("composition RFAF refresh wiring", () => {
+  const TEAM_ID = "a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1";
+  const CALENDAR =
+    "https://www.rfaf.es/pnfg/NPcd/NFG_VisCalendario_Vis?cod_primaria=1000120&codtemporada=22&codcompeticion=48466362&codgrupo=48466366&CodJornada=9";
+  const TEAM_PAGE = "https://www.rfaf.es/pnfg/NPcd/NFG_VisEquipos?cod_primaria=1000119&Codigo_Equipo=45111796";
+  const STORED = { calendar_url: CALENDAR, team_url: TEAM_PAGE };
+  const FIXTURES = join(__dirname, "..", "infrastructure", "rfaf", "__fixtures__");
+  const EMPTY_STATE = { players: [], matches: [] };
+
+  function refreshSession(user: { id: string } | null, isAdmin: boolean, source: typeof STORED | null) {
+    const rpc = vi.fn(async (fn: string): Promise<{ data: unknown; error: null }> => ({
+      data: fn === "is_club_admin" ? isAdmin : fn === "team_source_state" ? EMPTY_STATE : null,
+      error: null,
+    }));
+    const rowFor = (table: string) => (table === "teams" ? { id: TEAM_ID, name: "Benjamin A", format: FORMAT_PRESETS.F7 } : source);
+    const client = {
+      auth: { getUser: async () => ({ data: { user }, error: user ? null : { status: 401 } }) },
+      rpc,
+      from: (table: string) => ({
+        select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: rowFor(table), error: null }) }) }),
+        insert: vi.fn(async () => ({ error: null })),
+      }),
+    };
+    return { client, rpc };
+  }
+
+  /** Answers each page with a same-host redirect first (as the real site does), then the fixture. */
+  function rfafNetwork() {
+    const urls: string[] = [];
+    const headers: Record<string, string>[] = [];
+    const stub = vi.fn(async (url: string, init: { headers: Record<string, string> }) => {
+      urls.push(url);
+      headers.push(init.headers);
+      if (urls.filter((u) => u === url).length % 2 === 1) {
+        return new Response(null, { status: 302, headers: { Location: url, "Set-Cookie": "sid=1; Path=/" } });
+      }
+      const name = new URL(url).pathname.endsWith("NFG_VisEquipos") ? "team.html" : "calendar.html";
+      return new Response(new Uint8Array(readFileSync(join(FIXTURES, name))));
+    });
+    return { stub, urls, headers };
+  }
+
+  beforeEach(() => {
+    createAdminAuthClient.mockReset();
+    createSessionClient.mockReset();
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("refuses a coach and a missing session before any network, state read or write (RR-1)", async () => {
+    const network = vi.fn();
+    vi.stubGlobal("fetch", network);
+    const coach = refreshSession({ id: "coach" }, false, STORED);
+    createSessionClient.mockReturnValue(coach.client);
+
+    expect(await refreshRfafTeam({ teamId: TEAM_ID, step: "preview" })).toEqual({ ok: false, error: { kind: "forbidden" } });
+    expect(await refreshRfafTeam({ teamId: TEAM_ID, step: "confirm", fingerprint: "x" })).toEqual({ ok: false, error: { kind: "forbidden" } });
+    createSessionClient.mockReturnValue(refreshSession(null, false, null).client);
+    expect(await refreshRfafTeam({ teamId: TEAM_ID, step: "preview" })).toEqual({ ok: false, error: { kind: "unauthenticated" } });
+
+    expect(network).not.toHaveBeenCalled();
+    expect(coach.rpc).not.toHaveBeenCalledWith("team_source_state", expect.anything());
+    expect(coach.rpc).not.toHaveBeenCalledWith("import_team_from_source", expect.anything());
+  });
+
+  it("a team without stored links answers no-source with zero requests (RR-13 S2)", async () => {
+    const admin = refreshSession({ id: ADMIN_ID }, true, null);
+    createSessionClient.mockReturnValue(admin.client);
+    const network = vi.fn();
+    vi.stubGlobal("fetch", network);
+
+    expect(await refreshRfafTeam({ teamId: TEAM_ID, step: "preview" })).toEqual({ ok: false, error: { kind: "no-source" } });
+    expect(network).not.toHaveBeenCalled();
+    expect(admin.rpc).not.toHaveBeenCalledWith("team_source_state", expect.anything());
+  });
+
+  it("a blank RFAF_CONTACT is misconfigured with zero requests, state reads and writes (RR-15 S3)", async () => {
+    const admin = refreshSession({ id: ADMIN_ID }, true, STORED);
+    createSessionClient.mockReturnValue(admin.client);
+    const network = vi.fn();
+    vi.stubGlobal("fetch", network);
+    vi.stubEnv("RFAF_CONTACT", "");
+
+    expect(await refreshRfafTeam({ teamId: TEAM_ID, step: "preview" })).toEqual({ ok: false, error: { kind: "import", reason: "misconfigured" } });
+    expect(network).not.toHaveBeenCalled();
+    expect(admin.rpc).not.toHaveBeenCalledWith("team_source_state", expect.anything());
+    expect(admin.rpc).not.toHaveBeenCalledWith("import_team_from_source", expect.anything());
+  });
+
+  it("previews with 4 requests, an honest User-Agent and a SHA-256 fingerprint, then applies the same writes on confirm", async () => {
+    const admin = refreshSession({ id: ADMIN_ID }, true, STORED);
+    createSessionClient.mockReturnValue(admin.client);
+    const network = rfafNetwork();
+    vi.stubGlobal("fetch", network.stub);
+    vi.stubEnv("RFAF_CONTACT", "club@example.test");
+
+    const preview = await refreshRfafTeam({ teamId: TEAM_ID, step: "preview" });
+
+    if (!preview.ok || preview.value.kind !== "preview") throw new Error("expected a preview");
+    expect(preview.value.fingerprint).toMatch(/^[0-9a-f]{64}$/);
+    expect(preview.value.plan.additions.players.length).toBeGreaterThan(0);
+    expect(network.urls).toEqual([TEAM_PAGE, TEAM_PAGE, CALENDAR, CALENDAR]);
+    expect(network.headers.every((h) => h["User-Agent"] === "gestiona-equipo/0.1 (club@example.test) automated-client")).toBe(true);
+    expect(admin.rpc).toHaveBeenCalledWith("team_source_state", { p_team_id: TEAM_ID });
+    expect(admin.rpc).not.toHaveBeenCalledWith("import_team_from_source", expect.anything());
+
+    admin.rpc.mockImplementation(async (fn: string) => ({
+      data:
+        fn === "is_club_admin"
+          ? true
+          : fn === "team_source_state"
+            ? EMPTY_STATE
+            : { players_added: 5, players_linked: 0, players_skipped: 0, matches_added: 2, matches_linked: 0, matches_skipped: 0 },
+      error: null,
+    }));
+    const done = await refreshRfafTeam({ teamId: TEAM_ID, step: "confirm", fingerprint: preview.value.fingerprint });
+
+    expect(done.ok && done.value.kind).toBe("done");
+    expect(network.urls).toHaveLength(8);
+    expect(admin.rpc).toHaveBeenCalledWith("import_team_from_source", expect.objectContaining({ p_team_id: TEAM_ID }));
   });
 });

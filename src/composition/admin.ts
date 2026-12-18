@@ -1,5 +1,7 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
+
 import { cookies } from "next/headers";
 
 import type { AdminDeps } from "@/application/access/admin-ports";
@@ -14,6 +16,7 @@ import { assignCoach, createTeam, listTeams, removeCoach, teamAssignments } from
 import type { Viewer } from "@/application/access/viewer";
 import { importTeamFromSource, teamSourceStatus } from "@/application/importer/team-import";
 import { createTeamFromSource, previewTeamImport } from "@/application/importer/team-onboarding";
+import { confirmTeamRefresh, previewTeamRefresh } from "@/application/importer/team-refresh";
 import { rfafSourceValidator } from "@/infrastructure/rfaf";
 import { createAdminAuthClient } from "@/infrastructure/supabase/admin";
 import { createCoachAccounts, type AdminAuthClient } from "@/infrastructure/supabase/coach-accounts";
@@ -22,6 +25,7 @@ import { createMemberships } from "@/infrastructure/supabase/memberships";
 import { createSessionClient, type SessionClient } from "@/infrastructure/supabase/server-client";
 import { createTeamCatalog } from "@/infrastructure/supabase/team-catalog";
 import { createTeamImportStore } from "@/infrastructure/supabase/team-import-store";
+import { createTeamSourceState } from "@/infrastructure/supabase/team-source-state";
 import { createTeamSourceStore } from "@/infrastructure/supabase/team-source-store";
 import { createViewerSource } from "@/infrastructure/supabase/viewer";
 
@@ -147,4 +151,25 @@ export async function importRfafTeam(input: { teamId: unknown; calendarUrl?: unk
     viewer,
     input,
   );
+}
+
+/**
+ * Admin only: refresh a team from the RFAF links it already stores. `preview` fetches once and returns the plan
+ * (additions, links, warnings) with an opaque fingerprint, writing nothing. `confirm` fetches again, recomputes
+ * under the current rows and applies only when the fingerprint of the writes is unchanged; the client sends
+ * nothing but the team id and that fingerprint (D-45). The importer is a recipe until a fetch starts.
+ */
+export async function refreshRfafTeam(input: { teamId: unknown; step: "preview" | "confirm"; fingerprint?: unknown }) {
+  const { viewer, deps, client } = await adminRequest();
+  const refreshDeps = {
+    importer: createRfafImporter(),
+    teams: deps.teams,
+    sources: createTeamSourceStore(client),
+    state: createTeamSourceState(client),
+    imports: createTeamImportStore(client),
+    digest: (text: string) => createHash("sha256").update(text).digest("hex"),
+  };
+  return input.step === "confirm"
+    ? confirmTeamRefresh(refreshDeps, viewer, { teamId: input.teamId, fingerprint: input.fingerprint })
+    : previewTeamRefresh(refreshDeps, viewer, { teamId: input.teamId });
 }
