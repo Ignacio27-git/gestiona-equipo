@@ -6,21 +6,13 @@ import { ActionButton } from "@/app/_components/action-button/ActionButton";
 import { FormMessage } from "@/app/_components/form-message/FormMessage";
 import { TextField } from "@/app/_components/text-field/TextField";
 import { importRfafTeamAction, type RfafImportState } from "@/app/admin/equipos/[teamId]/actions";
-import type { ImportSummary } from "@/application/importer/team-importer";
+import { ImportSummaryView } from "@/app/admin/equipos/[teamId]/ImportSummaryView";
 
 const IDLE: RfafImportState = { kind: "idle" };
 
-const ROWS: readonly { label: string; value: (summary: ImportSummary) => number }[] = [
-  { label: "Jugadores añadidos", value: (s) => s.playersAdded },
-  { label: "Jugadores omitidos (ya existían)", value: (s) => s.playersSkipped },
-  { label: "Partidos añadidos", value: (s) => s.matchesAdded },
-  { label: "Partidos omitidos (ya existían)", value: (s) => s.matchesSkipped },
-  { label: "Partidos omitidos (sin fecha)", value: (s) => s.fixturesWithoutDate },
-];
-
 /**
- * One click opens the confirmation, a second one runs the import (no preview step). A team without stored
- * links also asks for both RFAF links. The posted fields are the team id and those links only.
+ * One click opens the confirmation, a second one runs the import (no preview step). Since 3.3 the page shows it only
+ * for a team without a stored RFAF source, which also asks for both RFAF links; a team that has one refreshes instead. The posted fields are the team id and those links only.
  */
 export function RfafImportForm({ teamId, hasSource }: { teamId: string; hasSource: boolean }) {
   const [state, action, pending] = useActionState(importRfafTeamAction, IDLE);
@@ -28,7 +20,7 @@ export function RfafImportForm({ teamId, hasSource }: { teamId: string; hasSourc
   // Cancelling dismisses the current error; the next submission returns a new state object, which shows again.
   const [dismissed, setDismissed] = useState<RfafImportState | null>(null);
 
-  if (state.kind === "done") return <ImportSummaryView summary={state.summary} />;
+  if (state.kind === "done") return <ImportSummaryView summary={state.summary} title="Resultado de la importación" notice="Importación completada." />;
 
   const urls = state.kind === "error" ? state.urls : undefined;
   return (
@@ -57,24 +49,5 @@ export function RfafImportForm({ teamId, hasSource }: { teamId: string; hasSourc
         <ActionButton tone="primary" label="Importar desde la RFAF" onPress={() => setConfirming(true)} />
       )}
     </form>
-  );
-}
-
-function ImportSummaryView({ summary }: { summary: ImportSummary }) {
-  return (
-    <section aria-label="Resultado de la importación" className="flex flex-col gap-3">
-      <FormMessage notice="Importación completada." />
-      {summary.linksAlreadyRegistered ? (
-        <FormMessage notice="Los enlaces ya estaban registrados: se mantienen los guardados y no se han modificado." />
-      ) : null}
-      <dl className="flex flex-col gap-1">
-        {ROWS.map((row) => (
-          <div key={row.label} className="flex items-center justify-between gap-3 border-l-4 border-line-strong bg-board-2 px-3 py-2">
-            <dt className="type-body">{row.label}</dt>
-            <dd className="type-team">{row.value(summary)}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
   );
 }

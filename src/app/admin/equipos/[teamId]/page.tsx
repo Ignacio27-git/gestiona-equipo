@@ -10,10 +10,11 @@ import { LinkButton } from "@/app/_components/link-button/LinkButton";
 import { formatLabel } from "@/application/access/format-options";
 import { rfafSourceStatus, teamAssignmentsFor } from "@/composition";
 import { RfafImportForm } from "@/app/admin/equipos/[teamId]/RfafImportForm";
+import { RfafRefreshForm } from "@/app/admin/equipos/[teamId]/RfafRefreshForm";
 
 export const metadata: Metadata = { title: "Equipo · Gestiona Equipo" };
 
-// The import may take up to 45 s (composition deadline); on a page this value governs its Server Actions.
+// An import or a refresh may take up to 45 s (composition deadline); on a page this value governs its Server Actions.
 export const maxDuration = 60;
 
 export default async function TeamPage({ params, searchParams }: PageProps<"/admin/equipos/[teamId]">) {
@@ -41,11 +42,24 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/adm
       </nav>
 
       <section className="flex flex-col gap-3">
-        <h2 className="type-title">Importar desde la RFAF</h2>
-        <p className="type-body text-ink-2">
-          Añade la plantilla y los partidos de la RFAF. Solo se insertan los que faltan: lo que ya tienes no se cambia ni se borra.
-        </p>
-        {source.ok ? <RfafImportForm teamId={team.id} hasSource={source.value.hasSource} /> : <FormMessage error={failureMessage(source.error)} />}
+        {source.ok && source.value.hasSource ? (
+          <>
+            <h2 className="type-title">Actualizar desde la RFAF</h2>
+            <p className="type-body text-ink-2">
+              Consulta la RFAF con los enlaces guardados y te enseña qué cambiaría antes de aplicar nada. Solo se añade lo que falta y se vincula lo
+              que ya tienes: lo demás no se cambia ni se borra.
+            </p>
+            <RfafRefreshForm teamId={team.id} />
+          </>
+        ) : (
+          <>
+            <h2 className="type-title">Importar desde la RFAF</h2>
+            <p className="type-body text-ink-2">
+              Añade la plantilla y los partidos de la RFAF. Solo se insertan los que faltan: lo que ya tienes no se cambia ni se borra.
+            </p>
+            {source.ok ? <RfafImportForm teamId={team.id} hasSource={false} /> : <FormMessage error={failureMessage(source.error)} />}
+          </>
+        )}
       </section>
 
       <section className="flex flex-col gap-3">

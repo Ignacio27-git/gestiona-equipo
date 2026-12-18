@@ -9,7 +9,16 @@ import { RfafImportForm } from "@/app/admin/equipos/[teamId]/RfafImportForm";
 const TEAM_ID = "a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1";
 const CAL = "https://www.rfaf.es/pnfg/NPcd/NFG_VisCalendario_Vis?x=1";
 const TEAM = "https://www.rfaf.es/pnfg/NPcd/NFG_VisEquipos?Codigo_Equipo=1";
-const SUMMARY = { playersAdded: 12, playersSkipped: 1, matchesAdded: 9, matchesSkipped: 2, fixturesWithoutDate: 3, linksAlreadyRegistered: false };
+const SUMMARY = {
+  playersAdded: 12,
+  playersLinked: 5,
+  playersSkipped: 1,
+  matchesAdded: 9,
+  matchesLinked: 4,
+  matchesSkipped: 2,
+  fixturesWithoutDate: 3,
+  linksAlreadyRegistered: false,
+};
 
 describe("RfafImportForm for a team with stored links", () => {
   beforeEach(() => actions.importRfafTeamAction.mockReset());
@@ -62,7 +71,7 @@ describe("RfafImportForm for a team with stored links", () => {
     expect(screen.queryByText(/ya estaban registrados/i)).toBeNull();
   });
 
-  it("posts only the team id on confirm, then shows the five counts (RI-2 S3)", async () => {
+  it("posts only the team id on confirm, then shows the seven counts, linked ones included (RI-2 S3, P7)", async () => {
     actions.importRfafTeamAction.mockResolvedValue({ kind: "done", summary: SUMMARY });
     const { container } = render(<RfafImportForm teamId={TEAM_ID} hasSource />);
 
@@ -75,6 +84,9 @@ describe("RfafImportForm for a team with stored links", () => {
     expect(within(summary).getByText("Partidos añadidos").nextSibling).toHaveTextContent("9");
     expect(within(summary).getByText("Partidos omitidos (ya existían)").nextSibling).toHaveTextContent("2");
     expect(within(summary).getByText("Partidos omitidos (sin fecha)").nextSibling).toHaveTextContent("3");
+    expect(within(summary).getByText("Jugadores vinculados").nextSibling).toHaveTextContent("5");
+    expect(within(summary).getByText("Partidos vinculados").nextSibling).toHaveTextContent("4");
+    expect(within(summary).getAllByRole("term")).toHaveLength(7);
     const posted = actions.importRfafTeamAction.mock.calls[0]?.[1] as FormData;
     expect([...posted.keys()]).toEqual(["teamId"]);
     expect(posted.get("teamId")).toBe(TEAM_ID);
