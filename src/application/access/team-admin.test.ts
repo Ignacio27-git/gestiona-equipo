@@ -8,6 +8,8 @@ import {
   teamAssignments,
 } from "@/application/access/team-admin";
 import type { Viewer } from "@/application/access/viewer";
+import { asAdmin, type AdminResult } from "@/application/access/admin-guard";
+import { err, ok } from "@/domain/shared/result";
 import { getFormatPreset } from "@/domain/team";
 import { createInMemoryAdmin } from "@/infrastructure/memory/in-memory-admin";
 
@@ -235,5 +237,22 @@ describe("assignCoach / removeCoach", () => {
 
     expect(result).toEqual({ ok: false, error: { kind: "unavailable" } });
     expect(JSON.stringify(result)).not.toContain("TOPSECRET");
+  });
+});
+
+describe("asAdmin with a feature failure type", () => {
+  it("lets the body return its own failure next to the admin ones and keeps both in the type", async () => {
+    type Custom = { readonly kind: "custom" };
+    const denied = await asAdmin<string, Custom>(COACH, async () => ok("never"));
+    const custom = await asAdmin<string, Custom>(ADMIN, async () => err({ kind: "custom" }));
+    const typed: AdminResult<string> | typeof custom = denied;
+
+    expect(typed).toEqual({ ok: false, error: { kind: "forbidden" } });
+    expect(custom).toEqual({ ok: false, error: { kind: "custom" } });
+  });
+
+  it("accepts the calendarUrl and teamUrl issue fields", async () => {
+    const result = await asAdmin(ADMIN, async () => err({ kind: "invalid", issues: [{ field: "teamUrl", code: "invalid" }] }));
+    expect(result).toEqual({ ok: false, error: { kind: "invalid", issues: [{ field: "teamUrl", code: "invalid" }] } });
   });
 });

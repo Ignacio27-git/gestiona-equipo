@@ -14,6 +14,7 @@ export default async function NewTeamPage() {
     <>
       <h1 className="type-headline">Nuevo equipo</h1>
       <p className="type-body text-ink-2">Indica el nombre, el formato del partido y la primera equipación. El resto de ajustes se hacen desde el equipo.</p>
+      <LinkButton href="/admin/equipos/nuevo/rfaf" tone="outline" label="Dar de alta desde la RFAF" />
       <CreateTeamForm options={formatOptions()} />
       <LinkButton href="/admin/equipos" tone="outline" label="Volver" />
     </>

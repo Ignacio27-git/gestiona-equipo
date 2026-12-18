@@ -12,6 +12,7 @@ describe("public entry of the RFAF adapter (TI-1 S2)", () => {
       "createAnonymizer",
       "createFixtureFetch",
       "createRfafTeamImporter",
+      "rfafSourceValidator",
     ]);
   });
 });

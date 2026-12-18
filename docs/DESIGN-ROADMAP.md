@@ -354,6 +354,88 @@ Botones del informe en la consola y en la página del partido, y el PDF (cambio 
 
 **Resultados de la revisión visual (2026-12-14).** No pude usar el MCP de Playwright desde la ejecución del agente, así que la revisión se hizo con las pruebas de diseño del e2e y las capturas anteriores abiertas una a una. Después, el orquestador hizo la pasada con el MCP: revisó las cuatro capturas y dibujó un PDF de muestra con pdf.js (`report-pdf-a4.png`). Las capturas muestran los botones a ancho completo, sin recortes a 360 y 390 px. El PDF sale en A4 vertical con el título, el marcador, la fecha, la competición, la tabla con filas alternas y la leyenda; los acentos, la ñ, la ª y la raya se ven bien con las fuentes estándar. Queda abrir el PDF real en el móvil, como pide «Revisar» del paso 1.10.
 
+## Interfaz del paso 3.1 · Alta del equipo desde la RFAF
+
+Pantalla `/admin/equipos/nuevo/rfaf` y un enlace nuevo en `/admin/equipos/nuevo` (cambio SDD `rfaf-team-links`, un PR con `size:exception`). Decisión: D-45. Aquí solo se anota lo visual.
+
+**Sin componentes nuevos en `src/app/_components/`.** Reutiliza `TextField` (gana el tipo `url`, para que el móvil ofrezca el teclado de enlaces), `ChoiceField`, `ActionButton`, `LinkButton` y `FormMessage`. `RfafTeamForm` (de cliente, junto a la página) compone la pantalla.
+
+- **Entrada.** `/admin/equipos/nuevo` gana el botón de contorno «Dar de alta desde la RFAF» encima del formulario manual, que no cambia.
+- **En reposo.** Dos campos de enlace («Enlace del calendario» y «Enlace del equipo», 56 px) y el botón principal «Ver vista previa». «Crear equipo» no existe todavía.
+- **Consultando.** Texto «Consultando la RFAF…» (`role="status"`, con la marca de los avisos) y el botón desactivado; la vista previa anterior se oculta mientras llega la nueva.
+- **Error.** `FormMessage` con el texto en español de cada motivo (o de cada enlace erróneo) y, debajo, el botón de contorno «Dar de alta a mano» hacia `/admin/equipos/nuevo`. Los enlaces escritos se conservan. Ningún texto técnico llega a la pantalla.
+- **Vista previa.** Nombre del equipo (título), lista «Jugadores» (solo nombres) y lista «Partidos» (rival y, debajo, `Jornada 9 · 20 dic 2026 · 11:30 · Local`; «Fecha por confirmar» si falta). La fecha se compone sin datos de idioma para que servidor y navegador coincidan. Debajo, el formulario de confirmación: nombre (con el de la RFAF, editable), primera equipación, formato y «Crear equipo». Editar un enlace tras la vista previa oculta todo esto.
+- **Reglas aplicadas.** Estado con texto y no solo con el color; objetivos de 56 px o más; sin tarjetas nuevas; una sola acción principal por bloque.
+
+**Comprobaciones automáticas.** Pruebas de componente del formulario (estados, lista de jugadores y partidos, pendiente, error con enlace manual, invalidación al editar, campos enviados) y `tests/e2e/rfaf-onboarding.spec.ts` (3 pruebas contra el servidor sin contacto).
+
+**Revisión visual con el MCP de Playwright (2026-12-17, orquestador, parcial).** Sobre `pnpm start` contra la pila local de Supabase, con `RFAF_CONTACT` vacío (ninguna petición a rfaf.es; el registro de red del navegador lo confirma), a 390 px en tema oscuro: `/admin/equipos/nuevo` con el botón «Dar de alta desde la RFAF», `/admin/equipos/nuevo/rfaf` en reposo, con «RFAF no disponible» y el botón «Dar de alta a mano», y con un enlace de otro dominio («El enlace del calendario no es válido…»). Sin desbordamiento horizontal (alerta de 16 a 374 px), márgenes de 16 px, enlaces escritos conservados y sin defectos. Capturas `docs/design/evidence/mcp-rfaf-*-390-dark.png`. Queda para la revisión del usuario: tema claro y los estados de consulta, vista previa y confirmación, que necesitan una consulta real a la RFAF (contacto en `.env.local`, 4 peticiones).
+
+
+## Interfaz del paso 3.2 · Importar plantilla y calendario
+
+Sección «Importar desde la RFAF» de `/admin/equipos/[teamId]` (cambio SDD `rfaf-import`, un PR de fase con `size:exception`). Decisión: D-46. Aquí solo se anota lo visual.
+
+**Sin componentes nuevos en `src/app/_components/`.** Reutiliza `TextField` (tipo `url`), `ActionButton` y `FormMessage`. `RfafImportForm` (de cliente, junto a la página) compone la sección, entre los accesos del equipo y la lista de entrenadores.
+
+- **En reposo.** Título «Importar desde la RFAF», una línea de ayuda y el botón principal «Importar desde la RFAF». Un equipo anterior al 3.1 muestra encima los dos campos «Enlace del calendario» y «Enlace del equipo».
+- **Confirmación.** El primer toque (sin ir al servidor) revela el aviso («Se consultará la RFAF una vez… No se modifica ni se borra nada de lo que ya existe.»), «Confirmar importación» y «Cancelar»; cancelar no hace ninguna llamada.
+- **Importando.** «Importando desde la RFAF…» (`role="status"`) y los botones desactivados.
+- **Error.** `FormMessage` con el texto en español del motivo (o del enlace erróneo); los enlaces escritos se conservan y se puede reintentar. No hay resumen de éxito.
+- **Resultado.** Región «Resultado de la importación» con «Importación completada.» y una lista de cinco filas (jugadores añadidos y omitidos, partidos añadidos, omitidos por existir y omitidos por no tener fecha), con la etiqueta a la izquierda y la cifra a la derecha.
+- **Reglas aplicadas.** Estado con texto y no solo con el color; objetivos de 64 px (`ActionButton`); sin tarjetas nuevas; una sola acción principal por bloque.
+
+**Comprobaciones automáticas.** Pruebas de componente del formulario (confirmación antes de llamar, cancelar, campos enviados, pendiente, error, enlaces de un equipo anterior al 3.1, resumen de cinco cifras), de la acción y de la página, y tres pruebas e2e nuevas en `tests/e2e/rfaf-onboarding.spec.ts` (servidor sin contacto, cero peticiones a `rfaf.es`).
+
+**Revisión visual con el MCP de Playwright (regla 14), 2026-12-17, orquestador.** Hecha a 390 px con la cuenta de administración del e2e, un equipo anterior al 3.1 y un servidor sin `RFAF_CONTACT`. Estados revisados:
+
+- En reposo, con los dos campos de enlace (tema oscuro).
+- Confirmación.
+- Enlace no válido: la validación nativa de `url` y el mensaje del servidor para enlaces que no son de rfaf.es (tema oscuro).
+- Error «RFAF no disponible», en los dos temas.
+- Cancelar (tema claro).
+
+Resultado: sin desbordamiento horizontal, sin errores de consola (salvo el `favicon.ico` 404, que ya existía) y sin peticiones a `rfaf.es`. Capturas en `docs/design/evidence/mcp-rfaf-import-*`.
+
+Observación menor: al cancelar, el mensaje de error del intento anterior seguía visible hasta el siguiente envío. Corregido el mismo día: «Cancelar» oculta el error y el siguiente fallo vuelve a mostrarse, con su prueba de componente.
+
+Quedan para la revisión manual del cierre de la Fase 3:
+
+- el resumen de éxito, que necesita una importación real;
+- la sección de un equipo que ya tiene enlaces.
+
+---
+
+## Interfaz del paso 3.3 · Actualizar desde la RFAF
+
+Sección de `/admin/equipos/[teamId]` (cambio SDD `rfaf-refresh`, un PR de fase con `size:exception`). Decisión: D-47. Aquí solo se anota lo visual.
+
+**Sin componentes nuevos en `src/app/_components/`.** Reutiliza `ActionButton` y `FormMessage`. `RfafRefreshForm` y `ImportSummaryView` (el resumen compartido con la importación) viven junto a la página y se componen en el mismo lugar que el formulario del 3.2.
+
+- **Dos modos.** Sin fila en `team_sources`: la sección «Importar desde la RFAF» del 3.2 (enlaces e importación de un clic). Con fila: solo «Actualizar desde la RFAF»; la importación de un clic y el formulario de enlaces no se muestran.
+- **En reposo.** Título, una línea de ayuda y el botón principal «Actualizar desde la RFAF».
+- **Consultando.** «Consultando la RFAF…» (`role="status"`) y el botón desactivado.
+- **Vista previa.** Región «Cambios propuestos» con tres grupos: «Se añadirán», «Se vincularán» y «Avisos». El título de cada grupo lleva las cifras («Se añadirán: 11 jugadores, 24 partidos», «Avisos: 3»; un tipo sin filas no se nombra). Dentro de «Se añadirán» y «Se vincularán», los jugadores y los partidos van en subgrupos propios con una etiqueta pequeña (`type-label`, `text-ink-2`): «Jugadores» y «Partidos». El nombre del jugador usa `type-team` (mayúsculas); la línea del partido, «Jornada N · dd/mm/aaaa · Rival (local o visitante)», usa el texto normal (`type-body`), más fácil de leer en listas largas. Las filas de «Se vincularán» y de «Avisos» llevan una línea de explicación (`text-ink-2`) y un partido jugado lo indica; las de «Se añadirán» no la llevan, porque el título del grupo ya dice qué pasará. «Confirmar actualización» solo existe si hay añadidos o vínculos; «Cancelar» vuelve al reposo sin ninguna llamada. Sin cambios: «No hay cambios que aplicar.» y una sola acción, «Volver».
+- **Datos obsoletos.** La vista previa nueva sustituye a la anterior con el aviso «Los datos han cambiado desde la vista previa…».
+- **Error.** `FormMessage` con el texto en español del motivo; se puede reintentar.
+- **Resultado.** Región «Resultado de la actualización» con «Actualización completada.» y siete filas: jugadores añadidos, vinculados y omitidos; partidos añadidos, vinculados, omitidos por existir y omitidos por no tener fecha. La importación del 3.2 usa la misma lista (siete filas en lugar de cinco). Debajo, «Volver a actualizar» (`ActionButton` con contorno) vuelve al reposo sin recargar la página y sin consultar la RFAF.
+- **Foco.** Tras «Actualizar desde la RFAF» y tras «Confirmar actualización», el foco pasa a lo que ha devuelto la consulta: la región «Cambios propuestos», la región del resultado o el error (contenedores con `tabIndex={-1}`). Tras «Cancelar», «Volver» o «Volver a actualizar», vuelve al botón «Actualizar desde la RFAF». Así el teclado y el lector de pantalla no caen en `<body>` cuando el botón pulsado se desactiva y desaparece.
+- **Reglas aplicadas.** Estado con texto y no solo con el color; objetivos de 64 px (`ActionButton`); una sola acción principal por bloque; los nombres solo existen en la respuesta (sin campos ocultos).
+
+**Comprobaciones automáticas.** Pruebas de componente del formulario (grupos con nombres, confirmar solo con cambios, campos ocultos, resumen de siete filas, pendiente, cancelar, obsoleto, error), de la acción y de la página (modo según `team_sources`) y una prueba e2e actualizada en `tests/e2e/rfaf-onboarding.spec.ts` (servidor sin contacto: «RFAF no disponible», cero peticiones, ninguna fila cambiada).
+
+**Revisión visual con el MCP de Playwright (regla 14): hecha el 2026-12-18.** Matriz 390 y 1440 px × tema claro y oscuro, más 360 px, en un equipo local de usar y tirar (borrado al terminar) con los enlaces de la RFAF guardados. Con una sola vista previa real y una sola confirmación (D-06): reposo, consultando, vista previa, resultado, «Volver a actualizar» y error (servidor sin `RFAF_CONTACT`, sin contacto con la RFAF). Sin desbordamiento horizontal a 360, 390 ni 1440 px, también en las filas largas de partido.
+
+Defectos encontrados y corregidos (`fix(admin)`):
+
+1. El foco caía en `<body>` tras «Actualizar desde la RFAF» y «Confirmar actualización»: ahora pasa a la vista previa, al resultado o al error.
+2. El resultado no tenía ninguna acción: se añade «Volver a actualizar».
+3. Sin cambios, la única acción se llamaba «Cancelar»: ahora es «Volver».
+4. «Se añadirán» mezclaba jugadores y partidos (35 filas en el equipo de prueba): ahora hay subgrupos con cifras en el título y la línea del partido usa el texto normal en lugar de `type-team`.
+5. Este documento decía que todas las filas llevaban una línea de explicación; las de «Se añadirán» no la llevan y el texto ya lo dice.
+
+**Sin comprobar a la vista:** los grupos «Se vincularán» y «Avisos» y las cifras de vinculados distintas de cero, porque exigirían una plantilla con nombres reales de menores; quedan cubiertos por las pruebas de componente. **Las capturas de la vista previa no se guardan** (muestran nombres de menores, D-17): se comprobó la estructura con el MCP (títulos, subgrupos, número de filas, estilos y foco) sin capturarla. Las capturas `docs/design/evidence/rfaf-refresh-*` muestran solo cuentas y equipos ficticios del e2e; las de «sin cambios» (`rfaf-refresh-nochanges-*`) son de la pasada anterior y aún muestran «Cancelar», porque repetirlas exigía una segunda vista previa real.
+
 ---
 
 # Registro de desviaciones
@@ -406,3 +488,7 @@ Botones del informe en la consola y en la página del partido, y el PDF (cambio 
 | 2026-12-16 | D.4 | La comprobación visual del 2.3 detectó dos defectos del primer lote: minutos «0'» y «en su reparto» en los imanes del editor antes del inicio, y «Cancelar» de la barra «Colocar a …» desbordando su botón a 390 px. Corregidos (`bare` y una fila propia para «Cancelar»). | Revisión con Playwright directo, porque el MCP no estaba disponible para el agente. El orquestador la repitió con el MCP el 2026-12-17 (claro y oscuro, 390 y 1440 px), sin defectos nuevos: capturas `mcp-lineup-*` y `mcp-console-*`. |
 | 2026-12-17 | D.4 | La interfaz del paso 2.4 cablea el campo interactivo en la consola en vivo con el gesto de D-44, añade `FormationChangeBar` (no prevista en D.4) y dibuja los huecos libres como botones siempre que haya alguno libre, no solo con un jugador levantado. | Un arrastre necesita los huecos libres como destino, y el cambio de formación necesita una barra de confirmación propia (decisiones del usuario del paso 2.4). |
 | 2026-12-17 | D.4 | La comprobación visual del 2.4 detectó un defecto: la indicación para lectores de pantalla del campo no mencionaba el movimiento a un hueco libre. Corregido en `26539d6`. | Revisión del orquestador con el MCP de Playwright (claro y oscuro, 390 y 1440 px): capturas `mcp-tactics-*`. |
+| 2026-12-17 | 3.1 | La revisión visual con el MCP de Playwright la hizo el orquestador y es parcial: tema oscuro a 390 px, estados en reposo, error y enlace no válido, sin defectos. El tema claro y los estados de consulta, vista previa y confirmación quedan para la revisión del usuario. El tamaño del PR (`size:exception`) se anota en `docs/ROADMAP.md`. | El agente de implementación no tenía el MCP. La vista previa real exige consultar rfaf.es, y eso se deja a la revisión manual del paso («Revisar», punto 1). |
+| 2026-12-17 | 3.2 | La revisión visual con el MCP de Playwright de la sección de importación la hizo el orquestador, porque el agente de implementación no tenía el MCP. Cubre 390 px en tema oscuro y claro, con los estados en reposo, confirmación, enlace no válido, error y cancelar, y no encontró defectos que bloqueen. También vio que al cancelar seguía visible el error anterior, ya corregido. El resumen de éxito requiere una importación real y se revisa a mano al cerrar la Fase 3. El tamaño del PR (`size:exception`) se anota en `docs/ROADMAP.md`. | Regla 14: lo visual se comprueba con el MCP de Playwright; la importación real exige consultar `rfaf.es`. |
+| 2026-12-18 | 3.3 | La revisión visual con el MCP de Playwright de la sección «Actualizar desde la RFAF» no se hizo: el MCP no conectó (`CONNECT_TIMEOUT`). La interfaz solo tiene comprobación automática (componente y e2e sin red) y queda para la revisión manual del cierre de la Fase 3. | Herramienta no disponible; no se simula. |
+| 2026-12-18 | 3.3 | La revisión visual se hizo después con el MCP de Playwright (390 y 1440 px, claro y oscuro, más 360 px) y encontró cinco defectos, ya corregidos: foco perdido tras cada consulta, resultado sin acción («Volver a actualizar»), «Cancelar» sin cambios (ahora «Volver»), «Se añadirán» sin separar jugadores y partidos (ahora con subgrupos y cifras) y la línea de explicación de los añadidos, que el diseño prometía y no existía. Los grupos «Se vincularán» y «Avisos» no se vieron y las capturas de la vista previa no se guardan. | Los grupos sin comprobar exigían nombres reales de menores y las capturas los mostrarían (D-17); como mucho una vista previa y una confirmación reales (D-06). |

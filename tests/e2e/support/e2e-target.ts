@@ -1,5 +1,8 @@
 export const LOCAL_PORT = 3100;
 
+/** Second local server, always started with a blank RFAF_CONTACT, for the RFAF onboarding spec (step 3.1). */
+export const RFAF_UNCONFIGURED_PORT = 3101;
+
 export type E2eTarget = { baseURL: string; remote: boolean };
 
 /**

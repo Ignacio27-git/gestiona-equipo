@@ -55,6 +55,18 @@ describe("in-memory admin adapters", () => {
     expect(await admin.teams.listAll()).toEqual([team]);
   });
 
+  it("creates a team with its first kit and its source links together", async () => {
+    const admin = createInMemoryAdmin();
+    const source = { calendarUrl: "https://example.test/c", teamUrl: "https://example.test/t" };
+
+    const team = await admin.teams.createWithSource({ name: "Alevín", format: FORMAT_PRESETS.F8, kitName: "Home", source });
+
+    expect(await admin.teams.find(team.id)).toEqual(team);
+    expect(admin.kitNameOf(team.id)).toBe("Home");
+    expect(admin.sourceOf(team.id)).toEqual(source);
+    expect(admin.sourceOf("missing")).toBeUndefined();
+  });
+
   it("counts port calls and can fail every call with a chosen error", async () => {
     const admin = createInMemoryAdmin({ failWith: new Error("boom") });
 

@@ -1,8 +1,9 @@
 import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { teamAssignmentsFor, notFound, redirect } = vi.hoisted(() => ({
+const { teamAssignmentsFor, rfafSourceStatus, notFound, redirect } = vi.hoisted(() => ({
   teamAssignmentsFor: vi.fn(),
+  rfafSourceStatus: vi.fn(),
   notFound: vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
   }),
@@ -10,9 +11,10 @@ const { teamAssignmentsFor, notFound, redirect } = vi.hoisted(() => ({
     throw new Error(`NEXT_REDIRECT:${location}`);
   }),
 }));
-vi.mock("@/composition", () => ({ teamAssignmentsFor, currentViewer: vi.fn() }));
+vi.mock("@/composition", () => ({ teamAssignmentsFor, rfafSourceStatus, currentViewer: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect, notFound }));
 vi.mock("@/app/admin/equipos/actions", () => ({ assignCoachAction: vi.fn(), removeCoachAction: vi.fn() }));
+vi.mock("@/app/admin/equipos/[teamId]/actions", () => ({ importRfafTeamAction: vi.fn(), refreshRfafTeamAction: vi.fn() }));
 
 import TeamPage from "@/app/admin/equipos/[teamId]/page";
 
@@ -42,6 +44,8 @@ async function renderPage(search: Record<string, string> = {}) {
 describe("admin team detail page", () => {
   beforeEach(() => {
     teamAssignmentsFor.mockReset();
+    rfafSourceStatus.mockReset();
+    rfafSourceStatus.mockResolvedValue({ ok: true, value: { hasSource: true } });
     redirect.mockClear();
   });
 
@@ -65,7 +69,8 @@ describe("admin team detail page", () => {
     const candidates = screen.getByRole("list", { name: "Cuentas que se pueden añadir" });
     expect(within(candidates).getAllByRole("button", { name: "Añadir" })).toHaveLength(2);
     expect(within(candidates).getByText("Luis")).toBeInTheDocument();
-    expect(container.querySelectorAll('input[name="teamId"]')).toHaveLength(3);
+    // One per coach form (remove, add, add) plus the RFAF import form.
+    expect(container.querySelectorAll('input[name="teamId"]')).toHaveLength(4);
     expect(container.querySelector('input[name="userId"][value="u-ana"]')).not.toBeNull();
   });
 
@@ -86,7 +91,8 @@ describe("admin team detail page", () => {
 
     expect(screen.getByText("Este equipo todavía no tiene entrenadores.")).toBeInTheDocument();
     expect(screen.getByText("No hay más cuentas activas que añadir.")).toBeInTheDocument();
-    expect(screen.queryByRole("button")).toBeNull();
+    // Without coaches and candidates the only button left is the RFAF refresh.
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Actualizar desde la RFAF"]);
   });
 
   it("shows the creation notice and known errors", async () => {
@@ -106,5 +112,58 @@ describe("admin team detail page", () => {
 
     teamAssignmentsFor.mockResolvedValue({ ok: false, error: { kind: "forbidden" } });
     await expect(renderPage()).rejects.toThrow("NEXT_REDIRECT:/equipos");
+  });
+
+  it("shows only the refresh for a team with a stored RFAF source: no one-click import and no link fields (RR-17 S1)", async () => {
+    teamAssignmentsFor.mockResolvedValue({ ok: true, value: { team: TEAM, members: [], available: [] } });
+
+    const { container } = await renderPage();
+
+    expect(screen.getByRole("heading", { level: 2, name: "Actualizar desde la RFAF" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Actualizar desde la RFAF" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Importar desde la RFAF" })).toBeNull();
+    expect(screen.queryByRole("heading", { level: 2, name: "Importar desde la RFAF" })).toBeNull();
+    expect(screen.queryByLabelText("Enlace del calendario")).toBeNull();
+    expect(container.querySelector('input[name="teamId"][value="t1"]')).not.toBeNull();
+    expect(container.querySelector('input[name="step"][value="preview"]')).not.toBeNull();
+    expect(rfafSourceStatus).toHaveBeenCalledWith("t1");
+  });
+
+  it("loads the page with the source status only: the mocked composition has no refresh or state reader to call (RR-17)", async () => {
+    teamAssignmentsFor.mockResolvedValue({ ok: true, value: { team: TEAM, members: [], available: [] } });
+
+    await renderPage();
+
+    expect(rfafSourceStatus).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Actualizar desde la RFAF" })).toBeInTheDocument();
+  });
+
+  it("asks a team without a stored source for both links and offers the one-click import, with no refresh (RR-17 S2, RI-13 S1, RO-1)", async () => {
+    teamAssignmentsFor.mockResolvedValue({ ok: true, value: { team: TEAM, members: [], available: [] } });
+    rfafSourceStatus.mockResolvedValue({ ok: true, value: { hasSource: false } });
+
+    await renderPage();
+
+    expect(screen.getByLabelText("Enlace del calendario")).toBeInTheDocument();
+    expect(screen.getByLabelText("Enlace del equipo")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Importar desde la RFAF" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Importar desde la RFAF" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Actualizar desde la RFAF" })).toBeNull();
+    expect(screen.queryByRole("heading", { level: 2, name: "Actualizar desde la RFAF" })).toBeNull();
+  });
+
+  it("hides the import and shows the error when the source status cannot be read; a refused visitor never gets it (RI-1)", async () => {
+    teamAssignmentsFor.mockResolvedValue({ ok: true, value: { team: TEAM, members: [], available: [] } });
+    rfafSourceStatus.mockResolvedValue({ ok: false, error: { kind: "unavailable" } });
+
+    await renderPage();
+
+    expect(screen.queryByRole("button", { name: "Importar desde la RFAF" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Actualizar desde la RFAF" })).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent("No se ha podido completar la operación. Inténtalo de nuevo.");
+
+    teamAssignmentsFor.mockResolvedValue({ ok: false, error: { kind: "forbidden" } });
+    await expect(renderPage()).rejects.toThrow("NEXT_REDIRECT:/equipos");
+    expect(rfafSourceStatus).toHaveBeenCalledTimes(1);
   });
 });

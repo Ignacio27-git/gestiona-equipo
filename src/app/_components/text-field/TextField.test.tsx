@@ -43,3 +43,12 @@ describe("TextField", () => {
     expect(screen.getByLabelText("Hora")).not.toBeRequired();
   });
 });
+
+describe("TextField url type", () => {
+  test("renders a url input so a phone offers its link keyboard", () => {
+    render(<TextField label="Enlace" name="link" type="url" required defaultValue="https://www.rfaf.es/x" />);
+
+    expect(screen.getByLabelText("Enlace")).toHaveAttribute("type", "url");
+    expect(screen.getByLabelText("Enlace")).toHaveValue("https://www.rfaf.es/x");
+  });
+});

@@ -1191,7 +1191,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 Al terminar esta fase el administrador importa la plantilla y el calendario de cada equipo desde
 las URLs de la RFAF (D-06, D-28). Reutiliza el adaptador del spike 0.6.
 
-## [ ] 3.1 · Alta del equipo desde las URLs de la RFAF
+## [x] 3.1 · Alta del equipo desde las URLs de la RFAF
 
 **Objetivo.** El administrador da de alta un equipo pegando las URLs de la RFAF del calendario y
 del equipo, desde una ruta de servidor (D-28). No hay navegación por delegación, competición ni
@@ -1228,17 +1228,26 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 ```
 
 **Notas:**
+- 2026-12-17 · Implementado en `feature-3-rfaf-importer` (cambio SDD `rfaf-team-links`, un PR con 8 commits por unidad de trabajo; el paso sigue sin marcar hasta archivar). Construido: tabla `team_sources` y RPC `create_team_with_source` (migración `20261217120000_team_sources.sql`); puerto neutro `TeamSourceValidator` y `rfafSourceValidator` en el adaptador (una sola regla de inspección compartida con `validateSource`); casos de uso `previewTeamImport` y `createTeamFromSource` (`src/application/importer/team-onboarding.ts`); cableado `src/composition/rfaf.ts` (importador perezoso, tiempo máximo por petición y por importación, `RFAF_CONTACT`); página `/admin/equipos/nuevo/rfaf` con vista previa y confirmación en dos pasos; segundo servidor de Playwright en el puerto 3101 para el e2e. Ver D-45.
+- Comprobaciones: `pnpm lint`, `pnpm typecheck`, `pnpm test` (pruebas unitarias, de componente y de arquitectura), pgTAP (`pnpm test:db`), `pnpm test:e2e` (155 pruebas, tres de ellas nuevas en el proyecto `rfaf-unconfigured`) y `pnpm build`. Ninguna prueba toca `rfaf.es`.
+- Revisar: la primera casilla (móvil como administrador con vista previa real) solo se puede hacer a mano con `RFAF_CONTACT` en `.env.local` y es la única que hace peticiones reales a la RFAF (dos páginas, cuatro peticiones). La segunda (URL de otro dominio, sin peticiones) está cubierta por pruebas unitarias y e2e. La tercera (aviso sin conexión) está cubierta en e2e solo para el caso sin contacto configurado; ver el registro de desviaciones.
+- Revisión visual con el MCP de Playwright (2026-12-17, orquestador, parcial): tema oscuro a 390 px de `/admin/equipos/nuevo` y de `/admin/equipos/nuevo/rfaf` en reposo, error («RFAF no disponible» con «Dar de alta a mano») y enlace no válido, sin desbordamiento ni defectos y sin peticiones a rfaf.es. Quedan para la revisión del usuario el tema claro y los estados de consulta, vista previa y confirmación, que necesitan una consulta real. Capturas `docs/design/evidence/mcp-rfaf-*` y detalle en `docs/DESIGN-ROADMAP.md`.
+- Tamaño: unas 2030 líneas añadidas y 50 borradas en 41 archivos fuera de la documentación (casi dos tercios son pruebas y pgTAP) frente al presupuesto de 800; un único PR (excepción de tamaño autorizada de antemano). Ver el registro de desviaciones.
+- Documentos actualizados: `docs/ROADMAP.md` (esta nota, el prompt del 3.2 y el del 3.3, y el registro de desviaciones), `docs/DECISIONS.md` (D-45 nueva, D-28 enmendada, índice), `docs/ARCHITECTURE.md` y `docs/DESIGN-ROADMAP.md`.
+- **Archivo (2026-12-17).** Cambio SDD `rfaf-team-links` archivado con verificación PASS WITH WARNINGS (0 críticos). Alcance de la revisión visual aceptado por el usuario: tema oscuro a 390 px en reposo, error y enlace no válido (`cc1fc0c`); quedan para la revisión manual del usuario el tema claro y los estados de consulta, vista previa y confirmación. Especificaciones promovidas: `sdd/specs/rfaf-team-onboarding` (nueva) y `sdd/specs/club-admin` (CA-14 y S-CA-20 a S-CA-23, alta de equipos). Informe de archivo en Engram, `sdd/rfaf-team-links/archive-report`.
+- **Revisión manual aplazada (2026-12-17).** Por decisión del usuario, las comprobaciones de «Revisar» de este paso (vista previa real de su equipo, rechazo de un enlace de otra web, tema claro y estados de consulta, vista previa y confirmación) se hacen al terminar la Fase 3, junto con las del 3.2 y el 3.3. Al cerrar la fase hay que poner `RFAF_CONTACT` en Vercel y aplicar la migración `team_sources` en la base de datos remota.
 
 ---
 
-## [ ] 3.2 · Importar plantilla y calendario
+## [x] 3.2 · Importar plantilla y calendario
 
-**Objetivo.** Copiar una vez nombre, dorsal y calendario a nuestra base de datos.
+**Objetivo.** Copiar una vez los nombres de la plantilla (sin dorsal: la RFAF no lo muestra) y el calendario a nuestra base de datos, sin pisar nada de lo que ya existe.
 
 **Cambio SDD.** `rfaf-import`
 
 **Entregables.**
-- Importación de servidor de plantilla y calendario probada con fixtures.
+- Importación de servidor de plantilla y calendario desde `/admin/equipos/[teamId]`, solo para administradores, con una confirmación y un resumen de añadidos y omitidos; probada con fixtures.
+- Equipos anteriores al 3.1 (sin fila en `team_sources`): la pantalla les pide los dos enlaces y los guarda solo con INSERT.
 
 **Depende de.** 3.1, 1.7.
 
@@ -1251,20 +1260,38 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 ```text
 /gentle-sdd-new rfaf-import
 Paso 3.2 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
-Objetivo: copiar una vez la plantilla (nombre y dorsal) y el calendario del equipo elegido a
-nuestra base de datos (D-06), con el adaptador de 0.6.
-Entregables: importación de servidor probada con fixtures; después la app solo lee nuestra base
-de datos; solo los campos mínimos (datos de menores). Plantéame en qué equipación se guarda el
-dorsal importado (D-08).
+Objetivo: copiar una vez los nombres de la plantilla y el calendario del equipo elegido a
+nuestra base de datos (D-06, D-46), con el adaptador de 0.6. El dorsal no se importa: la
+página de la RFAF no lo muestra (D-08).
+Entregables: importación de servidor probada con fixtures, solo para administradores, con una
+confirmación y un resumen de añadidos y omitidos; después la app solo lee nuestra base de
+datos; solo los campos mínimos (datos de menores). La importación solo inserta y se salta los
+duplicados (jugadores por nombre normalizado, partidos por fecha, rival normalizado y local).
+Las URLs están en `team_sources` (paso 3.1), que solo concede SELECT e INSERT al administrador:
+este paso no las edita ni las borra (eso es del 3.3). Los equipos anteriores al 3.1 no tienen
+fila: la pantalla les pide los dos enlaces y los guarda solo con INSERT.
 Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
 ```
 
 **Notas:**
+- 2026-12-17 · Implementado en `feature-3-rfaf-importer` (cambio SDD `rfaf-import`, un PR de fase con nueve commits por unidad de trabajo; el paso sigue sin marcar hasta archivar). Construido: RPC `import_team_from_source` (migración `20261218090000_import_team_from_source.sql`: `security invoker`, `search_path` vacío, bloquea la fila del equipo, deduplica en SQL e inserta en una sola transacción); puertos `TeamSourceStore` y `TeamImportStore`, mapeo puro `buildImportPayload` y casos de uso `importTeamFromSource` y `teamSourceStatus` (`src/application/importer/`); adaptadores `team-source-store.ts` y `team-import-store.ts`; cableado `importRfafTeam` y `rfafSourceStatus` en la composición; sección «Importar desde la RFAF» en `/admin/equipos/[teamId]` (`RfafImportForm`, `maxDuration = 60`). Ver D-46.
+- Decisiones del usuario: solo nombres, sin dorsal ni selector de equipación (respuesta a D-08); equipos anteriores al 3.1 piden los dos enlaces, guardados solo con INSERT y solo tras una consulta correcta; sin UPDATE ni DELETE sobre `team_sources` (3.3); se omiten los duplicados incluidos los archivados; ñ y ç se pliegan a n y c; se importan todas las jornadas, también las pasadas; partidos importados sin equipación ni competición.
+- Comprobaciones: `pnpm lint`, `pnpm typecheck`, `pnpm test` (3446 pruebas en 259 archivos), pgTAP con `pnpm test:db` (18 archivos, 374 pruebas; el nuevo, `18_import_team_from_source.test.sql`, 39), `pnpm test:integration` (34 pruebas; seis nuevas contra la pila local con el transporte de fixtures) y `pnpm test:e2e` (158 pruebas; tres nuevas en el proyecto `rfaf-unconfigured`). Ninguna prueba toca `rfaf.es`.
+- Tamaño: unas 1880 líneas añadidas y 11 borradas en 26 archivos fuera de la documentación (alrededor de tres cuartas partes son pruebas y pgTAP) frente al presupuesto de 800; un único PR de fase (excepción de tamaño autorizada de antemano). Ver el registro de desviaciones.
+- Revisión visual con el MCP de Playwright (regla 14, 2026-12-17, orquestador):
+  - Revisado a 390 px en los temas oscuro y claro: en reposo con enlaces, confirmación, enlace no válido, error «RFAF no disponible» y cancelar.
+  - Sin defectos que bloqueen y sin peticiones a rfaf.es.
+  - Observación menor, ya corregida: al cancelar, el error del intento anterior seguía visible.
+  - Quedan para la revisión manual del cierre de la Fase 3 el resumen de éxito y un equipo que ya tiene enlaces.
+  - Capturas `docs/design/evidence/mcp-rfaf-import-*` y detalle en `docs/DESIGN-ROADMAP.md`.
+- Revisar (a mano, al cerrar la Fase 3, junto con las del 3.1 y el 3.3): importar mi equipo con `RFAF_CONTACT` en `.env.local` y comparar plantilla y calendario con la web; repetir la importación y comprobar que no añade nada; comprobar que, tras importar, la app no consulta la RFAF. Al cerrar la fase hay que poner `RFAF_CONTACT` en Vercel y aplicar las migraciones `team_sources` e `import_team_from_source` en la base de datos remota.
+- Documentos actualizados: `docs/ROADMAP.md` (esta nota, el prompt del 3.2 y el registro de desviaciones), `docs/DECISIONS.md` (D-46 nueva, D-08 enmendada, índice), `docs/ARCHITECTURE.md` y `docs/DESIGN-ROADMAP.md`.
+- Cierre (2026-12-17): cambio SDD `rfaf-import` archivado (Engram: `sdd/rfaf-import/archive-report`). Veredicto de verificación: PASS WITH WARNINGS, sin críticos. Avisos 1 (el resultado no informaba de que los enlaces ya estaban registrados) y 3 (nombres y rivales en blanco no contados como omitidos) corregidos con Strict TDD en `34ffcc3`, con la documentación en `ebed8f5`. El aviso 2 (sin ciclo rojo separado en el almacén U4 ni en las pruebas de integración y e2e) queda como nota de proceso aceptada. Tras la corrección: lint y typecheck limpios, `pnpm test` 3453/3453 y `pnpm test:integration` 34/34; en la última ejecución completa previa, `pnpm test:db` 374/374 (18 archivos) y `pnpm test:e2e` 158 en verde, sin cambios SQL después. Pendiente del cierre de la Fase 3: el resumen de éxito con una importación real de rfaf.es, la sección de un equipo que ya tiene enlaces, `RFAF_CONTACT` en Vercel y aplicar en remoto las migraciones `team_sources` e `import_team_from_source`.
 
 ---
 
-## [ ] 3.3 · Actualizar desde la RFAF
+## [x] 3.3 · Actualizar desde la RFAF
 
 **Objetivo.** Refresco opcional, lanzado por el usuario, de calendario y plantilla sin
 pisar los datos propios.
@@ -1272,7 +1299,8 @@ pisar los datos propios.
 **Cambio SDD.** `rfaf-refresh`
 
 **Entregables.**
-- Botón «Actualizar desde la RFAF» con vista previa de los cambios.
+- Botón «Actualizar desde la RFAF» con vista previa de los cambios (añadidos, vínculos y avisos) y una confirmación que solo aplica lo previsto.
+- Cada jugador y partido importado guarda una referencia estable (`source_ref`) que sobrevive a renombrados y cambios de fecha; las filas manuales que coinciden se vinculan sin tocar nada más.
 
 **Depende de.** 3.2.
 
@@ -1284,17 +1312,33 @@ pisar los datos propios.
 
 ```text
 /gentle-sdd-new rfaf-refresh
-Paso 3.3 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md.
-Objetivo: botón «Actualizar desde la RFAF», lanzado solo por el usuario, que refresca
-calendario y plantilla (D-06).
-Entregables: nunca pisa datos propios (partidos jugados, eventos, cambios manuales); muestra
-qué cambia antes de aplicarlo. Plantéame las reglas de fusión antes de implementarlas.
+Paso 3.3 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md
+y D-47 de docs/DECISIONS.md (reglas de fusión ya decididas).
+Objetivo: botón «Actualizar desde la RFAF», lanzado solo por el administrador, que refresca
+calendario y plantilla (D-06) con vista previa y confirmación.
+Entregables: nunca pisa datos propios (partidos jugados, eventos, cambios manuales); la vista
+previa agrupa añadidos, vínculos y avisos sin escribir nada; la confirmación vuelve a consultar
+la RFAF y solo aplica si lo que se escribiría no ha cambiado (huella opaca, sin nombres).
 Sin refrescos automáticos ni programados.
+Los enlaces se leen de `team_sources` (paso 3.1: solo SELECT e INSERT); este paso no los edita
+ni los borra, así que no añade UPDATE ni DELETE sobre esa tabla.
 Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
 ```
 
 **Notas:**
+- 2026-12-18 · Implementado en `feature-3-rfaf-importer` (cambio SDD `rfaf-refresh`, un PR de fase con once commits por unidad de trabajo; el paso sigue sin marcar hasta archivar). Construido:
+  - Base de datos (`20261219090000_rfaf_refresh.sql`): columnas `players.source_ref` y `matches.source_ref` (texto nulo, 1 a 200 caracteres, único por equipo cuando existe), disparador `app_private.guard_source_ref` (solo un administrador escribe `source_ref`, y una sola vez), concesión `update (source_ref)`, RPC de solo lectura `team_source_state` y `import_team_from_source` reemplazada por un bucle plpgsql con la decisión por fila compartida (ahora también vincula; devuelve además `players_linked` y `matches_linked`).
+  - Aplicación (`src/application/importer/`): `source-ref.ts` (`normalizeKey`, `playerRef`, `matchRef`), `refresh-plan.ts` (`buildRefreshPlan`, puro), `refresh-fingerprint.ts` (SHA-256 de lo que se escribiría: añadidos y vínculos, sin avisos), `team-refresh.ts` (`previewTeamRefresh` y `confirmTeamRefresh`), `source-state-errors.ts`; el payload de 3.2 lleva `sourceRef` y `ImportCounts` las cifras de vinculados.
+  - Adaptadores y composición: `team-source-state.ts` (lector del RPC) y `refreshRfafTeam` en `src/composition/admin.ts` (SHA-256 con `node:crypto`).
+  - Interfaz: `refreshRfafTeamAction`, `RfafRefreshForm`, `ImportSummaryView` compartido (siete filas) y página con dos modos según exista fila en `team_sources`. Ver D-47.
+- Decisiones del usuario (rondas P1 a P7 y resoluciones finales): el RPC de 3.2 sirve también al refresco y ahora vincula; `source_ref` es texto normalizado plano, fijo una vez puesto; un conflicto de referencia con una fila ACTIVA avisa y tiene precedencia sobre vincular; los archivados nunca se vinculan ni se reañaden (y un archivado con otra referencia se omite sin aviso); varias coincidencias sin vincular avisan sin vincular; un partido sin jornada (referencia nula) se trata como en 3.2 (duplicado por clave natural = omitido, si no se inserta con referencia nula, nunca se vincula); el resumen añade «Jugadores vinculados» y «Partidos vinculados»; la página muestra solo «Actualizar desde la RFAF» si el equipo tiene fila en `team_sources` y, si no, el formulario de enlaces con la importación de un clic.
+- Comprobaciones: `pnpm lint`, `pnpm typecheck`, `pnpm test` (3583 pruebas en 266 archivos), pgTAP con `pnpm test:db` (19 archivos, 460 pruebas; el nuevo `19_rfaf_refresh.test.sql`, 84, y el 18 ampliado a 41), `pnpm test:integration` (44 pruebas; diez nuevas de paridad entre el plan y el RPC y de confirmación obsoleta) y `pnpm test:e2e` (158 pruebas; la prueba de un equipo con enlaces ahora comprueba el refresco). Ninguna prueba toca `rfaf.es`. La paridad plan/RPC se comprobó además con una mutación (quitar el paso de conflicto del plan hace fallar la prueba de integración).
+- Tamaño: unas 3440 líneas añadidas y 115 borradas en 40 archivos fuera de la documentación (alrededor de dos tercios son pruebas y pgTAP) frente al presupuesto de 800 y a la previsión de 2300; un único PR de fase (excepción de tamaño autorizada de antemano). Ver el registro de desviaciones.
+- Revisión visual con el MCP de Playwright (regla 14): **hecha el 2026-12-18**, después de la implementación (390 y 1440 px, claro y oscuro, más 360 px; una vista previa y una confirmación reales en un equipo local de usar y tirar). Encontró cinco defectos, corregidos en dos commits `fix(admin)`: el foco caía en `<body>` tras cada consulta, el resultado no tenía acción (ahora «Volver a actualizar»), sin cambios la acción se llamaba «Cancelar» (ahora «Volver»), «Se añadirán» mezclaba jugadores y partidos (ahora subgrupos con cifras en el título) y el diseño prometía una línea de explicación en los añadidos. Sin comprobar a la vista: «Se vincularán», «Avisos» y vinculados distintos de cero (exigirían nombres reales de menores). Las capturas de la vista previa no se guardan (D-17). Detalle en `docs/DESIGN-ROADMAP.md`. Comprobaciones tras las correcciones: `pnpm lint`, `pnpm typecheck`, `pnpm test` (3589 pruebas en 266 archivos) y `pnpm test:e2e` (158 pruebas; el e2e del equipo con enlaces comprueba además el foco en el error).
+- Revisar (a mano, al cerrar la Fase 3, junto con las del 3.1 y el 3.2): en un equipo con enlaces guardados, pulsar «Actualizar desde la RFAF», leer la vista previa (añadidos, vínculos, avisos) y confirmar; repetir y comprobar que no hay cambios; comprobar que un partido jugado conserva eventos, minutos y marcador. Al cerrar la fase hay que poner `RFAF_CONTACT` en Vercel y aplicar en la base remota las migraciones `team_sources`, `import_team_from_source` y `rfaf_refresh`.
+- Documentos actualizados: `docs/ROADMAP.md` (esta nota, el prompt del 3.3 y el registro de desviaciones), `docs/DECISIONS.md` (D-47 nueva, D-28 y D-46 enmendadas, índice), `docs/ARCHITECTURE.md` y `docs/DESIGN-ROADMAP.md`.
+- Cierre (2026-12-18): cambio SDD `rfaf-refresh` archivado (Engram: `sdd/rfaf-refresh/archive-report`), con 39 de 39 tareas y sin forzar el estado nativo. Veredicto de verificación: PASS WITH WARNINGS, sin críticos, 19 de 19 requisitos y 67 de 67 escenarios. Especificaciones principales: `sdd/specs/rfaf-refresh` (nueva) y `sdd/specs/rfaf-team-import` (creada ahora, porque el 3.2 no la había escrito). Avisos aceptados como notas: la concurrencia real del aplicado solo se cubre en parte (`FOR UPDATE` comprobado en el código de la función y una segunda ejecución en serie, sin dos confirmaciones simultáneas) y falta la tabla de evidencias TDD por tarea en el progreso del aplicado. La pasada visual que el informe de archivo daba por pendiente se hizo después (ver la nota de la revisión visual). Quedan pendientes del cierre de la Fase 3 las comprobaciones de «Revisar», `RFAF_CONTACT` en Vercel y la migración `20261219090000_rfaf_refresh.sql` en la base remota.
 
 ---
 
@@ -1584,3 +1628,22 @@ completa, incluidos Revisar y Prompt de arranque.
 | 2026-12-17 | 2.4 | Un partido guardado con un cambio antes del inicio ahora se pliega a minutos corregidos (el cambio edita los titulares efectivos y ya no genera un tramo inexistente). El usuario comprueba con SQL, antes de fusionar, si existe alguno. | Corrige el aviso falso heredado del 1.8 (entregable del paso); aceptado por el usuario (decisión 3 de la ronda posterior al diseño). |
 | 2026-12-17 | 2.4 | Los huecos libres se dibujan como botones desde el inicio siempre que haya alguno libre, no solo con un jugador del campo levantado. | Un arrastre necesita los huecos como destino antes de que haya una selección por toque; sin un jugador levantado, tocarlos no hace nada. |
 | 2026-12-17 | 2.4 | El movimiento a un hueco libre entra en el alcance del paso (evento `player-moved`, inmediato y anulable). | Decisión del usuario; el 2.3 dejó abierto si ese movimiento existía y con qué evento (D-44, Nota del 2.3). |
+| 2026-12-17 | 3.1 | El PR supera el presupuesto de 800 líneas (unas 2030 añadidas y 50 borradas fuera de la documentación, casi dos tercios pruebas y pgTAP) y se entrega como un único PR de 8 commits por unidad de trabajo. | Excepción de tamaño (`size:exception`) autorizada de antemano por «Cómo trabajamos»; un PR por fase. La estimación del diseño era de unas 1480 líneas. |
+| 2026-12-17 | 3.1 | El escenario e2e S-RTO-18 ejercita solo la ruta `misconfigured` (servidor sin `RFAF_CONTACT`, cero peticiones, aviso «RFAF no disponible» y enlace a la entrada manual). Los caminos `unavailable` y de tiempo agotado se cubren con pruebas unitarias (S-RTO-15 y S-RTO-17), no con e2e. | El e2e no puede alcanzar `rfaf.es` (regla de no tocar la red) ni simular una red caída sin un interruptor de fixtures, que no debe existir en producción. Decisión P2 confirmada. |
+| 2026-12-17 | 3.1 | `team_sources` concede solo SELECT e INSERT al administrador; UPDATE y DELETE no existen para nadie. Los pasos 3.2 y 3.3 deben añadir la concesión, la política y su prueba pgTAP si editan o borran enlaces (sus prompts de arranque lo dicen). | Mínimo privilegio (decisión P1 confirmada): lo que este paso no necesita no se concede. |
+| 2026-12-17 | 3.1 | «Solo las dos páginas» se mide en páginas, no en peticiones HTTP: una importación son 4 peticiones (2 páginas y 2 redirecciones dentro de `www.rfaf.es`). El escenario S-RTO-7 lo recoge así. | Es lo que medía el spike del 0.6 y lo que ya anotaban D-28 y `ARCHITECTURE.md`; el cliente sigue redirecciones solo del mismo host y las cuenta contra el tope de 15. |
+| 2026-12-17 | 3.1 | El e2e usa un segundo `webServer` en el puerto 3101 (arrancado el primero, con `pnpm build`, y con `RFAF_CONTACT` vacío) y el servidor principal de 3100 pasa a `reuseExistingServer: false`. El proyecto `rfaf-unconfigured` ejecuta solo `rfaf-onboarding.spec.ts` y `mobile-chromium` lo ignora. | Aislar el caso sin contacto sin ningún interruptor alcanzable en producción; no reconstruir `.next` bajo un servidor ya en marcha. Coste: cada ejecución local reconstruye y no reutiliza un servidor abierto. |
+| 2026-12-17 | 3.1 | La tarea 4.3 (adaptador `createWithSource` del catálogo y su prueba) se hizo dentro del commit de la unidad 3. El e2e comprueba solo lo que ve el navegador (resultado en pantalla y que no sale ninguna petición hacia `rfaf.es`); que el servidor no envíe nada lo garantizan el camino del código y las pruebas unitarias del validador y de la composición. | Añadir `createWithSource` al puerto `TeamCatalog` rompía `typecheck` sin su adaptador. Un e2e no puede observar las peticiones del servidor. |
+| 2026-12-17 | 3.1 | Las comprobaciones manuales de «Revisar» del paso no se hacen al cerrarlo: se aplazan al final de la Fase 3. | Decisión del usuario: en esta fase solo hay un PR y la app desplegada no tendrá el paso hasta fusionarlo. Se revisan los tres pasos juntos. |
+| 2026-12-17 | 3.2 | El PR supera el presupuesto de 800 líneas (unas 1880 añadidas y 11 borradas fuera de la documentación, alrededor de tres cuartas partes pruebas y pgTAP) y se entrega como un único PR de fase con nueve commits por unidad de trabajo. | Excepción de tamaño (`size:exception`) autorizada de antemano por «Cómo trabajamos» y D-01; un PR por fase. La estimación del diseño era de unas 1950 líneas. |
+| 2026-12-17 | 3.2 | El camino feliz de la importación se prueba con Vitest contra la pila local de Supabase y el transporte de fixtures (`tests/integration/rfaf-import.test.ts`), no con e2e; el e2e solo cubre caminos sin red. | D-45 y S-RTO-22 prohíben un interruptor de fixtures alcanzable en producción; el e2e no puede alcanzar `rfaf.es`. Aceptado por el usuario tras el diseño. |
+| 2026-12-17 | 3.2 | Un nombre o rival que queda en blanco tras limpiarlo no hace fallar toda la importación: se descarta y se suma a las cifras de omitidos (jugadores en blanco a «jugadores omitidos», rivales en blanco a «partidos omitidos»), mientras que los partidos de fecha nula se cuentan aparte, como pide RI-7. | Las restricciones de la tabla rechazarían el lote entero; el adaptador no devuelve nombres en blanco hoy, pero el mapeo no debe depender de ello. La verificación (aviso 3) pidió no perder esas filas en silencio. |
+| 2026-12-17 | 3.2 | `TeamSourceStore.add` informa de una fila ya existente con `SourceAlreadyRegistered` (en `source-registration.ts`, no en el puerto, porque `team-importer.test.ts` fija que el puerto solo exporte `ImporterError`). Si otra petición registró los enlaces mientras tanto, la importación sigue con los datos ya leídos, conserva la fila existente y el resultado lo avisa al administrador («Los enlaces ya estaban registrados…», RO-1 S3). | Respeta TI-1 y no sobrescribe nunca los enlaces (RI-14). |
+| 2026-12-18 | 3.3 | El PR supera el presupuesto de 800 líneas (unas 3440 añadidas y 115 borradas fuera de la documentación, alrededor de dos tercios pruebas y pgTAP; la previsión era de 2300) y se entrega como un único PR de fase con once commits por unidad de trabajo. | Excepción de tamaño (`size:exception`) autorizada de antemano por «Cómo trabajamos» y D-01; un PR por fase. El exceso viene de la decisión por fila duplicada en SQL y TypeScript y de sus pruebas de paridad. |
+| 2026-12-18 | 3.3 | La importación del 3.2 también vincula y sus cifras cambian: las filas manuales que coinciden por clave natural dejan de contarse como omitidas y pasan a «vinculadas» (solo se fija `source_ref`). El RPC devuelve `players_linked` y `matches_linked`. | Decisión P1: una sola regla de fusión para importar y refrescar. Sustituye el supuesto de 3.2 de que la importación solo inserta (D-46 enmendada). |
+| 2026-12-18 | 3.3 | La importación de un clic y el formulario de enlaces solo aparecen para un equipo sin fila en `team_sources`; con fila, la página muestra solo «Actualizar desde la RFAF». | Decisión P3 corregida en la revisión 3: «tiene enlaces guardados» es la fila de `team_sources`, no la presencia de `source_ref` (la importación no la exige y un equipo del 3.1 no tiene ninguna). |
+| 2026-12-18 | 3.3 | Un elemento sin referencia (partido sin jornada) se trata como en 3.2: duplicado por clave natural (archivados incluidos) se omite y, si no, se inserta con referencia nula; nunca se vincula ni avisa. Una fila archivada con otra referencia se omite sin aviso (solo las ACTIVAS con otra referencia avisan). | Resoluciones finales confirmadas por el usuario; sustituyen la redacción del diseño rev. 3 («referencia nula, omitir en silencio»). |
+| 2026-12-18 | 3.3 | Un refresco cuesta 8 peticiones HTTP a `rfaf.es` (4 en la vista previa y 4 al confirmar, que vuelve a consultar). | Aceptado: la confirmación no se fía de nada que venga del navegador (D-45) y compara la huella con datos recién leídos. |
+| 2026-12-18 | 3.3 | `team_sources` sigue sin UPDATE ni DELETE: el refresco lee los enlaces y no los reescribe. | Cierra la nota del 3.1 (el paso que edite enlaces añadiría la concesión): este paso no los edita. |
+| 2026-12-18 | 3.3 | La revisión visual con el MCP de Playwright no se hizo durante la implementación: el MCP no conectó (`CONNECT_TIMEOUT`). Se hizo después, el mismo día, y sus cinco correcciones entraron en la rama de la fase (ver `docs/DESIGN-ROADMAP.md`). | Herramienta no disponible en la ejecución; la pasada posterior no se simuló. |
+| 2026-12-18 | 3.3 | Las pruebas de integración de paridad (`rfaf-refresh.test.ts`) y el e2e del refresco se escribieron cuando el comportamiento ya existía: no tuvieron un rojo separado. Se compensó con una mutación (quitar el paso de conflicto del plan) que la prueba de integración detecta. | Son pruebas de verificación entre unidades ya cubiertas por pruebas con rojo propio; nota de proceso aceptada, como en 3.2. |
