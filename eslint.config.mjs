@@ -179,6 +179,27 @@ const eslintConfig = defineConfig([
       },
     ],
   ),
+  // The service worker bundle runs in a worker scope with no app around it: it takes its policy from
+  // application/pwa and nothing else (tests and the fake environment keep their tooling).
+  {
+    files: ["src/infrastructure/pwa/**"],
+    ignores: ["src/infrastructure/pwa/**/*.test.ts", "src/infrastructure/pwa/fake-environment.ts"],
+    rules: {
+      "no-restricted-imports": "off",
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            NO_PARENT_RELATIVE,
+            {
+              regex: "^(?!@/application/pwa(/|$)|@/infrastructure/pwa(/|$)|\\./)",
+              message: "Service worker code may only import @/application/pwa and its own folder.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   // Composition wires adapters into use cases for the app layer; it may use next/headers but no UI and no SDKs.
   restrictImports(
     ["src/composition/**"],
