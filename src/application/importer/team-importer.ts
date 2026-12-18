@@ -79,9 +79,11 @@ export interface TeamSourceValidator {
 
 // Persistence of an import (step 3.2). Counts only travel back: no player or club names (D-45, D-17).
 
-/** One squad member to store: the name is the only field kept (RI-10). */
+/** One squad member to store: the name is the only field kept (RI-10), plus its source ref. */
 export interface ImportPlayerRow {
   readonly name: string;
+  /** Plain normalized key of the RFAF item (RR-12): matches stored rows across renames. */
+  readonly sourceRef: string | null;
 }
 
 /** One fixture with a known date. `round` is 1..99 or null. */
@@ -91,6 +93,8 @@ export interface ImportMatchRow {
   /** ISO date (YYYY-MM-DD), already the Madrid calendar day. */
   readonly date: string;
   readonly round: number | null;
+  /** Null when the fixture has no round: such a match is matched by its natural key only (RR-12). */
+  readonly sourceRef: string | null;
 }
 
 /** What goes to the database in one transaction. */
@@ -99,11 +103,13 @@ export interface ImportRows {
   readonly matches: readonly ImportMatchRow[];
 }
 
-/** Rows the import wrote and rows it skipped as duplicates. */
+/** Rows the import wrote, existing rows it linked (only their `source_ref`) and rows it skipped. */
 export interface ImportCounts {
   readonly playersAdded: number;
+  readonly playersLinked: number;
   readonly playersSkipped: number;
   readonly matchesAdded: number;
+  readonly matchesLinked: number;
   readonly matchesSkipped: number;
 }
 

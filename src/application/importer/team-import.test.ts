@@ -28,7 +28,7 @@ const TEAM_ID = "a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1";
 const GOOD: TeamSourceLinks = { calendarUrl: "https://good.test/calendar", teamUrl: "https://good.test/team" };
 const STORED: TeamSourceLinks = { calendarUrl: "https://good.test/stored-calendar", teamUrl: "https://good.test/stored-team" };
 
-const COUNTS: ImportCounts = { playersAdded: 2, playersSkipped: 1, matchesAdded: 3, matchesSkipped: 0 };
+const COUNTS: ImportCounts = { playersAdded: 2, playersLinked: 4, playersSkipped: 1, matchesAdded: 3, matchesLinked: 5, matchesSkipped: 0 };
 
 const FIXTURES: ImportedFixture[] = [
   { round: 1, date: "2026-10-04", time: "10:00", opponent: "Rival CF", isHome: true },
@@ -144,8 +144,11 @@ describe("importTeamFromSource", () => {
     expect(sources.add).not.toHaveBeenCalled();
     expect(order).toEqual(["fetch", "rpc"]);
     expect(imports.importTeam).toHaveBeenCalledWith(TEAM_ID, {
-      players: [{ name: "Lucía Secreta" }, { name: "Marta Reservada" }],
-      matches: [{ opponent: "Rival CF", isHome: true, date: "2026-10-04", round: 1 }],
+      players: [
+        { name: "Lucía Secreta", sourceRef: "p:lucia secreta" },
+        { name: "Marta Reservada", sourceRef: "p:marta reservada" },
+      ],
+      matches: [{ opponent: "Rival CF", isHome: true, date: "2026-10-04", round: 1, sourceRef: "m:1:h:rival cf" }],
     });
   });
 
@@ -228,11 +231,11 @@ describe("importTeamFromSource", () => {
     const result = await importTeamFromSource(deps, ADMIN, { teamId: TEAM_ID });
 
     expect(imports.importTeam).toHaveBeenCalledWith(TEAM_ID, {
-      players: [{ name: "Lucía Secreta" }],
-      matches: [{ opponent: "Rival CF", isHome: true, date: "2026-10-11", round: 2 }],
+      players: [{ name: "Lucía Secreta", sourceRef: "p:lucia secreta" }],
+      matches: [{ opponent: "Rival CF", isHome: true, date: "2026-10-11", round: 2, sourceRef: "m:2:h:rival cf" }],
     });
     expect(result).toEqual(
-      ok({ playersAdded: 2, playersSkipped: 1 + 2, matchesAdded: 3, matchesSkipped: 0 + 1, fixturesWithoutDate: 0, linksAlreadyRegistered: false }),
+      ok({ ...COUNTS, playersSkipped: 1 + 2, matchesSkipped: 0 + 1, fixturesWithoutDate: 0, linksAlreadyRegistered: false }),
     );
   });
 

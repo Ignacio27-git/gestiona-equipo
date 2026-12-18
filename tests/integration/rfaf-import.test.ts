@@ -80,7 +80,7 @@ describe("RFAF import against the local stack", () => {
 
     expect(result).toEqual({
       ok: true,
-      value: { playersAdded: PLAYERS, playersSkipped: 0, matchesAdded: MATCHES, matchesSkipped: 0, fixturesWithoutDate: 0, linksAlreadyRegistered: false },
+      value: { playersAdded: PLAYERS, playersLinked: 0, playersSkipped: 0, matchesAdded: MATCHES, matchesLinked: 0, matchesSkipped: 0, fixturesWithoutDate: 0, linksAlreadyRegistered: false },
     });
     expect(requested.length).toBeGreaterThan(0);
 
@@ -118,14 +118,14 @@ describe("RFAF import against the local stack", () => {
 
     expect(again).toEqual({
       ok: true,
-      value: { playersAdded: 0, playersSkipped: PLAYERS, matchesAdded: 0, matchesSkipped: MATCHES, fixturesWithoutDate: 0, linksAlreadyRegistered: false },
+      value: { playersAdded: 0, playersLinked: 0, playersSkipped: PLAYERS, matchesAdded: 0, matchesLinked: 0, matchesSkipped: MATCHES, fixturesWithoutDate: 0, linksAlreadyRegistered: false },
     });
     expect(await rows("players", teamId)).toHaveLength(PLAYERS);
     expect(await rows("matches", teamId)).toHaveLength(MATCHES);
     expect(requested).toHaveLength(afterImport);
   });
 
-  it("skips what the team already has, archived rows included, and never touches it (RI-3)", async () => {
+  it("links an unlinked manual row and skips an archived one, never touching anything else (RI-3)", async () => {
     const teamId = await createTeamWithoutMembers("manual");
     await admin.from("team_sources").insert({ team_id: teamId, calendar_url: LINKS.calendarUrl, team_url: LINKS.teamUrl });
     await admin.from("players").insert([
@@ -145,15 +145,16 @@ describe("RFAF import against the local stack", () => {
 
     expect(result).toEqual({
       ok: true,
-      value: { playersAdded: PLAYERS - 2, playersSkipped: 2, matchesAdded: MATCHES - 1, matchesSkipped: 1, fixturesWithoutDate: 0, linksAlreadyRegistered: false },
+      value: { playersAdded: PLAYERS - 2, playersLinked: 1, playersSkipped: 1, matchesAdded: MATCHES - 1, matchesLinked: 1, matchesSkipped: 0, fixturesWithoutDate: 0, linksAlreadyRegistered: false },
     });
     const players = await rows("players", teamId);
     expect(players).toHaveLength(PLAYERS);
-    expect(players.find((p) => p.sort_order === 0)).toMatchObject({ name: "  PLAYER   01 " });
+    expect(players.find((p) => p.sort_order === 0)).toMatchObject({ name: "  PLAYER   01 ", source_ref: "p:player 01" });
+    expect(players.find((p) => p.sort_order === 1)).toMatchObject({ source_ref: null });
     expect(players.find((p) => p.sort_order === 1)?.archived_at).not.toBeNull();
     const manual = (await rows("matches", teamId)).filter((m) => m.match_date === "2026-10-04");
     expect(manual).toHaveLength(1);
-    expect(manual[0]).toMatchObject({ competition: "Liga manual", format: FORMAT_PRESETS.F8 });
+    expect(manual[0]).toMatchObject({ competition: "Liga manual", format: FORMAT_PRESETS.F8, source_ref: "m:1:h:club de futbol imperio de albolote" });
   });
 
   it("a legacy team saves the posted links only after a successful fetch, and stored links win afterwards (RO-1)", async () => {

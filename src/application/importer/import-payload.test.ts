@@ -41,7 +41,10 @@ describe("buildImportPayload", () => {
 
     const payload = buildImportPayload(players, []);
 
-    expect(payload.players).toEqual([{ name: "Lucía Ejemplo" }, { name: "Marta Ejemplo" }]);
+    expect(payload.players).toEqual([
+      { name: "Lucía Ejemplo", sourceRef: "p:lucia ejemplo" },
+      { name: "Marta Ejemplo", sourceRef: "p:marta ejemplo" },
+    ]);
   });
 
   it("maps fixtures and counts the ones without a date instead of importing them (RI-7)", () => {
@@ -55,8 +58,8 @@ describe("buildImportPayload", () => {
     );
 
     expect(payload.matches).toEqual([
-      { opponent: "Uno", isHome: true, date: "2026-10-04", round: 1 },
-      { opponent: "Tres", isHome: false, date: "2026-10-11", round: 3 },
+      { opponent: "Uno", isHome: true, date: "2026-10-04", round: 1, sourceRef: "m:1:h:uno" },
+      { opponent: "Tres", isHome: false, date: "2026-10-11", round: 3, sourceRef: "m:3:a:tres" },
     ]);
     expect(payload.fixturesWithoutDate).toBe(1);
   });
@@ -75,6 +78,16 @@ describe("buildImportPayload", () => {
     expect(payload.matches.map((match) => match.round)).toEqual([1, 99, null, null, null, null, null]);
   });
 
+  it("derives the source refs from the cleaned names and gives a match without a valid round no ref (RR-12)", () => {
+    const payload = buildImportPayload(
+      [{ name: "  JOSE   PEREZ ", shirtNumber: 9 }],
+      [fixture({ opponent: "  PEÑA   Rápida ", round: 4 }), fixture({ opponent: "Sin ronda", round: null }), fixture({ opponent: "Fuera", round: 100 })],
+    );
+
+    expect(payload.players).toEqual([{ name: "JOSE PEREZ", sourceRef: "p:jose perez" }]);
+    expect(payload.matches.map((match) => match.sourceRef)).toEqual(["m:4:h:pena rapida", null, null]);
+  });
+
   it("truncates long opponents and players to 60 characters before they leave the use case (RI-8)", () => {
     const payload = buildImportPayload([{ name: "p".repeat(75), shirtNumber: null }], [fixture({ opponent: "o".repeat(75) })]);
 
@@ -88,7 +101,7 @@ describe("buildImportPayload", () => {
       [fixture({ opponent: "  " }), fixture({ opponent: "Real" })],
     );
 
-    expect(payload.players).toEqual([{ name: "Ana" }]);
+    expect(payload.players).toEqual([{ name: "Ana", sourceRef: "p:ana" }]);
     expect(payload.matches.map((match) => match.opponent)).toEqual(["Real"]);
   });
 

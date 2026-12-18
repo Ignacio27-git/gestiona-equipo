@@ -1,3 +1,4 @@
+import { matchRef, playerRef } from "./source-ref";
 import type { ImportedFixture, ImportedPlayer, ImportMatchRow, ImportPayload, ImportPlayerRow } from "./team-importer";
 
 /** The database accepts 1..60 characters for a player name and at most 60 for an opponent (RI-8). */
@@ -19,7 +20,8 @@ const round = (value: number | null): number | null =>
   value !== null && Number.isInteger(value) && value >= MIN_ROUND && value <= MAX_ROUND ? value : null;
 
 /**
- * Maps what the RFAF adapter returned to the rows to store: names only (RI-10), page order kept, fixtures
+ * Maps what the RFAF adapter returned to the rows to store: names only (RI-10) plus the derived `source_ref`
+ * (RR-12, computed on the cleaned text), page order kept, fixtures
  * without a date counted and dropped (RI-7). A blank name or opponent is dropped rather than failing the
  * whole import, but it is counted (`blankPlayers`, `blankMatches`) so the caller reports it as skipped. Pure: no clock, so past rounds are imported like future ones (RI-9).
  */
@@ -32,7 +34,7 @@ export function buildImportPayload(
   for (const player of players) {
     const name = cleanText(player.name);
     if (name === "") blankPlayers += 1;
-    else playerRows.push({ name });
+    else playerRows.push({ name, sourceRef: playerRef(name) });
   }
 
   const matches: ImportMatchRow[] = [];
@@ -45,7 +47,16 @@ export function buildImportPayload(
     }
     const opponent = cleanText(fixture.opponent);
     if (opponent === "") blankMatches += 1;
-    else matches.push({ opponent, isHome: fixture.isHome, date: fixture.date, round: round(fixture.round) });
+    else {
+      const validRound = round(fixture.round);
+      matches.push({
+        opponent,
+        isHome: fixture.isHome,
+        date: fixture.date,
+        round: validRound,
+        sourceRef: matchRef({ round: validRound, isHome: fixture.isHome, opponent }),
+      });
+    }
   }
   return { players: playerRows, matches, fixturesWithoutDate, blankPlayers, blankMatches };
 }
