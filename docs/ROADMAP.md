@@ -1291,7 +1291,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
-## [ ] 3.3 · Actualizar desde la RFAF
+## [x] 3.3 · Actualizar desde la RFAF
 
 **Objetivo.** Refresco opcional, lanzado por el usuario, de calendario y plantilla sin
 pisar los datos propios.
@@ -1338,6 +1338,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - Revisión visual con el MCP de Playwright (regla 14): **hecha el 2026-12-18**, después de la implementación (390 y 1440 px, claro y oscuro, más 360 px; una vista previa y una confirmación reales en un equipo local de usar y tirar). Encontró cinco defectos, corregidos en dos commits `fix(admin)`: el foco caía en `<body>` tras cada consulta, el resultado no tenía acción (ahora «Volver a actualizar»), sin cambios la acción se llamaba «Cancelar» (ahora «Volver»), «Se añadirán» mezclaba jugadores y partidos (ahora subgrupos con cifras en el título) y el diseño prometía una línea de explicación en los añadidos. Sin comprobar a la vista: «Se vincularán», «Avisos» y vinculados distintos de cero (exigirían nombres reales de menores). Las capturas de la vista previa no se guardan (D-17). Detalle en `docs/DESIGN-ROADMAP.md`. Comprobaciones tras las correcciones: `pnpm lint`, `pnpm typecheck`, `pnpm test` (3589 pruebas en 266 archivos) y `pnpm test:e2e` (158 pruebas; el e2e del equipo con enlaces comprueba además el foco en el error).
 - Revisar (a mano, al cerrar la Fase 3, junto con las del 3.1 y el 3.2): en un equipo con enlaces guardados, pulsar «Actualizar desde la RFAF», leer la vista previa (añadidos, vínculos, avisos) y confirmar; repetir y comprobar que no hay cambios; comprobar que un partido jugado conserva eventos, minutos y marcador. Al cerrar la fase hay que poner `RFAF_CONTACT` en Vercel y aplicar en la base remota las migraciones `team_sources`, `import_team_from_source` y `rfaf_refresh`.
 - Documentos actualizados: `docs/ROADMAP.md` (esta nota, el prompt del 3.3 y el registro de desviaciones), `docs/DECISIONS.md` (D-47 nueva, D-28 y D-46 enmendadas, índice), `docs/ARCHITECTURE.md` y `docs/DESIGN-ROADMAP.md`.
+- Cierre (2026-12-18): cambio SDD `rfaf-refresh` archivado (Engram: `sdd/rfaf-refresh/archive-report`), con 39 de 39 tareas y sin forzar el estado nativo. Veredicto de verificación: PASS WITH WARNINGS, sin críticos, 19 de 19 requisitos y 67 de 67 escenarios. Especificaciones principales: `sdd/specs/rfaf-refresh` (nueva) y `sdd/specs/rfaf-team-import` (creada ahora, porque el 3.2 no la había escrito). Avisos aceptados como notas: la concurrencia real del aplicado solo se cubre en parte (`FOR UPDATE` comprobado en el código de la función y una segunda ejecución en serie, sin dos confirmaciones simultáneas) y falta la tabla de evidencias TDD por tarea en el progreso del aplicado. La pasada visual que el informe de archivo daba por pendiente se hizo después (ver la nota de la revisión visual). Quedan pendientes del cierre de la Fase 3 las comprobaciones de «Revisar», `RFAF_CONTACT` en Vercel y la migración `20261219090000_rfaf_refresh.sql` en la base remota.
 
 ---
 
