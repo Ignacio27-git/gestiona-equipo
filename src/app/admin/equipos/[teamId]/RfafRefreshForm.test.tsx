@@ -76,16 +76,16 @@ describe("RfafRefreshForm", () => {
   it("shows additions, links and warnings in separate groups, with names (RR-2 S4, RR-17 S1)", async () => {
     await openPreview();
 
-    const additions = screen.getByRole("group", { name: "Se añadirán" });
-    expect(within(additions).getByText("Lucía Nueva")).toBeInTheDocument();
-    expect(within(additions).getByText("Jornada 4 · 10/01/2027 · Rival Nuevo CF (local)")).toBeInTheDocument();
+    const additions = screen.getByRole("group", { name: "Se añadirán: 1 jugador, 1 partido" });
+    expect(within(within(additions).getByRole("group", { name: "Jugadores" })).getByText("Lucía Nueva")).toBeInTheDocument();
+    expect(within(within(additions).getByRole("group", { name: "Partidos" })).getByText("Jornada 4 · 10/01/2027 · Rival Nuevo CF (local)")).toBeInTheDocument();
 
-    const links = screen.getByRole("group", { name: "Se vincularán" });
-    expect(within(links).getByText("Marta Vinculada")).toBeInTheDocument();
-    expect(within(links).getByText("Jornada 5 · 14/02/2027 · Otro Club CD (visitante)")).toBeInTheDocument();
+    const links = screen.getByRole("group", { name: "Se vincularán: 1 jugador, 1 partido" });
+    expect(within(within(links).getByRole("group", { name: "Jugadores" })).getByText("Marta Vinculada")).toBeInTheDocument();
+    expect(within(within(links).getByRole("group", { name: "Partidos" })).getByText("Jornada 5 · 14/02/2027 · Otro Club CD (visitante)")).toBeInTheDocument();
     expect(within(links).getByText(/con eventos registrados/i)).toBeInTheDocument();
 
-    const warnings = screen.getByRole("group", { name: "Avisos" });
+    const warnings = screen.getByRole("group", { name: "Avisos: 3" });
     expect(within(warnings).getByText("Zoe Desaparecida")).toBeInTheDocument();
     expect(within(warnings).getByText("Ya no aparece en la RFAF. Se conserva en tu plantilla.")).toBeInTheDocument();
     expect(within(warnings).getByText("Jornada 6 · 01/03/2027 · Fecha CF (local)")).toBeInTheDocument();
@@ -106,7 +106,32 @@ describe("RfafRefreshForm", () => {
 
     expect(await screen.findByText("No hay cambios que aplicar.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Confirmar actualización" })).toBeNull();
-    expect(screen.getByRole("group", { name: "Avisos" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Avisos: 3" })).toBeInTheDocument();
+  });
+
+  it("counts large additions per kind, omits an empty sub-group and keeps match rows out of the uppercase name style", async () => {
+    const players = Array.from({ length: 11 }, (_, i) => ({ name: `Jugador ${i}`, sourceRef: `p:${i}` }));
+    const matches = Array.from({ length: 24 }, (_, i) => ({ opponent: `Rival ${i}`, isHome: i % 2 === 0, date: "2027-01-10", round: i + 1, sourceRef: `m:${i}` }));
+    actions.refreshRfafTeamAction.mockResolvedValueOnce(
+      preview({ plan: { ...PLAN, additions: { players, matches }, links: { players: [], matches: [] }, warnings: [] } }),
+    );
+    render(<RfafRefreshForm teamId={TEAM_ID} />);
+    fireEvent.click(screen.getByRole("button", { name: "Actualizar desde la RFAF" }));
+
+    const additions = await screen.findByRole("group", { name: "Se añadirán: 11 jugadores, 24 partidos" });
+    expect(within(within(additions).getByRole("group", { name: "Jugadores" })).getAllByRole("listitem")).toHaveLength(11);
+    expect(within(within(additions).getByRole("group", { name: "Partidos" })).getAllByRole("listitem")).toHaveLength(24);
+    expect(screen.getByText("Jornada 1 · 10/01/2027 · Rival 0 (local)")).not.toHaveClass("type-team");
+    expect(screen.getByText("Jugador 0")).toHaveClass("type-team");
+    expect(screen.queryByRole("group", { name: /^Se vincularán/ })).toBeNull();
+    expect(screen.queryByRole("group", { name: /^Avisos/ })).toBeNull();
+
+    actions.refreshRfafTeamAction.mockResolvedValueOnce(
+      preview({ plan: { ...PLAN, additions: { players: [], matches: matches.slice(0, 2) } } }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar actualización" }));
+    const matchesOnly = await screen.findByRole("group", { name: "Se añadirán: 2 partidos" });
+    expect(within(matchesOnly).queryByRole("group", { name: "Jugadores" })).toBeNull();
   });
 
   it("names the only action «Volver» when there is nothing to apply, and it returns to idle without a call", async () => {

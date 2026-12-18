@@ -19,11 +19,31 @@ function matchText(match: MatchLabel): string {
   return parts.filter((part) => part !== null).join(" · ");
 }
 
+/** «1 jugador», «11 jugadores»: the count in a group heading. */
+const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+
+/** «Se añadirán: 11 jugadores, 24 partidos»; a kind with no rows is left out. */
+function kindsTitle(title: string, players: number, matches: number): string {
+  const parts = [players > 0 ? count(players, "jugador", "jugadores") : null, matches > 0 ? count(matches, "partido", "partidos") : null];
+  return `${title}: ${parts.filter((part) => part !== null).join(", ")}`;
+}
+
 function Group({ title, empty, children }: { title: string; empty?: boolean; children: ReactNode }) {
   if (empty) return null;
   return (
     <section role="group" aria-label={title} className="flex flex-col gap-2">
       <h3 className="type-title">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+/** Players or matches inside a group, under a small label so long lists stay readable. */
+function SubGroup({ title, empty, children }: { title: string; empty: boolean; children: ReactNode }) {
+  if (empty) return null;
+  return (
+    <section role="group" aria-label={title} className="flex flex-col gap-1">
+      <h4 className="type-label text-ink-2">{title}</h4>
       <ul className="flex flex-col gap-1">{children}</ul>
     </section>
   );
@@ -31,18 +51,24 @@ function Group({ title, empty, children }: { title: string; empty?: boolean; chi
 
 const ITEM = "type-body flex flex-col border-l-4 border-line-strong bg-board-2 px-3 py-2";
 
+/** A player's name keeps the uppercase name style; a match line reads as plain text (it is longer). */
+const PlayerName = ({ name }: { name: string }) => <span className="type-team">{name}</span>;
+const MatchLine = ({ match }: { match: MatchLabel }) => <span>{matchText(match)}</span>;
+
 function warningItem(warning: RefreshWarning, index: number) {
   const subject =
-    warning.kind === "player-missing"
-      ? warning.player.name
-      : warning.kind === "match-missing" || warning.kind === "match-date-changed"
-        ? matchText(warning.match)
-        : warning.item.entity === "player"
-          ? warning.item.name
-          : matchText(warning.item);
+    warning.kind === "player-missing" ? (
+      <PlayerName name={warning.player.name} />
+    ) : warning.kind === "match-missing" || warning.kind === "match-date-changed" ? (
+      <MatchLine match={warning.match} />
+    ) : warning.item.entity === "player" ? (
+      <PlayerName name={warning.item.name} />
+    ) : (
+      <MatchLine match={warning.item} />
+    );
   return (
     <li key={index} className={ITEM}>
-      <span className="type-team">{subject}</span>
+      {subject}
       <span className="text-ink-2">{warningLabel(warning.kind)}</span>
       {warning.kind === "match-date-changed" ? <span className="text-ink-2">Fecha en la RFAF: {day(warning.upstreamDate)}</span> : null}
       {(warning.kind === "match-missing" || warning.kind === "match-date-changed") && warning.hasEvents ? (
@@ -54,40 +80,50 @@ function warningItem(warning: RefreshWarning, index: number) {
 
 function PlanView({ plan, ref }: { plan: RefreshPlan; ref: Ref<HTMLElement> }) {
   const { additions, links, warnings } = plan;
-  const hasChanges = additions.players.length + additions.matches.length + links.players.length + links.matches.length > 0;
+  const added = { players: additions.players.length, matches: additions.matches.length };
+  const linked = { players: links.players.length, matches: links.matches.length };
+  const hasChanges = added.players + added.matches + linked.players + linked.matches > 0;
   return (
     <section ref={ref} tabIndex={-1} aria-label="Cambios propuestos" className="flex flex-col gap-4">
       {hasChanges ? null : <p className="type-body">No hay cambios que aplicar.</p>}
-      <Group title="Se añadirán" empty={additions.players.length + additions.matches.length === 0}>
-        {additions.players.map((player, index) => (
-          <li key={`p${index}`} className={ITEM}>
-            <span className="type-team">{player.name}</span>
-          </li>
-        ))}
-        {additions.matches.map((match, index) => (
-          <li key={`m${index}`} className={ITEM}>
-            <span className="type-team">{matchText(match)}</span>
-          </li>
-        ))}
+      <Group title={kindsTitle("Se añadirán", added.players, added.matches)} empty={added.players + added.matches === 0}>
+        <SubGroup title="Jugadores" empty={added.players === 0}>
+          {additions.players.map((player, index) => (
+            <li key={`p${index}`} className={ITEM}>
+              <PlayerName name={player.name} />
+            </li>
+          ))}
+        </SubGroup>
+        <SubGroup title="Partidos" empty={added.matches === 0}>
+          {additions.matches.map((match, index) => (
+            <li key={`m${index}`} className={ITEM}>
+              <MatchLine match={match} />
+            </li>
+          ))}
+        </SubGroup>
       </Group>
-      <Group title="Se vincularán" empty={links.players.length + links.matches.length === 0}>
-        {links.players.map((player, index) => (
-          <li key={`p${index}`} className={ITEM}>
-            <span className="type-team">{player.name}</span>
-            <span className="text-ink-2">Ya existe en tu plantilla: solo se enlaza con la RFAF.</span>
-          </li>
-        ))}
-        {links.matches.map((match, index) => (
-          <li key={`m${index}`} className={ITEM}>
-            <span className="type-team">{matchText(match)}</span>
-            <span className="text-ink-2">
-              Ya existe en tu calendario: solo se enlaza con la RFAF{match.hasEvents ? " (con eventos registrados, no se toca nada más)" : ""}.
-            </span>
-          </li>
-        ))}
+      <Group title={kindsTitle("Se vincularán", linked.players, linked.matches)} empty={linked.players + linked.matches === 0}>
+        <SubGroup title="Jugadores" empty={linked.players === 0}>
+          {links.players.map((player, index) => (
+            <li key={`p${index}`} className={ITEM}>
+              <PlayerName name={player.name} />
+              <span className="text-ink-2">Ya existe en tu plantilla: solo se enlaza con la RFAF.</span>
+            </li>
+          ))}
+        </SubGroup>
+        <SubGroup title="Partidos" empty={linked.matches === 0}>
+          {links.matches.map((match, index) => (
+            <li key={`m${index}`} className={ITEM}>
+              <MatchLine match={match} />
+              <span className="text-ink-2">
+                Ya existe en tu calendario: solo se enlaza con la RFAF{match.hasEvents ? " (con eventos registrados, no se toca nada más)" : ""}.
+              </span>
+            </li>
+          ))}
+        </SubGroup>
       </Group>
-      <Group title="Avisos" empty={warnings.length === 0}>
-        {warnings.map(warningItem)}
+      <Group title={`Avisos: ${warnings.length}`} empty={warnings.length === 0}>
+        <ul className="flex flex-col gap-1">{warnings.map(warningItem)}</ul>
       </Group>
       {plan.fixturesWithoutDate > 0 ? (
         <p className="type-body text-ink-2">{plan.fixturesWithoutDate} partido(s) de la RFAF sin fecha no se importan.</p>
