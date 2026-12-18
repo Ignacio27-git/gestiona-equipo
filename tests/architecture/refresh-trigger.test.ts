@@ -18,12 +18,13 @@ function sources(dir: string): string[] {
     .filter((path) => /\.tsx?$/.test(path) && !/\.test\.tsx?$/.test(path));
 }
 
-/** The only places that may name the refresh use case: its definition, the composition and the admin action. */
+/** The only places that may name the refresh use case: its definition, the composition, the admin action and the failure type its messages read. */
 const ALLOWED = [
   "src/application/importer/team-refresh.ts",
   "src/composition/admin.ts",
   "src/composition/index.ts",
   "src/app/admin/equipos/[teamId]/actions.ts",
+  "src/app/admin/_messages.ts",
 ];
 
 describe("the refresh runs only on an explicit admin action (RR-1 S4)", () => {

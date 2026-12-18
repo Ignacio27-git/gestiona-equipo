@@ -8,6 +8,10 @@ import {
   issueMessage,
   noticeForCode,
   previewFailureMessage,
+  refreshFailureMessage,
+  REFRESH_STALE_MESSAGE,
+  SUMMARY_LABELS,
+  warningLabel,
 } from "@/app/admin/_messages";
 
 describe("issueMessage", () => {
@@ -124,5 +128,47 @@ describe("previewFailureMessage", () => {
       "El enlace del equipo no es válido. Pega la dirección de la página del equipo en rfaf.es.",
     );
     expect(previewFailureMessage({ kind: "unavailable" })).toBe(failureMessage({ kind: "unavailable" }));
+  });
+});
+
+describe("refreshFailureMessage", () => {
+  it("tells the admin a team without stored links has nothing to refresh from", () => {
+    expect(refreshFailureMessage({ kind: "no-source" })).toBe(
+      "Este equipo no tiene enlaces de la RFAF guardados, así que no se puede actualizar.",
+    );
+  });
+
+  it("maps every importer reason to the existing Spanish message, an unknown reason to unavailable", () => {
+    for (const reason of ["blocked", "limit-exceeded", "misconfigured", "unavailable", "unexpected-page"] as const) {
+      expect(refreshFailureMessage({ kind: "import", reason })).toBe(importFailureMessage(reason));
+    }
+    expect(refreshFailureMessage({ kind: "import", reason: "weird" as never })).toBe(importFailureMessage("unavailable"));
+  });
+
+  it("reads the admin failures like the rest of the admin area", () => {
+    expect(refreshFailureMessage({ kind: "forbidden" })).toBe("No tienes permiso para hacer esto.");
+    expect(refreshFailureMessage({ kind: "not-found" })).toBe(failureMessage({ kind: "not-found" }));
+  });
+
+  it("has a stale message that asks for a new review before confirming", () => {
+    expect(REFRESH_STALE_MESSAGE).toBe(
+      "Los datos han cambiado desde la vista previa. Revisa los cambios actualizados antes de confirmar.",
+    );
+  });
+});
+
+describe("summary and warning labels", () => {
+  it("labels the linked counts of the import and refresh summaries (P7)", () => {
+    expect(SUMMARY_LABELS).toEqual({ playersLinked: "Jugadores vinculados", matchesLinked: "Partidos vinculados" });
+  });
+
+  it.each([
+    ["player-missing", "Ya no aparece en la RFAF. Se conserva en tu plantilla."],
+    ["match-missing", "Ya no aparece en el calendario de la RFAF. Se conserva en tu calendario."],
+    ["match-date-changed", "La RFAF indica otra fecha. Se mantiene la tuya."],
+    ["ambiguous", "Hay varias coincidencias sin vincular. No se vincula ninguna."],
+    ["ref-conflict", "Ya está vinculado a otro elemento de la RFAF. No se cambia."],
+  ] as const)("describes the %s warning", (kind, label) => {
+    expect(warningLabel(kind)).toBe(label);
   });
 });

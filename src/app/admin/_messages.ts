@@ -1,5 +1,7 @@
 import type { AdminFailure, AdminIssue } from "@/application/access/admin-guard";
+import type { RefreshWarning } from "@/application/importer/refresh-plan";
 import type { ImportFailure } from "@/application/importer/team-onboarding";
+import type { RefreshFailure } from "@/application/importer/team-refresh";
 
 /** Spanish copy for what an admin action can answer. Nothing here repeats text from the backend. */
 
@@ -60,6 +62,33 @@ export function importFailureMessage(reason: string): string {
 
 export function previewFailureMessage(failure: AdminFailure | ImportFailure): string {
   return failure.kind === "import" ? importFailureMessage(failure.reason) : failureMessage(failure);
+}
+
+/** Refresh failures read like import ones, plus a team that has no stored links (RR-13 S2). */
+export function refreshFailureMessage(failure: RefreshFailure): string {
+  return failure.kind === "no-source"
+    ? "Este equipo no tiene enlaces de la RFAF guardados, así que no se puede actualizar."
+    : previewFailureMessage(failure);
+}
+
+/** Shown with a fresh preview when what the admin confirmed no longer matches what would be written (RR-8). */
+export const REFRESH_STALE_MESSAGE =
+  "Los datos han cambiado desde la vista previa. Revisa los cambios actualizados antes de confirmar.";
+
+/** Labels of the counts that 3.3 adds to the import and refresh summaries (P7). */
+export const SUMMARY_LABELS = { playersLinked: "Jugadores vinculados", matchesLinked: "Partidos vinculados" } as const;
+
+const WARNING_LABELS: Record<RefreshWarning["kind"], string> = {
+  "player-missing": "Ya no aparece en la RFAF. Se conserva en tu plantilla.",
+  "match-missing": "Ya no aparece en el calendario de la RFAF. Se conserva en tu calendario.",
+  "match-date-changed": "La RFAF indica otra fecha. Se mantiene la tuya.",
+  ambiguous: "Hay varias coincidencias sin vincular. No se vincula ninguna.",
+  "ref-conflict": "Ya está vinculado a otro elemento de la RFAF. No se cambia.",
+};
+
+/** Spanish explanation of a refresh warning: what we found and that nothing is changed for it (RR-7). */
+export function warningLabel(kind: RefreshWarning["kind"]): string {
+  return WARNING_LABELS[kind];
 }
 
 // Redirects after an action carry a short code in the URL. Only codes listed here turn back into text, so a

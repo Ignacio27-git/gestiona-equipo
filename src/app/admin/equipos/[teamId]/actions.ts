@@ -1,8 +1,9 @@
 "use server";
 
-import { previewFailureMessage } from "@/app/admin/_messages";
+import { previewFailureMessage, refreshFailureMessage } from "@/app/admin/_messages";
+import type { RefreshPlan } from "@/application/importer/refresh-plan";
 import type { ImportSummary } from "@/application/importer/team-importer";
-import { importRfafTeam } from "@/composition";
+import { importRfafTeam, refreshRfafTeam } from "@/composition";
 
 export type RfafLinks = { calendarUrl: string; teamUrl: string };
 
@@ -26,4 +27,31 @@ export async function importRfafTeamAction(_previous: RfafImportState, formData:
   const result = await importRfafTeam({ teamId: text(formData, "teamId"), ...urls });
   if (!result.ok) return { kind: "error", message: previewFailureMessage(result.error), urls };
   return { kind: "done", summary: result.value };
+}
+
+/**
+ * What the refresh answers: nothing yet, a refusal with its Spanish text, the plan to confirm (with the opaque
+ * fingerprint to send back, and `stale` when it replaces one the data had outgrown) or the applied summary.
+ */
+export type RfafRefreshState =
+  | { kind: "idle" }
+  | { kind: "error"; message: string }
+  | { kind: "preview"; plan: RefreshPlan; fingerprint: string; stale: boolean }
+  | { kind: "done"; summary: ImportSummary };
+
+/**
+ * One action for both steps. It reads only the team id, the step and, to confirm, the opaque fingerprint: the
+ * plan, the names and the links never travel back from the browser (RR-3, RR-8). Any step other than
+ * `confirm` is a preview, which writes nothing. Nothing is logged.
+ */
+export async function refreshRfafTeamAction(_previous: RfafRefreshState, formData: FormData): Promise<RfafRefreshState> {
+  const teamId = text(formData, "teamId");
+  const result =
+    text(formData, "step") === "confirm"
+      ? await refreshRfafTeam({ teamId, step: "confirm", fingerprint: text(formData, "fingerprint") })
+      : await refreshRfafTeam({ teamId, step: "preview" });
+  if (!result.ok) return { kind: "error", message: refreshFailureMessage(result.error) };
+  if (result.value.kind === "done") return { kind: "done", summary: result.value.summary };
+  const { plan, fingerprint, stale } = result.value;
+  return { kind: "preview", plan, fingerprint, stale };
 }
