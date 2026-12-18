@@ -289,12 +289,19 @@ Decisión: D-40 (y D-14 enmendada: el informe lleva el resultado, no los goleado
 
 **Sin conexión.** El fragmento de la librería se pide al generar el informe; guardarlo en caché para uso sin red es del paso 4.1.
 
+## PWA y service worker (paso 4.1, D-48)
+
+- **Capas.** `src/application/pwa`: política pura (clasificar peticiones, cacheabilidad, LRU, extracción de recursos, mensajes, calentamiento, nombres de caché), sin DOM ni globales del worker. `src/infrastructure/pwa`: el adaptador del worker con dependencias inyectadas (cachés, red, reloj, temporizadores); solo puede importar `@/application/pwa` y su carpeta (ESLint). `scripts/build-sw.ts` lo empaqueta con esbuild en `public/sw.js`, que se versiona y se comprueba con una prueba de desviación. `src/app/_pwa`: registro (solo en producción), aviso de versión, purga al montar `/entrar` y calentamiento; es el único sitio que llama a `serviceWorker.register`.
+- **Flujo.** Al abrir un partido con red, la página manda `ge:warm`; el worker descarga `/directo` y `/alineacion` (`redirect: manual`), los guarda y extrae sus fragmentos estáticos. Las navegaciones van red primero (3 s) con copia y `/offline.html` como respaldo; `/entrar` y `ge:purge` vacían la caché de páginas. Las respuestas servidas desde el worker llevan `x-ge-source` (`cache` u `offline`).
+- **Activos.** Iconos e imágenes de arranque se generan con `pnpm pwa:assets` (`scripts/pwa-assets`, Chromium de Playwright) a partir de `mark.svg`; los PNG se versionan. La lista de dispositivos vive en `src/app/_pwa/splash-screens.ts`.
+- **Zona segura.** El `body` suma los cuatro `env(safe-area-inset-*)`; los elementos fijos (aviso de versión) añaden los suyos.
+
 ## Sin conexión y sincronización (planificado)
 
 1. Los eventos se escriben primero en IndexedDB; el partido nunca espera a la red (D-12).
 2. Al volver la conexión, una cola idempotente sube los eventos pendientes a Supabase.
 3. Un único dispositivo registra cada partido, así que no hay fusiones.
-4. Hasta la Fase 4 (sin conexión y PWA), el puerto del almacén de eventos usa directamente Supabase y el partido en vivo necesita conexión; la Fase 4 solo cambia el adaptador.
+4. Hasta el paso 4.2, el puerto del almacén de eventos usa directamente Supabase si hace falta y los eventos del partido en vivo viven en memoria; desde el 4.1 las pantallas del partido ya abiertas cargan sin red (copia del service worker, D-48), pero registrar sin red no persiste. El 4.2 solo cambia el adaptador.
 
 ## Importación desde la RFAF (pasos 3.1, 3.2 y 3.3)
 
@@ -468,7 +475,6 @@ Nada de esto está decidido. No se adelanta en ningún documento.
 | Tema | Se decide en |
 |---|---|
 | Librería de PDF | Paso 1.10 |
-| Estrategia de caché del service worker | Paso 4.1 |
 | Cache Components de Next.js (D-22, desactivado de momento) | Fase de familias |
 
 Ver también `docs/DECISIONS.md`.

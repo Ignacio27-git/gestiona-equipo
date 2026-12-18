@@ -438,6 +438,18 @@ Defectos encontrados y corregidos (`fix(admin)`):
 
 ---
 
+## Interfaz del paso 4.1 · Iconos, imágenes de arranque y zona segura
+
+Cambio SDD `pwa` (un PR de fase con `size:exception`). Decisión: D-48. Aquí solo se anota lo visual.
+
+- **Marca provisional.** `scripts/pwa-assets/mark.svg`: un campo vertical verde (`--felt`) con líneas blancas, áreas y círculo central, y un imán rojo (`--magnet`) en el centro, sobre `#0d1626` (`--board` oscuro). Sin texto, para no depender de tipografías. Es provisional hasta que el club tenga escudo.
+- **Iconos.** `public/icons/`: 192 y 512 (la marca al 68 % del lado), maskable 512 (al 56 %: la diagonal queda dentro del círculo del 80 %, comprobado con una máscara circular), apple-touch 180 y `public/favicon.ico` (32 y 48 px, PNG dentro de ICO). Todos con el fondo a sangre; el sistema aplica sus esquinas.
+- **Imágenes de arranque.** 24 PNG en `public/splash/` (12 iPhone, vertical y horizontal), marca centrada al 30 % del lado corto sobre `#0d1626`. Nombres estables `<ancho>x<alto>-<orientación>.png`.
+- **Página sin conexión.** `public/offline.html`, autocontenida, paleta oscura de Estadio, «Sin conexión» más «Reintentar» (objetivo táctil de 56 px) y márgenes de zona segura.
+- **Zona segura.** El `body` se rellena con los cuatro `env(safe-area-inset-*)` (con `viewport-fit=cover` y barra de estado translúcida). El muestrario ya no duplica los márgenes verticales y su contenedor usa `flex-1`; fuera de la zona segura se ve el fondo del sistema, no el del tema forzado del muestrario.
+- **Aviso de versión.** Barra fija inferior con sus propios márgenes de zona segura.
+- **Revisión.** Iconos, máscara circular y una imagen de arranque revisados como imagen con las skills `impeccable` y `mobile-native`; datos ficticios. Falta la comprobación en un iPhone real (imagen de arranque, notch, vertical y horizontal).
+
 # Registro de desviaciones
 
 | Fecha | Paso | Qué cambió | Por qué |
@@ -492,3 +504,5 @@ Defectos encontrados y corregidos (`fix(admin)`):
 | 2026-12-17 | 3.2 | La revisión visual con el MCP de Playwright de la sección de importación la hizo el orquestador, porque el agente de implementación no tenía el MCP. Cubre 390 px en tema oscuro y claro, con los estados en reposo, confirmación, enlace no válido, error y cancelar, y no encontró defectos que bloqueen. También vio que al cancelar seguía visible el error anterior, ya corregido. El resumen de éxito requiere una importación real y se revisa a mano al cerrar la Fase 3. El tamaño del PR (`size:exception`) se anota en `docs/ROADMAP.md`. | Regla 14: lo visual se comprueba con el MCP de Playwright; la importación real exige consultar `rfaf.es`. |
 | 2026-12-18 | 3.3 | La revisión visual con el MCP de Playwright de la sección «Actualizar desde la RFAF» no se hizo: el MCP no conectó (`CONNECT_TIMEOUT`). La interfaz solo tiene comprobación automática (componente y e2e sin red) y queda para la revisión manual del cierre de la Fase 3. | Herramienta no disponible; no se simula. |
 | 2026-12-18 | 3.3 | La revisión visual se hizo después con el MCP de Playwright (390 y 1440 px, claro y oscuro, más 360 px) y encontró cinco defectos, ya corregidos: foco perdido tras cada consulta, resultado sin acción («Volver a actualizar»), «Cancelar» sin cambios (ahora «Volver»), «Se añadirán» sin separar jugadores y partidos (ahora con subgrupos y cifras) y la línea de explicación de los añadidos, que el diseño prometía y no existía. Los grupos «Se vincularán» y «Avisos» no se vieron y las capturas de la vista previa no se guardan. | Los grupos sin comprobar exigían nombres reales de menores y las capturas los mostrarían (D-17); como mucho una vista previa y una confirmación reales (D-06). |
+| 2026-12-18 | 4.1 | La revisión visual se hizo con Chromium de Playwright y lectura de las imágenes generadas, no con el MCP de Playwright (no disponible para el agente de implementación). Los márgenes de zona segura no son emulables en escritorio: queda la prueba manual en dispositivo. | Herramienta no disponible; el orquestador puede repetir el pase visual. |
+| 2026-12-18 | 4.1 | El muestrario pasa de `min-h-dvh` a `flex-1` para no desbordar con el `body` ya relleno de las zonas seguras. | Evita un doble desplazamiento; sin cambio visible. |
