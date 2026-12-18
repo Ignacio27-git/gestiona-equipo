@@ -88,7 +88,7 @@ describe("RFAF import against the local stack", () => {
     expect(players.map((p) => p.sort_order)).toEqual(Array.from({ length: PLAYERS }, (_, i) => i));
     expect(players[0]).toMatchObject({ name: "Player 01", position: null, archived_at: null });
     expect(Object.keys(players[0]!).sort()).toEqual(
-      ["archived_at", "created_at", "id", "name", "position", "sort_order", "team_id", "updated_at"],
+      ["archived_at", "created_at", "id", "name", "position", "sort_order", "source_ref", "team_id", "updated_at"],
     );
     expect(await rows("player_kit_numbers", teamId)).toHaveLength(0);
 

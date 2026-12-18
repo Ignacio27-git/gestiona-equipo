@@ -1,7 +1,7 @@
 -- import_team_from_source (ROADMAP 3.2, RI-1/3/4/5/6/8/9/14): admin-only, insert-only, deduplicated and atomic
 -- import of RFAF squad and fixtures. Security invoker, so RLS and grants still apply to the caller.
 begin;
-select plan(39);
+select plan(41);
 
 insert into auth.users (id, email, raw_user_meta_data, banned_until) values
   ('11111111-1111-1111-1111-111111111111', 'coacha@example.test', '{"display_name":"Coach A"}', null),
@@ -42,19 +42,19 @@ set local role authenticated;
 
 select set_config('test.run1', public.import_team_from_source(
   'a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1',
-  '[{"name":"JOSE  PEREZ"},{"name":"Ana López"},{"name":"ana   lopez"},{"name":"LUIS MUÑOZ"},{"name":"ARCHIVADA NANDU"},{"name":"Pedro"},{"name":"  pedro "}]'::jsonb,
-  '[{"opponent":"PENA  RAPIDA","is_home":true,"match_date":"2027-01-10","round":3},
-    {"opponent":"Peña Rápida","is_home":false,"match_date":"2027-01-10","round":3},
-    {"opponent":"Otro FC","is_home":true,"match_date":"2027-01-17","round":4},
-    {"opponent":"otro fc","is_home":true,"match_date":"2027-01-17","round":4},
+  '[{"name":"JOSE  PEREZ","source_ref":"p:jose perez"},{"name":"Ana López","source_ref":"p:ana lopez"},{"name":"ana   lopez","source_ref":"p:ana lopez"},{"name":"LUIS MUÑOZ"},{"name":"ARCHIVADA NANDU","source_ref":"p:archivada nandu"},{"name":"Pedro","source_ref":"p:pedro"},{"name":"  pedro ","source_ref":"p:pedro"}]'::jsonb,
+  '[{"opponent":"PENA  RAPIDA","is_home":true,"match_date":"2027-01-10","round":3,"source_ref":"m:3:h:pena rapida"},
+    {"opponent":"Peña Rápida","is_home":false,"match_date":"2027-01-10","round":3,"source_ref":"m:3:a:pena rapida"},
+    {"opponent":"Otro FC","is_home":true,"match_date":"2027-01-17","round":4,"source_ref":"m:4:h:otro fc"},
+    {"opponent":"otro fc","is_home":true,"match_date":"2027-01-17","round":4,"source_ref":"m:4:h:otro fc"},
     {"opponent":"Sin ronda","is_home":true,"match_date":"2027-01-24","round":null},
-    {"opponent":"archived  rival","is_home":true,"match_date":"2027-02-07","round":5}]'::jsonb
+    {"opponent":"archived  rival","is_home":true,"match_date":"2027-02-07","round":5,"source_ref":"m:5:h:archived rival"}]'::jsonb
 )::text, true);
 
 select is(
   current_setting('test.run1')::jsonb,
-  '{"players_added":2,"players_skipped":5,"matches_added":3,"matches_skipped":3}'::jsonb,
-  'the first run reports what was added and what was skipped');
+  '{"players_added":2,"players_linked":1,"players_skipped":4,"matches_added":3,"matches_linked":1,"matches_skipped":2}'::jsonb,
+  'the first run reports what was added, linked (rows that matched by natural key) and skipped');
 select is((select count(*)::int from public.players where team_id = 'a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1'), 5, 'only the two new players were inserted (archived ones count as existing)');
 select results_eq(
   $$select name, sort_order, position from public.players where team_id = 'a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1' and sort_order > 2 order by sort_order$$,
@@ -81,18 +81,29 @@ select results_eq(
   $$values ('Liga'::text, '{"playersOnField": 11}'::text, 1)$$,
   'a duplicate match is skipped and the existing row is unchanged');
 
+-- Rows that matched by natural key were linked and nothing else changed on them (RI-3, P1).
+select results_eq(
+  $$select name, source_ref, sort_order, archived_at is null from public.players
+     where team_id = 'a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1' and sort_order <= 2 order by sort_order$$,
+  $$values ('José Pérez'::text, 'p:jose perez'::text, 0, true), ('Archivada Ñandú'::text, null::text, 1, false), ('Luis Munoz'::text, null::text, 2, true)$$,
+  'the matching manual player is linked, the archived one and the null-ref match stay unlinked');
+select results_eq(
+  $$select competition, round::int, source_ref from public.matches where opponent = 'Peña Rápida' and is_home = true$$,
+  $$values ('Liga'::text, 1, 'm:3:h:pena rapida'::text)$$,
+  'the matching manual match is linked and keeps its round and competition');
+
 -- A second run with the same payload inserts nothing (RI-4).
 select is(
   public.import_team_from_source(
     'a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1',
-    '[{"name":"JOSE  PEREZ"},{"name":"Ana López"},{"name":"ana   lopez"},{"name":"LUIS MUÑOZ"},{"name":"ARCHIVADA NANDU"},{"name":"Pedro"},{"name":"  pedro "}]'::jsonb,
-    '[{"opponent":"PENA  RAPIDA","is_home":true,"match_date":"2027-01-10","round":3},
-      {"opponent":"Peña Rápida","is_home":false,"match_date":"2027-01-10","round":3},
-      {"opponent":"Otro FC","is_home":true,"match_date":"2027-01-17","round":4},
-      {"opponent":"otro fc","is_home":true,"match_date":"2027-01-17","round":4},
+    '[{"name":"JOSE  PEREZ","source_ref":"p:jose perez"},{"name":"Ana López","source_ref":"p:ana lopez"},{"name":"ana   lopez","source_ref":"p:ana lopez"},{"name":"LUIS MUÑOZ"},{"name":"ARCHIVADA NANDU","source_ref":"p:archivada nandu"},{"name":"Pedro","source_ref":"p:pedro"},{"name":"  pedro ","source_ref":"p:pedro"}]'::jsonb,
+    '[{"opponent":"PENA  RAPIDA","is_home":true,"match_date":"2027-01-10","round":3,"source_ref":"m:3:h:pena rapida"},
+      {"opponent":"Peña Rápida","is_home":false,"match_date":"2027-01-10","round":3,"source_ref":"m:3:a:pena rapida"},
+      {"opponent":"Otro FC","is_home":true,"match_date":"2027-01-17","round":4,"source_ref":"m:4:h:otro fc"},
+      {"opponent":"otro fc","is_home":true,"match_date":"2027-01-17","round":4,"source_ref":"m:4:h:otro fc"},
       {"opponent":"Sin ronda","is_home":true,"match_date":"2027-01-24","round":null},
-      {"opponent":"archived  rival","is_home":true,"match_date":"2027-02-07","round":5}]'::jsonb),
-  '{"players_added":0,"players_skipped":7,"matches_added":0,"matches_skipped":6}'::jsonb,
+      {"opponent":"archived  rival","is_home":true,"match_date":"2027-02-07","round":5,"source_ref":"m:5:h:archived rival"}]'::jsonb),
+  '{"players_added":0,"players_linked":0,"players_skipped":7,"matches_added":0,"matches_linked":0,"matches_skipped":6}'::jsonb,
   'a re-run inserts zero rows and skips every incoming row');
 select is((select count(*)::int from public.players where team_id = 'a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1'), 5, 'a re-run leaves the players as they were');
 select is((select count(*)::int from public.matches where team_id = 'a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1'), 5, 'a re-run leaves the matches as they were');
@@ -100,15 +111,15 @@ select is((select count(*)::int from public.matches where team_id = 'a1a1a1a1-a1
 -- Empty arrays are valid and add nothing.
 select is(
   public.import_team_from_source('a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1', '[]'::jsonb, '[]'::jsonb),
-  '{"players_added":0,"players_skipped":0,"matches_added":0,"matches_skipped":0}'::jsonb,
+  '{"players_added":0,"players_linked":0,"players_skipped":0,"matches_added":0,"matches_linked":0,"matches_skipped":0}'::jsonb,
   'empty arrays import nothing');
 
 -- Another team gets its own format and its own sort_order series (RI-5 S2 independence).
 select is(
   public.import_team_from_source('b2b2b2b2-b2b2-b2b2-b2b2-b2b2b2b2b2b2',
-    '[{"name":"Jose Perez"}]'::jsonb,
-    '[{"opponent":"Peña Rápida","is_home":true,"match_date":"2027-01-10","round":1}]'::jsonb),
-  '{"players_added":1,"players_skipped":0,"matches_added":1,"matches_skipped":0}'::jsonb,
+    '[{"name":"Jose Perez","source_ref":"p:jose perez"}]'::jsonb,
+    '[{"opponent":"Peña Rápida","is_home":true,"match_date":"2027-01-10","round":1,"source_ref":"m:1:h:pena rapida"}]'::jsonb),
+  '{"players_added":1,"players_linked":0,"players_skipped":0,"matches_added":1,"matches_linked":0,"matches_skipped":0}'::jsonb,
   'the same names are not duplicates in another team');
 select results_eq(
   $$select p.sort_order, m.format::text from public.players p, public.matches m
