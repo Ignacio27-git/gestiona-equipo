@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 
 import nextConfig from "../../next.config";
 
-import { readRepoFile } from "./helpers/repo";
+import { readRepoFile, repoFileExists } from "./helpers/repo";
 
 type Rule = { source: string; headers: { key: string; value: string }[] };
 
@@ -32,7 +32,29 @@ describe("service worker delivery headers (R-OS-12)", () => {
   });
 
   test("no other path gets these rules", async () => {
-    expect((await rules()).map((rule) => rule.source).sort()).toEqual(["/offline.html", "/sw.js"]);
+    expect((await rules()).map((rule) => rule.source).sort()).toEqual(["/familias/:path*", "/offline.html", "/sw.js"]);
+  });
+});
+
+describe("family link delivery headers (FC-8)", () => {
+  test("every /familias response, 404 included, is unindexable, referrer-free and never cached", async () => {
+    const headers = await headersFor("/familias/:path*");
+    expect(headers["x-robots-tag"]).toBe("noindex, nofollow");
+    expect(headers["referrer-policy"]).toBe("no-referrer");
+    expect(headers["cache-control"]).toBe("no-store");
+  });
+
+  test("the rule carries exactly those three headers", async () => {
+    expect(Object.keys(await headersFor("/familias/:path*")).sort()).toEqual([
+      "cache-control",
+      "referrer-policy",
+      "x-robots-tag",
+    ]);
+  });
+
+  test("the app does not publish a robots.txt that would advertise the path", () => {
+    expect(repoFileExists("public/robots.txt")).toBe(false);
+    expect(repoFileExists("src/app/robots.ts")).toBe(false);
   });
 });
 

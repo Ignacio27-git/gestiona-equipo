@@ -27,6 +27,16 @@ const nextConfig: NextConfig = {
         source: "/offline.html",
         headers: [{ key: "Cache-Control", value: "no-cache" }],
       },
+      // The family calendar is a bearer link: unindexable, never sent on as a Referer and never cached, so a
+      // revoked link stops working on the next request. The rule also covers the 404 (FC-8).
+      {
+        source: "/familias/:path*",
+        headers: [
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "Cache-Control", value: "no-store" },
+        ],
+      },
     ];
   },
 };
