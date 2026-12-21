@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
+import { preloadLocalStore } from "@/app/_local-store/local-event-log";
 import { requestWarmup } from "@/app/_pwa/sw-client";
 import { warmupUrls } from "@/application/pwa/warmup-urls";
 import { preloadPdfLibrary } from "@/infrastructure/pdf";
@@ -10,16 +11,13 @@ import { preloadPdfLibrary } from "@/infrastructure/pdf";
 /** Quiet period before asking for a warm-up: a burst of events costs one request. */
 export const OFFLINE_WARMUP_DELAY_MS = 1500;
 
-type OfflineWarmupProps = {
-  /** Changes whenever the page's content does (the live console passes its event-log length) so the snapshot is renewed. */
-  revision?: number;
-};
-
 /**
  * Keeps the live console and the lineup of the match being viewed ready offline. It only asks while online and after a
- * quiet period; the worker does the fetching and storing. It also preloads the PDF library so its chunks are cached.
+ * quiet period; the worker does the fetching and storing. It asks once per mount and page: the console keeps its events
+ * on the device, so its server snapshot no longer changes as the match goes on (D-49). It also preloads the PDF library
+ * and the local store so their chunks are cached.
  */
-export function OfflineWarmup({ revision = 0 }: OfflineWarmupProps) {
+export function OfflineWarmup() {
   const pathname = usePathname() ?? "";
 
   useEffect(() => {
@@ -29,9 +27,10 @@ export function OfflineWarmup({ revision = 0 }: OfflineWarmupProps) {
       if (!navigator.onLine) return;
       requestWarmup(urls).catch(() => undefined);
       preloadPdfLibrary();
+      preloadLocalStore();
     }, OFFLINE_WARMUP_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [pathname, revision]);
+  }, [pathname]);
 
   return null;
 }

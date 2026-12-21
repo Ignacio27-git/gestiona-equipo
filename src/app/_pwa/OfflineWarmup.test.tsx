@@ -3,9 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const client = vi.hoisted(() => ({ requestWarmup: vi.fn() }));
 const pdf = vi.hoisted(() => ({ preloadPdfLibrary: vi.fn() }));
+const localStore = vi.hoisted(() => ({ preloadLocalStore: vi.fn() }));
 const pathname = vi.hoisted(() => ({ current: "/equipos/t1/partidos/m1" }));
 vi.mock("@/app/_pwa/sw-client", () => client);
 vi.mock("@/infrastructure/pdf", () => pdf);
+vi.mock("@/app/_local-store/local-event-log", () => localStore);
 vi.mock("next/navigation", () => ({ usePathname: () => pathname.current }));
 
 import { OFFLINE_WARMUP_DELAY_MS, OfflineWarmup } from "@/app/_pwa/OfflineWarmup";
@@ -20,6 +22,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   client.requestWarmup.mockReset().mockResolvedValue(undefined);
   pdf.preloadPdfLibrary.mockReset();
+  localStore.preloadLocalStore.mockReset();
   pathname.current = "/equipos/t1/partidos/m1";
   setOnline(true);
 });
@@ -53,29 +56,35 @@ describe("OfflineWarmup", () => {
     expect(pdf.preloadPdfLibrary).toHaveBeenCalledTimes(1);
   });
 
-  it("re-warms the console when the event log grows, once per quiet period", () => {
-    pathname.current = "/equipos/t1/partidos/m1/directo";
-    const view = render(<OfflineWarmup revision={3} />);
-    act(() => void vi.advanceTimersByTime(OFFLINE_WARMUP_DELAY_MS));
-    expect(client.requestWarmup).toHaveBeenCalledTimes(1);
+  it("preloads the local store when it warms up, so the console can open offline on a first visit (D-49)", () => {
+    render(<OfflineWarmup />);
+    act(() => void vi.advanceTimersByTime(OFFLINE_WARMUP_DELAY_MS - 1));
+    expect(localStore.preloadLocalStore).not.toHaveBeenCalled();
 
-    view.rerender(<OfflineWarmup revision={4} />);
-    act(() => void vi.advanceTimersByTime(1000));
-    view.rerender(<OfflineWarmup revision={5} />);
-    act(() => void vi.advanceTimersByTime(1000));
-    expect(client.requestWarmup).toHaveBeenCalledTimes(1);
-
-    act(() => void vi.advanceTimersByTime(500));
-    expect(client.requestWarmup).toHaveBeenCalledTimes(2);
-    expect(client.requestWarmup).toHaveBeenLastCalledWith(URLS);
+    act(() => void vi.advanceTimersByTime(1));
+    expect(localStore.preloadLocalStore).toHaveBeenCalledTimes(1);
   });
 
-  it("does not warm again when nothing changed", () => {
-    const view = render(<OfflineWarmup revision={3} />);
+  it("warms once per mount: rendering again with the same page asks for nothing more (PD3)", () => {
+    pathname.current = "/equipos/t1/partidos/m1/directo";
+    const view = render(<OfflineWarmup />);
     act(() => void vi.advanceTimersByTime(OFFLINE_WARMUP_DELAY_MS));
-    view.rerender(<OfflineWarmup revision={3} />);
-    act(() => void vi.advanceTimersByTime(OFFLINE_WARMUP_DELAY_MS * 2));
     expect(client.requestWarmup).toHaveBeenCalledTimes(1);
+
+    view.rerender(<OfflineWarmup />);
+    act(() => void vi.advanceTimersByTime(OFFLINE_WARMUP_DELAY_MS * 3));
+    expect(client.requestWarmup).toHaveBeenCalledTimes(1);
+    expect(localStore.preloadLocalStore).toHaveBeenCalledTimes(1);
+  });
+
+  it("warms again when the page changes", () => {
+    const view = render(<OfflineWarmup />);
+    act(() => void vi.advanceTimersByTime(OFFLINE_WARMUP_DELAY_MS));
+    pathname.current = "/equipos/t1/partidos/m2";
+    view.rerender(<OfflineWarmup />);
+    act(() => void vi.advanceTimersByTime(OFFLINE_WARMUP_DELAY_MS));
+    expect(client.requestWarmup).toHaveBeenCalledTimes(2);
+    expect(client.requestWarmup).toHaveBeenLastCalledWith(["/equipos/t1/partidos/m2/directo", "/equipos/t1/partidos/m2/alineacion"]);
   });
 
   it("skips the warm-up while offline", () => {
@@ -84,6 +93,7 @@ describe("OfflineWarmup", () => {
     act(() => void vi.advanceTimersByTime(OFFLINE_WARMUP_DELAY_MS * 2));
     expect(client.requestWarmup).not.toHaveBeenCalled();
     expect(pdf.preloadPdfLibrary).not.toHaveBeenCalled();
+    expect(localStore.preloadLocalStore).not.toHaveBeenCalled();
   });
 
   it("does nothing outside a match", () => {

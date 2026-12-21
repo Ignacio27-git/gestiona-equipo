@@ -12,7 +12,7 @@ const { local, renderMinutesReportPdf } = vi.hoisted(() => ({
 vi.mock("@/app/_local-store/local-event-log", () => ({ openLocalEventLog: async () => ({ log: local.log!, durable: local.durable }) }));
 vi.mock("@/infrastructure/pdf", () => ({ renderMinutesReportPdf }));
 vi.mock("@/app/_pwa/OfflineWarmup", () => ({
-  OfflineWarmup: ({ revision }: { revision?: number }) => <span data-testid="offline-warmup" data-revision={revision ?? ""} />,
+  OfflineWarmup: (props: object) => <span data-testid="offline-warmup" data-props={JSON.stringify(props)} />,
 }));
 
 import { LiveConsole } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/LiveConsole";
@@ -114,12 +114,12 @@ describe("LiveConsole", () => {
 
   test("asks to warm the offline copy once per mount: recording events does not renew it (PD3)", async () => {
     renderConsole([LINEUP, START]);
-    expect(screen.getByTestId("offline-warmup")).toHaveAttribute("data-revision", "");
+    expect(screen.getByTestId("offline-warmup")).toHaveAttribute("data-props", "{}");
 
     fireEvent.click(screen.getByRole("button", { name: "Pausar el reloj" }));
     await screen.findByRole("button", { name: "Reanudar el reloj" });
 
-    expect(screen.getByTestId("offline-warmup")).toHaveAttribute("data-revision", "");
+    expect(screen.getByTestId("offline-warmup")).toHaveAttribute("data-props", "{}");
   });
 
   test("records without the network: nothing is fetched while the coach taps (LC1)", async () => {

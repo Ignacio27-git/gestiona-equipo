@@ -19,7 +19,7 @@ vi.mock("@/composition", () => ({ liveMatchFor }));
 vi.mock("@/infrastructure/pdf", () => ({ renderMinutesReportPdf }));
 vi.mock("next/navigation", () => ({ redirect, notFound }));
 vi.mock("@/app/_pwa/OfflineWarmup", () => ({
-  OfflineWarmup: ({ revision }: { revision?: number }) => <span data-testid="offline-warmup" data-revision={revision ?? ""} />,
+  OfflineWarmup: (props: object) => <span data-testid="offline-warmup" data-props={JSON.stringify(props)} />,
 }));
 vi.mock("@/app/_local-store/local-event-log", () => ({ openLocalEventLog: async () => ({ log: device.log!, durable: true }) }));
 
