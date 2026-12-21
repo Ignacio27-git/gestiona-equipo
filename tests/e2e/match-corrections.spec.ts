@@ -5,6 +5,7 @@ import { devices, expect, test, type Browser, type Locator, type Page } from "@p
 import { FORMAT_PRESETS } from "../../src/domain/team";
 import { adminClient, ensureCoach, localEnv, type Account } from "./support/accounts";
 import { resolveE2eTarget } from "./support/e2e-target";
+import { reopenAfterRelease, waitForClaim } from "./support/claim";
 import { localEventRows } from "./support/local-store";
 
 // Needs the local Supabase stack (it creates its own team, matches and account); a deployed target skips it. Not
@@ -219,6 +220,7 @@ test.describe.serial("a coach corrects a match", () => {
 
   test("live goals take one tap for the rival and a scorer for ours, with no confirm bar (MG1.1-MG1.5)", async () => {
     await page.goto(matchUrl(liveMatchId));
+    await waitForClaim(page);
     await expect(page.getByRole("button", { name: "Pausar el reloj" })).toBeVisible();
     await expect(scoreboard(page)).toContainText("0–0");
 
@@ -302,6 +304,7 @@ test.describe.serial("a coach corrects a match", () => {
     // four goals, one late substitution, a void and its restore) are in the browser's store, then reload.
     await expect.poll(async () => (await localEventRows(page, liveMatchId)).length).toBe(9);
     await page.reload();
+    await waitForClaim(page);
     await expect(scoreboard(page)).toContainText("3–1");
     await expect(list(page)).toContainText("Cambio añadido: sale Elena, entra Hugo");
     await expect(pitchMagnet(page, "Hugo")).toHaveCount(1);
@@ -309,6 +312,7 @@ test.describe.serial("a coach corrects a match", () => {
 
   test("after the end the clock controls stay disabled while goals and corrections stay enabled (LM3.2)", async () => {
     await page.goto(matchUrl(endedMatchId));
+    await waitForClaim(page);
     await expect(page.getByText("Partido terminado")).toBeVisible();
     await expect(page.getByRole("button", { name: "Reanudar el reloj" })).toBeDisabled();
     await expect(page.getByRole("button", { name: "Terminar periodo" })).toHaveCount(0);
@@ -341,6 +345,7 @@ test.describe.serial("a coach corrects a match", () => {
     await expect(scoreboard(page)).toContainText("1–0");
     await expect(list(page)).toContainText("Gol de Fran · Periodo 1, minuto 7");
     await expect(avisos(page).filter({ hasText: "reloj parado" })).toHaveCount(0);
+    await reopenAfterRelease(page);
   });
 
   test("a late goal by a player who was on the bench at that minute warns but still counts, and a rival goal counts too (MG7.3)", async () => {
@@ -353,12 +358,14 @@ test.describe.serial("a coach corrects a match", () => {
     await bar.getByRole("button", { name: "Añadir gol" }).click();
     await expect(scoreboard(page)).toContainText("2–0");
     await expect(avisos(page).filter({ hasText: "El autor del gol no estaba en el campo." })).toHaveCount(1);
+    await reopenAfterRelease(page);
 
     await page.getByRole("button", { name: "Añadir gol olvidado" }).click();
     await form.getByRole("radio", { name: "Gol del rival" }).check();
     await fillWhen(form, "Periodo 2", "20");
     await form.getByRole("group", { name: "Confirmar el gol" }).getByRole("button", { name: "Añadir gol" }).click();
     await expect(scoreboard(page)).toContainText("2–1");
+    await reopenAfterRelease(page);
   });
 
   test("a forgotten substitution after the end recomputes the minutes (MC2.3)", async () => {
@@ -378,6 +385,7 @@ test.describe.serial("a coach corrects a match", () => {
     await expect.poll(() => hugoRow.innerText()).not.toBe(before);
     // Hugo was never on the field before: the late change credits him the 20 minutes left of the second period.
     await expect(hugoRow).toContainText("20");
+    await reopenAfterRelease(page);
   });
 
   test("a minute beyond the played time is clamped and warned, never blocked (MC3.1)", async () => {
@@ -390,14 +398,17 @@ test.describe.serial("a coach corrects a match", () => {
     await expect(bar.getByRole("status")).toContainText("es posterior al final de lo jugado");
     await bar.getByRole("button", { name: "Cambio" }).click();
     await expect(avisos(page).filter({ hasText: "es posterior al final de lo jugado" })).toHaveCount(1);
+    await reopenAfterRelease(page);
   });
 
   test("Anular and Recuperar work after the end too (LM3, MC6)", async () => {
     const sub = list(page).getByRole("listitem").filter({ hasText: "sale Mario, entra Hugo" });
     await sub.getByRole("button", { name: /^Anular/ }).click();
     await expect(sub).toContainText("Anulado");
+    await reopenAfterRelease(page);
     await sub.getByRole("button", { name: /^Recuperar/ }).click();
     await expect(sub).not.toContainText("Anulado");
+    await reopenAfterRelease(page);
 
     const goal = list(page).getByRole("listitem").filter({ hasText: "Gol de Hugo" });
     await goal.getByRole("button", { name: /^Anular/ }).click();
@@ -410,6 +421,7 @@ test.describe.serial("a coach corrects a match", () => {
       await page.emulateMedia({ colorScheme: "light" });
       await page.setViewportSize(size);
       await page.goto(matchUrl(endedMatchId));
+      await waitForClaim(page);
       await expect(page.getByText("Partido terminado")).toBeVisible();
       await expectLayout(page, `ended console ${size.width}`);
       await shot(page, `corrections-list-${size.width}-light`);
@@ -443,6 +455,7 @@ test.describe.serial("a coach corrects a match", () => {
     await page.emulateMedia({ colorScheme: "dark" });
     await page.setViewportSize({ width: 360, height: 740 });
     await page.goto(matchUrl(liveMatchId));
+    await waitForClaim(page);
     await expect(list(page).getByRole("listitem").first()).toBeVisible();
     await expectLayout(page, "live console corrections 360 dark");
     await shot(page, "corrections-list-360-dark");
