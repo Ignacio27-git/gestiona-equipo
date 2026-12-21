@@ -75,6 +75,7 @@ Los tests unitarios viven junto al código (`*.test.ts(x)`). En el paso 0.2 solo
 | `src/application/access/` | Además de lo anterior, `@/application/importer` (paso 3.1: el importador depende de `access`, nunca al revés) |
 | `src/infrastructure/` | `react`, `react-dom`, `@/app`, rutas con `../` (`next/*` se permite: los adaptadores de servidor usarán `next/headers`); `jspdf` y `jspdf-autotable` fuera de `pdf/`, y dentro de `pdf/` solo como `import type` |
 | `src/app/` y `src/proxy.ts` | `@/infrastructure` salvo la entrada pública `@/infrastructure/pdf` (paso 1.10), `jspdf` y `jspdf-autotable`, rutas con `../`; de `@/domain` solo `import type` (usan `@/composition`) |
+| `src/app/_local-store/` | Como `src/app/`, y además la entrada `@/infrastructure/local-store` solo como `import type` (paso 4.2, D-49); `dexie` y el resto de adaptadores, nunca |
 | `src/composition/` | `react`, `react-dom`, SDK de almacenamiento, `@/app`, rutas con `../` |
 
 Excepción acotada: los tests de `src/application/**` (`*.test.ts`) pueden importar `@/infrastructure/memory` para probar los casos de uso con el adaptador en memoria; cualquier otro adaptador sigue prohibido, y el código de aplicación que no es un test nunca importa infraestructura. `tests/architecture/layer-boundaries.test.ts` cubre estos casos.
@@ -82,6 +83,8 @@ Excepción acotada: los tests de `src/application/**` (`*.test.ts`) pueden impor
 `src/app/` no puede importar `@/infrastructure` (salvo la excepción del informe PDF, más abajo): los adaptadores se ensamblan en la raíz de composición, `src/composition/` (D-23). Solo la importan `src/app/` y `src/proxy.ts`; dominio, aplicación e infraestructura la tienen prohibida. Además, ESLint prohíbe `getSession()` en todo `src/` (en el servidor no es de fiar: se usa `getClaims()` o `getUser()`), y una prueba de arquitectura vigila que ningún código use variables `NEXT_PUBLIC_SUPABASE*` y que la aplicación no importe `@supabase`.
 
 **Excepción del informe PDF (paso 1.10, D-40).** El informe se genera en el navegador, donde no llega la composición (es solo de servidor), así que `src/app/` puede importar `@/infrastructure/pdf`, y únicamente esa entrada pública: una expresión regular `^@/infrastructure(?!/pdf$)` sigue prohibiendo cualquier otro adaptador y los archivos internos (`@/infrastructure/pdf/render-minutes-report`). `jspdf` y `jspdf-autotable` están prohibidos en todo `src/` salvo dentro de `src/infrastructure/pdf/`, y allí solo como `import type`: `no-restricted-imports` no mira `import()`, así que obligar a que el código de la librería entre únicamente por importación dinámica es lo que la mantiene fuera del paquete inicial. Dominio y aplicación siguen sin poder importar `@/infrastructure/pdf`. Las pruebas de `tests/architecture/layer-boundaries.test.ts` cubren los casos permitidos y prohibidos.
+
+**Excepción del almacén local (paso 4.2, D-49).** `src/app/_local-store/` es la única carpeta de `src/app/` que nombra el adaptador de IndexedDB, y solo su entrada pública `@/infrastructure/local-store`: como tipo (`import type`) o con `import()`. Una importación de valor está prohibida (mensaje: cárgalo con `import()`), igual que sus archivos internos, `dexie`, cualquier otro adaptador y la librería del PDF; del dominio, solo tipos. Como `no-restricted-imports` no mira `import()`, `tests/architecture/local-store-boundaries.test.ts` escanea `src/` y exige que ningún archivo fuera de esa carpeta y del propio adaptador contenga el nombre del adaptador. ESLint informa del primer patrón que coincide, así que la entrada exacta va antes que la expresión que prohíbe el resto.
 
 ## Equipo y formato de partido (paso 1.1)
 
@@ -232,6 +235,7 @@ Decisión: D-38. El motor es el del paso 1.3; el partido es una secuencia de eve
 **Flujo de un evento.**
 
     toque -> evento { id, at } -> useLiveLog (muestra el registro + evento)
+      [hasta el paso 4.2; desde entonces la consola registra en local, ver «Almacén local de eventos»]
       -> recordLiveEventAction (directo/actions.ts, una acción por evento)
       -> @/composition recordLiveEventAs
       -> recordLiveEvent: miembro, partido activo, formato (parse-event), reintento idempotente,
@@ -247,7 +251,7 @@ Decisión: D-38. El motor es el del paso 1.3; el partido es una secuencia de eve
       -> barra de confirmación -> late-substitution | goal-scored con minuto manual
     «Anular» / «Recuperar» -> void de CorrectionList (destino: el evento, o la anulación activa)
 
-`buildLiveView` añade `corrections` (`CorrectionEntry[]`: `eventId`, tipo, jugadores, minuto, `voided` y `voidTargetId`), `canCorrect` y `LiveRosterEntry.guest`. `previewEvent` (`directo/_lib/substitution-preview.ts`) generaliza la vista previa de los avisos a cambios en vivo, cambios olvidados y goles. Las correcciones solo se hacen en línea, como el resto de la consola (D-38).
+`buildLiveView` añade `corrections` (`CorrectionEntry[]`: `eventId`, tipo, jugadores, minuto, `voided` y `voidTargetId`), `canCorrect` y `LiveRosterEntry.guest`. `previewEvent` (`directo/_lib/substitution-preview.ts`) generaliza la vista previa de los avisos a cambios en vivo, cambios olvidados y goles. Hasta el paso 4.2 las correcciones solo se hacían en línea, como el resto de la consola (D-38); desde el 4.2 se guardan en el dispositivo como cualquier otro evento (D-49).
 
 **Datos (migración `20261213090000_live_match.sql`, aditiva; RLS activa).** `match_events` (`match_id`, `team_id`, `event_id`, `sequence`, `at`, `event jsonb`, `recorded_at`; clave `(match_id, event_id)`, `unique (match_id, sequence)`, clave foránea `(team_id, match_id)` y comprobación `event->>'id' = event_id`) y `match_guests` (`id`, `team_id`, `match_id`, `name`, `shirt_number`). Ambas con permisos `select` e `insert` y políticas para `app_rls.is_club_admin() or app_rls.is_team_member(team_id)`; nadie tiene `UPDATE` ni `DELETE`, y un disparador rechaza la edición y el borrado directo de `match_events`. `append_match_event(p_match_id, p_event)` es `security invoker`: bloquea el partido, asigna el siguiente `sequence` e inserta con `on conflict do nothing`, devolviendo la fila existente si el id ya estaba. El guardián de RLS (`rls-guard`) cubre las dos tablas.
 
@@ -296,12 +300,28 @@ Decisión: D-40 (y D-14 enmendada: el informe lleva el resultado, no los goleado
 - **Activos.** Iconos e imágenes de arranque se generan con `pnpm pwa:assets` (`scripts/pwa-assets`, Chromium de Playwright) a partir de `mark.svg`; los PNG se versionan. La lista de dispositivos vive en `src/app/_pwa/splash-screens.ts`.
 - **Zona segura.** El `body` suma los cuatro `env(safe-area-inset-*)`; los elementos fijos (aviso de versión) añaden los suyos.
 
-## Sin conexión y sincronización (planificado)
+## Almacén local de eventos (paso 4.2, D-49)
 
-1. Los eventos se escriben primero en IndexedDB; el partido nunca espera a la red (D-12).
-2. Al volver la conexión, una cola idempotente sube los eventos pendientes a Supabase.
+- **Puerto.** `LocalEventLog` (`src/application/match/local-log.ts`) amplía `MatchEventStore` con `adopt(matchId, plan)`: ejecuta el plan sobre las filas locales (`LocalRecord`: el evento con su secuencia más `syncState`) y guarda lo que devuelve, con las secuencias del servidor y como `synced`, en una sola transacción. `planSeed` es la política pura de siembra (registro local vacío: todo lo del servidor; solo filas `synced`: lo posterior a la última secuencia local; alguna `pending`: nada). `recordOfflineEvent` valida en el cliente: `parseMatchEvent`, reintento idempotente, `checkAllowed` y `checkAppend`. `createVolatileLocalEventLog` es la implementación en memoria (respaldo si no hay IndexedDB y doble de pruebas). La suite `describeLocalEventLogContract` se suma a `describeEventStoreContract`.
+- **Adaptador.** `src/infrastructure/local-store` (`createIndexedDbEventLog({ indexedDB, IDBKeyRange, name? })`, Dexie 4.4): base `ge-local`, almacén `events` con clave `[matchId+eventId]`, índice único `&[matchId+sequence]` e índice `syncState`; fila `{ matchId, eventId, sequence, syncState, syncedAt?, event }`. Cada añadido lee, comprueba el duplicado y calcula la secuencia (última más uno) dentro de una misma transacción de lectura y escritura. Las pruebas usan `fake-indexeddb` con `// @vitest-environment node`.
+- **Composición.** `src/app/_local-store/local-event-log.ts` abre el registro una vez por página (`openLocalEventLog` devuelve `{ log, durable }`) y precarga el fragmento (`preloadLocalStore`). Dexie se carga con `import()` memoizado y solo en efectos; sin `indexedDB` (servidor) no se toca nada. Si IndexedDB falta o no abre, devuelve el registro en memoria con `durable: false` y la consola muestra un aviso permanente.
+- **Flujo de un evento (desde el 4.2).**
+
+        toque -> evento { id, at } -> useLiveLog (muestra el registro + la cola)
+          -> recordOfflineEvent(registro local, formato congelado) -> LocalEventLog.append -> list -> { log }
+        montaje -> openLocalEventLog -> adopt(planSeed(local, initialLog)) -> registro local
+        useNow -> buildLiveView(registro, formato, plantilla + invitados, now) -> LiveConsole
+
+  Un toque antes de que el registro esté listo espera en la cola y se ve de inmediato. Un evento rechazado no se guarda y ofrece «Descartar»; un fallo de escritura ofrece «Reintentar» (seguro por la idempotencia por id). La Server Action `recordLiveEventAction` queda para `LineupEditor`; la consola ya no la llama.
+- **Huecos conocidos hasta el 4.3.** Los lectores del servidor (informe de partido, invitados, carga de `/directo`) no ven los eventos solo locales; no se purgan los eventos sin sincronizar; se supone una sola pestaña; la alineación y los invitados siguen siendo en línea.
+- **Pruebas.** Contratos sobre IndexedDB (`fake-indexeddb`), memoria y registro volátil; `planSeed`, `recordOfflineEvent`, el hook `useLiveLog`, `LiveConsole` y `OfflineWarmup`; `tests/architecture/local-store-boundaries.test.ts`; e2e `pwa-offline.spec.ts` (partido completo sin conexión y recarga) y lectura del almacén del navegador (`tests/e2e/support/local-store.ts`) en las demás pruebas de la consola.
+
+## Sin conexión y sincronización (4.2 hecho; la sincronización, planificada para el 4.3)
+
+1. Los eventos se escriben primero en IndexedDB; el partido nunca espera a la red (D-12). Hecho en el 4.2.
+2. Al volver la conexión, una cola idempotente sube los eventos pendientes a Supabase. Planificado (4.3): el servidor reasigna las secuencias en el orden local; no se debe suponer que coinciden.
 3. Un único dispositivo registra cada partido, así que no hay fusiones.
-4. Hasta el paso 4.2, el puerto del almacén de eventos usa directamente Supabase si hace falta y los eventos del partido en vivo viven en memoria; desde el 4.1 las pantallas del partido ya abiertas cargan sin red (copia del service worker, D-48), pero registrar sin red no persiste. El 4.2 solo cambia el adaptador.
+4. Desde el 4.1 las pantallas del partido ya abiertas cargan sin red (copia del service worker, D-48) y desde el 4.2 los eventos registrados sin red persisten en el dispositivo. Hasta el 4.3 no llegan al servidor.
 
 ## Importación desde la RFAF (pasos 3.1, 3.2 y 3.3)
 
