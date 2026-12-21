@@ -6,7 +6,7 @@ import type { ClaimGateState } from "@/app/equipos/[teamId]/partidos/[matchId]/d
 
 const handlers = { onRetry: vi.fn(), onReopen: vi.fn(), onTakeOver: vi.fn() };
 const view = (state: ClaimGateState, extra: Partial<React.ComponentProps<typeof ClaimGate>> = {}) =>
-  render(<ClaimGate state={state} online notice={null} {...handlers} {...extra} />);
+  render(<ClaimGate state={state} online notice={null} pending={0} {...handlers} {...extra} />);
 const holder = { epoch: 2, claimedAt: "2026-12-21T09:00:00Z", syncedAt: null };
 
 describe("ClaimGate", () => {
@@ -74,9 +74,20 @@ describe("ClaimGate", () => {
   test("released shows «Volver a abrir para corregir» (S53)", () => {
     const onReopen = vi.fn();
     view({ kind: "released" }, { onReopen });
-    expect(screen.getByRole("status")).toHaveTextContent("El partido ha terminado y todo está subido");
+    expect(screen.getByRole("status")).toHaveTextContent("El partido ha terminado y todo está subido.");
     fireEvent.click(screen.getByRole("button", { name: "Volver a abrir para corregir" }));
     expect(onReopen).toHaveBeenCalledTimes(1);
+  });
+
+  test("released with events still to upload never says everything is uploaded (plural)", () => {
+    view({ kind: "released" }, { pending: 3 });
+    expect(screen.getByRole("status")).toHaveTextContent("El partido ha terminado. Quedan 3 eventos por subir.");
+    expect(screen.getByRole("status")).not.toHaveTextContent("todo está subido");
+  });
+
+  test("released with one event still to upload reads in the singular", () => {
+    view({ kind: "released" }, { pending: 1 });
+    expect(screen.getByRole("status")).toHaveTextContent("El partido ha terminado. Queda 1 evento por subir.");
   });
 
   test("the reopen notice appears when offline (S53.2)", () => {

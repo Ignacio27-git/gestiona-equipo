@@ -241,6 +241,25 @@ describe("LiveConsole on an ended match: release on leaving (MRC-7, MRC-8, PD-8)
     await waitFor(async () => expect((await local.log!.getClaim(MATCH_ID))?.status).toBe("released"));
   });
 
+  test("another tab of this device released it: coming back moves to the reopen state and refuses a correction (PD-8, D1)", async () => {
+    await local.log!.setClaim(held(2));
+    const view = renderConsole(ENDED);
+    await waitFor(() => expect(claimState(view)).toBe("held"));
+    expect(await screen.findByText("Sincronizado")).toBeInTheDocument();
+    await local.log!.setClaim({ ...held(2), status: "released" });
+    act(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    await waitFor(() => expect(claimState(view)).toBe("released"));
+    expect(screen.getByText("El partido ha terminado y todo está subido.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Volver a abrir para corregir" })).toBeInTheDocument();
+    expect(rivalGoal()).toBeDisabled();
+    fireEvent.click(rivalGoal());
+    await act(async () => undefined);
+    expect(await local.log!.list(MATCH_ID as never)).toEqual(expect.not.arrayContaining([expect.objectContaining({ type: "opponent-goal-scored" })]));
+    expect(actions.claimRecordingAction).toHaveBeenCalledTimes(1);
+  });
+
   test("a match that has not ended is not released when leaving (S49.7)", async () => {
     await local.log!.setClaim(held(2));
     const view = renderConsole();

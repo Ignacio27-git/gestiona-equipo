@@ -263,6 +263,55 @@ describe("a released match (MRC-8, PD-1)", () => {
   });
 });
 
+describe("another tab of this device released the claim (PD-8, D1)", () => {
+  async function heldThenReleasedElsewhere() {
+    await store.setClaim(held(2));
+    const rendered = setup(false);
+    await waitFor(() => expect(rendered.result.current.state).toEqual({ kind: "held" }));
+    await store.setClaim({ ...held(2), status: "released" });
+    return rendered;
+  }
+  const setVisibility = (state: DocumentVisibilityState) => Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+
+  test("coming back to the window re-reads the device's claim and shows the reopen state, with no network call", async () => {
+    const { result } = await heldThenReleasedElsewhere();
+    act(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    await waitFor(() => expect(result.current.state).toEqual({ kind: "released" }));
+    expect(result.current.canRecord).toBe(false);
+    expect(claim).not.toHaveBeenCalled();
+  });
+
+  test("the tab becoming visible re-reads the device's claim", async () => {
+    const { result } = await heldThenReleasedElsewhere();
+    setVisibility("visible");
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await waitFor(() => expect(result.current.state).toEqual({ kind: "released" }));
+  });
+
+  test("the tab becoming hidden reads nothing", async () => {
+    const { result } = await heldThenReleasedElsewhere();
+    setVisibility("hidden");
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await act(async () => undefined);
+    expect(result.current.state).toEqual({ kind: "held" });
+    setVisibility("visible");
+  });
+
+  test("stops listening once unmounted", async () => {
+    const { unmount } = await heldThenReleasedElsewhere();
+    const removed = vi.spyOn(window, "removeEventListener");
+    unmount();
+    expect(removed).toHaveBeenCalledWith("focus", expect.any(Function));
+    removed.mockRestore();
+  });
+});
+
 describe("losing the claim (MRC-5, MRC-6)", () => {
   test("a background check answering held-by-other orphans the rows, disables recording and tells the console (S48)", async () => {
     await store.setClaim(held(1));

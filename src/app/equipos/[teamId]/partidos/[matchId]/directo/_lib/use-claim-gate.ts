@@ -72,7 +72,10 @@ export interface ClaimGate {
   cancelTakeover(): void;
   /** Asks the server again in the background (a page restored from the back-forward cache): a release sent when it left shows as a new claim. */
   recheck(): void;
-  /** Re-reads the device's own claim after an upload cycle: a release or a loss found by a push changes the gate. */
+  /**
+   * Re-reads the device's own claim after an upload cycle, and when the window gets the focus or the tab becomes visible:
+   * a release (another tab of this device left the ended match) or a loss found by a push changes the gate.
+   */
   resync(): Promise<void>;
 }
 
@@ -245,6 +248,22 @@ export function useClaimGate({ teamId, matchId, store, online, transport, now = 
       if (latest.current.online) void claimNow(null);
     }
   }, [matchId, claimNow, setState]);
+
+  // Another tab of this device may have released the claim while this one was in the background (PD-8): coming back
+  // re-reads the device's own claim, so the console shows «Volver a abrir para corregir» before the next tap. The read
+  // is local only; it never waits for the network (D-12).
+  useEffect(() => {
+    const onFocus = (): void => void resync();
+    const onVisible = (): void => {
+      if (document.visibilityState === "visible") void resync();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [resync]);
 
   const recheck = useCallback(() => {
     if (latest.current.online && stateRef.current.kind === "held") void claimNow(null);
