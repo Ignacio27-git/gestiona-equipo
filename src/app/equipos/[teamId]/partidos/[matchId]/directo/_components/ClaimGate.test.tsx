@@ -53,6 +53,12 @@ describe("ClaimGate", () => {
     expect(onTakeOver).toHaveBeenCalledTimes(1);
   });
 
+  test("hides «Tomar el relevo» while the takeover dialog is open, keeping the explanation", () => {
+    view({ kind: "held-by-other", holder }, { takeoverOpen: true });
+    expect(screen.getByRole("alert")).toHaveTextContent("Otro dispositivo está registrando este partido");
+    expect(screen.queryByRole("button", { name: "Tomar el relevo" })).not.toBeInTheDocument();
+  });
+
   test("held by another device offline has no takeover entry, only the no-connection note (S43.1)", () => {
     view({ kind: "held-by-other", holder }, { online: false });
     expect(screen.queryByRole("button", { name: "Tomar el relevo" })).not.toBeInTheDocument();

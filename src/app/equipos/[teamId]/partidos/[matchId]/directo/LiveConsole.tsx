@@ -399,7 +399,7 @@ export function LiveConsole({ teamId, matchId, ownName, opponent, isHome, format
           say(clock.state === "running" ? "Reloj parado." : "Reloj en marcha.");
         }}
       />
-      <ClaimGate state={gate.state} online={sync.online} notice={gate.notice} onRetry={gate.retry} onReopen={gate.reopen} onTakeOver={gate.openTakeover} />
+      <ClaimGate state={gate.state} online={sync.online} notice={gate.notice} onRetry={gate.retry} onReopen={gate.reopen} onTakeOver={gate.openTakeover} takeoverOpen={gate.takeover !== null} />
       {gate.takeover === null ? null : (
         <TakeoverDialog
           holder={gate.takeover.holder}

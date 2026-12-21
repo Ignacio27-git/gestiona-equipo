@@ -9,6 +9,8 @@ type ClaimGateProps = {
   onRetry: () => void;
   onReopen: () => void;
   onTakeOver: () => void;
+  /** The takeover dialog is open: the banner keeps explaining, but its entry to the dialog hides (one way in at a time). */
+  takeoverOpen?: boolean;
 };
 
 const READ_ONLY_HINT = "Conéctate una vez para reservar este partido en este dispositivo";
@@ -18,7 +20,7 @@ const READ_ONLY_HINT = "Conéctate una vez para reservar este partido en este di
  * takeover entry while another device holds the match, «Volver a abrir para corregir» after the release (MRC-8).
  * The log, the score, the minutes and the report stay on screen in every one of these states (S70.1).
  */
-export function ClaimGate({ state, online, notice, onRetry, onReopen, onTakeOver }: ClaimGateProps) {
+export function ClaimGate({ state, online, notice, onRetry, onReopen, onTakeOver, takeoverOpen = false }: ClaimGateProps) {
   const note = notice === null ? null : <p className="type-label text-ink-2">{notice}</p>;
 
   switch (state.kind) {
@@ -44,7 +46,7 @@ export function ClaimGate({ state, online, notice, onRetry, onReopen, onTakeOver
         <div role="alert" className="flex flex-col gap-2 border-l-4 border-magnet bg-board-2 px-3 py-2">
           <p className="type-body font-bold">Otro dispositivo está registrando este partido.</p>
           {online ? (
-            state.holder === null ? null : <ActionButton tone="outline" label="Tomar el relevo" onPress={onTakeOver} />
+            state.holder === null || takeoverOpen ? null : <ActionButton tone="outline" label="Tomar el relevo" onPress={onTakeOver} />
           ) : (
             <p className="type-body">Sin conexión: para tomar el relevo hace falta conexión.</p>
           )}

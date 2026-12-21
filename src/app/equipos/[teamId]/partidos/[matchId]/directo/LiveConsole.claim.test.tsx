@@ -151,6 +151,7 @@ describe("LiveConsole claim gate (LC10, MRC-2 to MRC-8)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Tomar el relevo" }));
     const dialog = screen.getByRole("dialog", { name: "Tomar el relevo del partido" });
     expect(dialog).toHaveTextContent("última subida a las");
+    expect(screen.queryByRole("button", { name: "Tomar el relevo" })).not.toBeInTheDocument();
     expect(actions.takeOverRecordingAction).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Sí, tomar el relevo" }));
     await waitFor(() => expect(claimState(view)).toBe("held"));
