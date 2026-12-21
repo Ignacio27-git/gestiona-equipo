@@ -33,7 +33,7 @@ export function PendingUploadNotice({ matchId }: { matchId: string }) {
   if (count === 0) return null;
   return (
     <p role="status" className="type-body border-l-4 border-magnet bg-board-2 px-3 py-2">
-      {`Este dispositivo guarda ${count === 1 ? "1 evento" : `${count} eventos`} de este partido sin subir: lo que ves aquí es lo que ya está en el servidor. Se subirán al abrir el partido en directo con conexión.`}
+      {`Este dispositivo guarda ${count === 1 ? "1 evento" : `${count} eventos`} de este partido sin subir: lo que ves aquí es lo que ya está en el servidor. ${count === 1 ? "Se subirá" : "Se subirán"} al abrir el partido en directo con conexión.`}
     </p>
   );
 }

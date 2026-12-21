@@ -9,7 +9,7 @@ const pendingNotice = (n: number): string =>
   n === 1 ? "Este dispositivo guarda 1 evento sin subir; se subirá al entrar y abrir el partido" : `Este dispositivo guarda ${n} eventos sin subir; se subirán al entrar y abrir el partido`;
 const orphanNotice = (n: number): string =>
   n === 1
-    ? "Se eliminan de este dispositivo 1 evento que no se subió porque otro dispositivo llevaba el partido"
+    ? "Se elimina de este dispositivo 1 evento que no se subió porque otro dispositivo llevaba el partido"
     : `Se eliminan de este dispositivo ${n} eventos que no se subieron porque otro dispositivo llevaba el partido`;
 
 /**

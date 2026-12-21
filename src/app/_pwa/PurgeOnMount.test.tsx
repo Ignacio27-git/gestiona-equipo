@@ -52,7 +52,13 @@ describe("PurgeOnMount", () => {
     render(<PurgeOnMount />);
     await screen.findAllByRole("status");
     expect(screen.getAllByRole("status")).toHaveLength(2);
-    expect(screen.getByText(/se eliminan de este dispositivo 1 evento que no se subió/i)).toBeInTheDocument();
+    expect(screen.getByText(/Se elimina de este dispositivo 1 evento que no se subió/)).toBeInTheDocument();
+  });
+
+  it("reads in the singular for one orphan to delete", async () => {
+    local.planSignInPurge.mockResolvedValue({ pending: 0, orphansToDelete: 1 });
+    render(<PurgeOnMount />);
+    expect(await screen.findByRole("status")).toHaveTextContent("Se elimina de este dispositivo 1 evento que no se subió porque otro dispositivo llevaba el partido");
   });
 
   it("says it before it deletes: the plan is read first and shown, then the purge runs", async () => {

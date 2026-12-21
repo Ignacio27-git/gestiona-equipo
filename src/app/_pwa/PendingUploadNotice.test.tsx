@@ -18,12 +18,15 @@ describe("PendingUploadNotice (ES-12)", () => {
     expect(pending.readMatchPending).toHaveBeenCalledWith("m1");
     expect(notice).toHaveTextContent("Este dispositivo guarda 3 eventos de este partido sin subir");
     expect(notice).toHaveTextContent("lo que ves aquí es lo que ya está en el servidor");
+    expect(notice).toHaveTextContent("Se subirán al abrir el partido en directo con conexión.");
   });
 
   it("reads in the singular for one event", async () => {
     pending.readMatchPending.mockResolvedValue(1);
     render(<PendingUploadNotice matchId="m1" />);
-    expect(await screen.findByRole("status")).toHaveTextContent("Este dispositivo guarda 1 evento de este partido sin subir");
+    const notice = await screen.findByRole("status");
+    expect(notice).toHaveTextContent("Este dispositivo guarda 1 evento de este partido sin subir");
+    expect(notice).toHaveTextContent("Se subirá al abrir el partido en directo con conexión.");
   });
 
   it("shows nothing when this match has no pending row, so orphans and other matches never trigger it (S30, S31)", async () => {
