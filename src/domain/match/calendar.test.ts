@@ -117,3 +117,16 @@ describe("splitCalendar ordering", () => {
     expect(ids(input)).toEqual(["b", "a"]);
   });
 });
+
+describe("splitCalendar over a minimal shape (family calendar)", () => {
+  it("splits anything with an id, a date and a kickoff, keeping the caller's own fields", () => {
+    const rows = [
+      { id: "0", date: "2026-12-28", kickoffAt: null, opponent: "Late FC" },
+      { id: "1", date: "2026-12-10", kickoffAt: null, opponent: "Past FC" },
+      { id: "2", date: "2026-12-28", kickoffAt: at(9), opponent: "Early FC" },
+    ];
+    const split = splitCalendar(rows, "2026-12-21");
+    expect(split.upcoming.map((row) => row.opponent)).toEqual(["Early FC", "Late FC"]);
+    expect(split.played.map((row) => row.opponent)).toEqual(["Past FC"]);
+  });
+});
