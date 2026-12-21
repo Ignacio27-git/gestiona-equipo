@@ -184,6 +184,7 @@ describe("useLiveLog failures (R4.17)", () => {
     let fail = true;
     const inner = createVolatileLocalEventLog();
     store = {
+      ...inner,
       list: (matchId) => inner.list(matchId),
       adopt: (matchId, plan) => inner.adopt(matchId, plan),
       append: async (matchId, event) => {
@@ -211,6 +212,7 @@ describe("useLiveLog failures (R4.17)", () => {
     const inner = createVolatileLocalEventLog();
     let broken = true;
     store = {
+      ...inner,
       list: (matchId) => inner.list(matchId),
       append: (matchId, event) => inner.append(matchId, event),
       adopt: async (matchId, plan) => {

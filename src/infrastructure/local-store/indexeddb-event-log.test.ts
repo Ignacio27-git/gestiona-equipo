@@ -1,4 +1,5 @@
 // @vitest-environment node
+import Dexie from "dexie";
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 import { describe, expect, it } from "vitest";
 
@@ -128,5 +129,96 @@ describe("IndexedDB event log", () => {
     (first.starters as string[]).push("intruder");
     const [again] = await log.list(matchIds[0]);
     expect(again).toMatchObject({ starters: ["a"] });
+  });
+
+  describe("schema v2 (LES-9)", () => {
+    /** A database exactly as step 4.2 left it: version 1, only the events store. */
+    async function writeV1(options: ReturnType<typeof freshOptions>): Promise<void> {
+      const v1 = new Dexie(DB_NAME, options);
+      v1.version(1).stores({ events: "[matchId+eventId], &[matchId+sequence], syncState" });
+      await v1.table("events").bulkAdd([
+        { matchId: "match-1", eventId: "s1", sequence: 1, syncState: "synced", event: tap(1) },
+        { matchId: "match-1", eventId: "p2", sequence: 2, syncState: "pending", event: tap(2) },
+        { matchId: "match-1", eventId: "p3", sequence: 3, syncState: "pending", event: tap(3) },
+      ]);
+      v1.close();
+    }
+
+    it("keeps the synced and pending rows of a v1 database, and the pending ones are not orphans (S62)", async () => {
+      const options = freshOptions();
+      await writeV1(options);
+      const log = createIndexedDbEventLog(options);
+      expect((await log.list(matchIds[0])).map((event) => [event.id, event.sequence])).toEqual([
+        ["e1", 1],
+        ["e2", 2],
+        ["e3", 3],
+      ]);
+      expect((await log.pendingRecords(matchIds[0])).map((event) => event.sequence)).toEqual([2, 3]);
+      expect(await log.orphanCount(matchIds[0])).toBe(0);
+      expect(await log.getClaim(matchIds[0])).toBeNull();
+      expect(await log.append(matchIds[0], tap(4))).toEqual({ ok: true, value: { ...tap(4), sequence: 4 } });
+    });
+
+    it("adds exactly the device, claims and orphans stores next to events", async () => {
+      const options = freshOptions();
+      await writeV1(options);
+      const log = createIndexedDbEventLog(options);
+      await log.getOrCreateDeviceId();
+      log.close();
+      const raw = await openRaw(options.indexedDB);
+      expect([...raw.objectStoreNames].sort()).toEqual(["claims", "device", "events", "orphans"]);
+      const orphans = raw.transaction("orphans", "readonly").objectStore("orphans");
+      expect(orphans.keyPath).toEqual(["matchId", "eventId"]);
+      expect([...orphans.indexNames]).toEqual(["matchId"]);
+      expect(raw.transaction("claims", "readonly").objectStore("claims").keyPath).toBe("matchId");
+      raw.close();
+    });
+
+    it("keeps the orphans after the database is closed and opened again (S63.1)", async () => {
+      const options = freshOptions();
+      const first = createIndexedDbEventLog(options);
+      await first.append(matchIds[0], tap(1));
+      await first.orphanPending(matchIds[0], 2, 7_000);
+      first.close();
+      const reopened = createIndexedDbEventLog(options);
+      expect(await reopened.listOrphans(matchIds[0])).toEqual([
+        { matchId: "match-1", eventId: "e1", epoch: 2, event: tap(1), localSequence: 1, orphanedAt: 7_000 },
+      ]);
+      expect(await reopened.list(matchIds[0])).toEqual([]);
+    });
+
+    it("keeps the device id and the claims across a reopen (S33)", async () => {
+      const options = freshOptions();
+      const first = createIndexedDbEventLog(options);
+      const deviceId = await first.getOrCreateDeviceId();
+      await first.setClaim({ matchId: "match-1", deviceId, epoch: 4, status: "held", claimedAt: 3_000 });
+      first.close();
+      const reopened = createIndexedDbEventLog(options);
+      expect(await reopened.getOrCreateDeviceId()).toBe(deviceId);
+      expect((await reopened.getClaim("match-1"))?.epoch).toBe(4);
+    });
+
+    it("stores the sync time of a confirmed row without indexing it", async () => {
+      const options = freshOptions();
+      const log = createIndexedDbEventLog(options);
+      await log.append(matchIds[0], tap(1));
+      await log.markSynced(matchIds[0], [{ eventId: "e1", sequence: 1 }], [{ ...tap(1), sequence: 1 }], 9_000);
+      log.close();
+      const raw = await openRaw(options.indexedDB);
+      const store = raw.transaction("events", "readonly").objectStore("events");
+      expect(await request(store.getAll())).toEqual([
+        { matchId: "match-1", eventId: "e1", sequence: 1, syncState: "synced", syncedAt: 9_000, event: tap(1) },
+      ]);
+      expect([...store.indexNames].sort()).toEqual(["[matchId+sequence]", "syncState"]);
+      raw.close();
+    });
+
+    it("gives two devices-in-one-database a single device id even when opened concurrently", async () => {
+      const options = freshOptions();
+      const a = createIndexedDbEventLog(options);
+      const b = createIndexedDbEventLog(options);
+      const ids = await Promise.all([a.getOrCreateDeviceId(), b.getOrCreateDeviceId()]);
+      expect(ids[0]).toBe(ids[1]);
+    });
   });
 });
