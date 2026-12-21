@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { LocalEventLog } from "@/application/match/local-log";
@@ -17,7 +17,13 @@ const { device, liveMatchFor, notFound, redirect, renderMinutesReportPdf } = vi.
 }));
 vi.mock("@/composition", () => ({ liveMatchFor }));
 vi.mock("@/infrastructure/pdf", () => ({ renderMinutesReportPdf }));
-vi.mock("next/navigation", () => ({ redirect, notFound }));
+vi.mock("next/navigation", () => ({ redirect, notFound, useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@/app/equipos/[teamId]/partidos/[matchId]/directo/actions", () => ({
+  claimRecordingAction: vi.fn(async () => ({ ok: true, claim: { status: "granted", epoch: 1 } })),
+  takeOverRecordingAction: vi.fn(),
+  releaseRecordingAction: vi.fn(),
+  pushEventsAction: vi.fn(async () => ({ ok: false, code: "no-disponible", message: "", retryable: true })),
+}));
 vi.mock("@/app/_pwa/OfflineWarmup", () => ({
   OfflineWarmup: (props: object) => <span data-testid="offline-warmup" data-props={JSON.stringify(props)} />,
 }));
@@ -92,7 +98,8 @@ describe("live page", () => {
     await renderPage();
 
     expect(screen.getByRole("group", { name: "Marcador" })).toHaveTextContent("Benjamín A2–1Betis");
-    expect(screen.getByRole("button", { name: "Gol nuestro" })).toBeEnabled();
+    // The goal buttons wake up once the device has taken the claim of the match (LC10).
+    await waitFor(() => expect(screen.getByRole("button", { name: "Gol nuestro" })).toBeEnabled());
     expect(screen.getByRole("button", { name: "Gol del rival" })).toBeEnabled();
   });
 

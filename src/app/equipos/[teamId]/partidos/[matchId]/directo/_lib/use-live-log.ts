@@ -160,6 +160,14 @@ export function useLiveLog({ matchId, format, initialLog, newId = () => crypto.r
     [matchId],
   );
 
+  // A later server log (the page re-rendered after a claim) is adopted by the same rule as the first one (LES-11).
+  const servedRef = useRef(initialLog);
+  useEffect(() => {
+    if (!ready || servedRef.current === initialLog) return;
+    servedRef.current = initialLog;
+    adoptServerLog(initialLog).catch(() => undefined);
+  }, [initialLog, ready, adoptServerLog]);
+
   const discard = useCallback(() => {
     failed.current = false;
     queueRef.current = [];

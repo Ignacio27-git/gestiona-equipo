@@ -311,3 +311,40 @@ describe("useLiveLog with the sync (ES-8, LES-11, MRC-5)", () => {
     expect((await store.list(MATCH)).map((event) => event.id)).toEqual(["l", "e1"]);
   });
 });
+
+describe("useLiveLog with a server log that arrives later (router refresh after a claim)", () => {
+  const newer: RecordedEvent[] = [...base, { id: "b1", at: 7, type: "clock-paused", sequence: 2 }];
+
+  function setupWithProps() {
+    return renderHook(({ server }: { server: readonly RecordedEvent[] }) => useLiveLog({ matchId: MATCH, format: FORMAT, initialLog: server }), {
+      initialProps: { server: base as readonly RecordedEvent[] },
+    });
+  }
+
+  test("adopts the events of a newer server log once the device holds nothing pending", async () => {
+    const { result, rerender } = setupWithProps();
+    await ready(result);
+    rerender({ server: newer });
+    await waitFor(() => expect(result.current.log).toEqual(newer));
+    expect(await store.list(MATCH)).toEqual(newer);
+  });
+
+  test("never overrides rows still pending on the device (S65)", async () => {
+    const { result, rerender } = setupWithProps();
+    await ready(result);
+    await act(async () => result.current.record({ type: "clock-resumed" }));
+    rerender({ server: newer });
+    await act(async () => undefined);
+    expect(result.current.log.map((event) => event.type)).toEqual(["lineup-set", "clock-resumed"]);
+    expect(await store.list(MATCH)).not.toContainEqual(expect.objectContaining({ id: "b1" }));
+  });
+
+  test("does nothing when the same server log is handed again", async () => {
+    const { result, rerender } = setupWithProps();
+    await ready(result);
+    const adopt = vi.spyOn(store, "adopt");
+    rerender({ server: base });
+    await act(async () => undefined);
+    expect(adopt).not.toHaveBeenCalled();
+  });
+});

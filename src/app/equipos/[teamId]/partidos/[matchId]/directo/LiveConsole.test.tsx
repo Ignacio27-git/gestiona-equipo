@@ -11,6 +11,14 @@ const { local, renderMinutesReportPdf } = vi.hoisted(() => ({
 }));
 vi.mock("@/app/_local-store/local-event-log", () => ({ openLocalEventLog: async () => ({ log: local.log!, durable: local.durable }) }));
 vi.mock("@/infrastructure/pdf", () => ({ renderMinutesReportPdf }));
+vi.mock("@/app/equipos/[teamId]/partidos/[matchId]/directo/actions", () => ({
+  claimRecordingAction: vi.fn(async () => ({ ok: true, claim: { status: "granted", epoch: 1 } })),
+  takeOverRecordingAction: vi.fn(),
+  releaseRecordingAction: vi.fn(async () => ({ ok: true })),
+  // The upload never succeeds in these tests: the rows they assert on stay exactly as the console stored them.
+  pushEventsAction: vi.fn(async () => ({ ok: false, code: "no-disponible", message: "", retryable: true })),
+}));
+vi.mock("next/navigation", async (importOriginal) => ({ ...(await importOriginal<typeof import("next/navigation")>()), useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/app/_pwa/OfflineWarmup", () => ({
   OfflineWarmup: (props: object) => <span data-testid="offline-warmup" data-props={JSON.stringify(props)} />,
 }));
@@ -75,9 +83,9 @@ async function expectNothingRecorded() {
   expect((await recorded()).map((event) => event.type)).toEqual([]);
 }
 
-function renderConsole(log: RecordedEvent[], renderedAt = T0 + 12 * MIN + 30_000, extra: Partial<React.ComponentProps<typeof LiveConsole>> = {}) {
+async function renderConsole(log: RecordedEvent[], renderedAt = T0 + 12 * MIN + 30_000, extra: Partial<React.ComponentProps<typeof LiveConsole>> = {}) {
   seededIds = new Set(log.map((event) => event.id));
-  return render(
+  const view = render(
     <LiveConsole
       teamId="t1"
       matchId="m1"
@@ -92,15 +100,19 @@ function renderConsole(log: RecordedEvent[], renderedAt = T0 + 12 * MIN + 30_000
       {...extra}
     />,
   );
+  // The recording controls wake up once the device has read its claim (LC10); every test here holds one.
+  await waitFor(() => expect(view.container.querySelector("[data-claim=held], p[role=alert]")).not.toBeNull());
+  return view;
 }
 
 const magnet = (name: string) => screen.getByRole("button", { name: new RegExp(`^${name},`) });
 
 describe("LiveConsole", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(T0 + 12 * MIN + 30_000);
     local.log = deviceLog();
+    await local.log.setClaim({ matchId: MATCH_ID, deviceId: "device-1", epoch: 1, status: "held", claimedAt: 0 });
     local.durable = true;
     local.appendFailures = 0;
     seededIds = new Set();
@@ -113,7 +125,7 @@ describe("LiveConsole", () => {
   });
 
   test("asks to warm the offline copy once per mount: recording events does not renew it (PD3)", async () => {
-    renderConsole([LINEUP, START]);
+    await renderConsole([LINEUP, START]);
     expect(screen.getByTestId("offline-warmup")).toHaveAttribute("data-props", "{}");
 
     fireEvent.click(screen.getByRole("button", { name: "Pausar el reloj" }));
@@ -124,7 +136,7 @@ describe("LiveConsole", () => {
 
   test("records without the network: nothing is fetched while the coach taps (LC1)", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
-    renderConsole([LINEUP, START]);
+    await renderConsole([LINEUP, START]);
     fireEvent.click(screen.getByRole("button", { name: "Pausar el reloj" }));
     await screen.findByRole("button", { name: "Reanudar el reloj" });
     fireEvent.click(screen.getByRole("button", { name: "Gol del rival" }));
@@ -137,23 +149,23 @@ describe("LiveConsole", () => {
     const goal: MatchEvent = { id: "g", at: T0 + 5 * MIN, type: "goal-scored", scorer: "a" };
     for (const event of [plainEvent(LINEUP), plainEvent(START), goal]) await local.log!.append(MATCH_ID, event);
 
-    const first = renderConsole([LINEUP, START]);
+    const first = await renderConsole([LINEUP, START]);
     await waitFor(() => expect(screen.getByRole("group", { name: "Marcador" })).toHaveTextContent("Benjamín A1–0Betis"));
     first.unmount();
 
-    renderConsole([LINEUP, START]);
+    await renderConsole([LINEUP, START]);
     await waitFor(() => expect(screen.getByRole("group", { name: "Marcador" })).toHaveTextContent("Benjamín A1–0Betis"));
     expect(screen.getByText("12:30")).toBeInTheDocument();
   });
 
   test("seeds the device with the server events when it holds none (LC4)", async () => {
-    renderConsole([LINEUP, START]);
+    await renderConsole([LINEUP, START]);
     await waitFor(async () => expect((await local.log!.list(MATCH_ID)).map((event) => event.id)).toEqual(["l", "s"]));
   });
 
   test("a device that cannot save says so permanently, and the match still records (PD2)", async () => {
     local.durable = false;
-    renderConsole([LINEUP, START]);
+    await renderConsole([LINEUP, START]);
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Este dispositivo no guarda el partido");
     expect(screen.queryByRole("button", { name: "Reintentar" })).not.toBeInTheDocument();
@@ -164,13 +176,13 @@ describe("LiveConsole", () => {
   });
 
   test("a device that saves shows no such warning", async () => {
-    renderConsole([LINEUP, START]);
+    await renderConsole([LINEUP, START]);
     await waitFor(async () => expect((await local.log!.list(MATCH_ID)).length).toBe(2));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  test("shows the score, the clock derived from the log, and the players with their minutes (S4.2)", () => {
-    renderConsole([LINEUP, START]);
+  test("shows the score, the clock derived from the log, and the players with their minutes (S4.2)", async () => {
+    await renderConsole([LINEUP, START]);
     expect(screen.getByRole("group", { name: "Marcador" })).toHaveTextContent("Benjamín A0–0Betis");
     expect(screen.getByText("12:30")).toBeInTheDocument();
     expect(magnet("Marta")).toHaveAccessibleName(/12 minutos.*en el campo/);
@@ -178,13 +190,13 @@ describe("LiveConsole", () => {
     expect(screen.getByRole("button", { name: "Pausar el reloj" })).toBeEnabled();
   });
 
-  test("a guest without a number is listed with a dash", () => {
-    renderConsole([LINEUP, START]);
+  test("a guest without a number is listed with a dash", async () => {
+    await renderConsole([LINEUP, START]);
     expect(magnet("Pablo")).toHaveAccessibleName(/sin dorsal/);
   });
 
   test("pause and resume append one event each and the clock stops and goes on (S4.3)", async () => {
-    renderConsole([LINEUP, START]);
+    await renderConsole([LINEUP, START]);
     fireEvent.click(screen.getByRole("button", { name: "Pausar el reloj" }));
     expect(await screen.findByRole("button", { name: "Reanudar el reloj" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Reanudar el reloj" }));
@@ -196,7 +208,7 @@ describe("LiveConsole", () => {
   });
 
   test("before kickoff the lineup shows and «Empezar partido» appends the period start (R4.4)", async () => {
-    renderConsole([LINEUP], T0);
+    await renderConsole([LINEUP], T0);
     expect(screen.getByRole("button", { name: "Reanudar el reloj" })).toBeDisabled();
     expect(screen.getByRole("link", { name: "Cambiar la alineación" })).toHaveAttribute("href", "/equipos/t1/partidos/m1/alineacion");
     fireEvent.click(screen.getByRole("button", { name: "Empezar partido" }));
@@ -206,7 +218,7 @@ describe("LiveConsole", () => {
   });
 
   test("a two-tap substitution, pitch then bench, confirmed with «Cambio» appends one event (S4.8)", async () => {
-    renderConsole([LINEUP, START]);
+    await renderConsole([LINEUP, START]);
     fireEvent.click(magnet("Marta"));
     expect(magnet("Marta")).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(magnet("Lola"));
@@ -224,7 +236,7 @@ describe("LiveConsole", () => {
   });
 
   test("the same substitution works bench first, then pitch (S4.10)", async () => {
-    renderConsole([LINEUP, START]);
+    await renderConsole([LINEUP, START]);
     fireEvent.click(magnet("Lola"));
     fireEvent.click(magnet("Marta"));
     fireEvent.click(screen.getByRole("button", { name: "Cambio" }));
@@ -232,7 +244,7 @@ describe("LiveConsole", () => {
   });
 
   test("cancelling the substitution appends nothing and clears the selection", async () => {
-    renderConsole([LINEUP, START]);
+    await renderConsole([LINEUP, START]);
     fireEvent.click(magnet("Marta"));
     fireEvent.click(magnet("Lola"));
     fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
@@ -247,18 +259,18 @@ describe("LiveConsole", () => {
       START,
       { id: "x", at: T0 + 5 * MIN, type: "substitution", outPlayerId: "a", inPlayerId: "c", sequence: 3 },
     ];
-    renderConsole(log);
+    await renderConsole(log);
     fireEvent.click(magnet("Marta"));
     fireEvent.click(magnet("Lola"));
     const bar = screen.getByRole("group", { name: "Confirmar el cambio" });
     expect(bar).toHaveTextContent("Sale Lola · Entra Marta");
-    expect(screen.getByRole("status")).toHaveTextContent("vuelve a entrar");
+    expect(within(bar).getByRole("status")).toHaveTextContent("vuelve a entrar");
     fireEvent.click(screen.getByRole("button", { name: "Cambio" }));
     await waitFor(async () => expect(await recordedTypes()).toEqual(["substitution"]));
   });
 
   test("dragging a bench magnet onto a pitch magnet selects the pair and still asks to confirm (S4.9)", async () => {
-    renderConsole([LINEUP, START]);
+    await renderConsole([LINEUP, START]);
     const target = magnet("Marta");
     document.elementFromPoint = () => target;
     const lola = magnet("Lola");
@@ -270,7 +282,7 @@ describe("LiveConsole", () => {
   });
 
   test("ending the period asks first, then shows «Deshacer» and the next period can start (S4.4)", async () => {
-    renderConsole([LINEUP, START]);
+    await renderConsole([LINEUP, START]);
     fireEvent.click(screen.getByRole("button", { name: "Terminar periodo" }));
     fireEvent.click(screen.getByRole("button", { name: "No, seguir" }));
     await expectNothingRecorded();
@@ -284,25 +296,25 @@ describe("LiveConsole", () => {
 
   test("«Deshacer» appends a void of that period end and leaves the clock paused (S4.5)", async () => {
     const log: RecordedEvent[] = [LINEUP, START, { id: "end", at: T0 + 20 * MIN, type: "period-ended", sequence: 3 }];
-    renderConsole(log, T0 + 21 * MIN);
+    await renderConsole(log, T0 + 21 * MIN);
     fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
     expect(await screen.findByRole("button", { name: "Reanudar el reloj" })).toBeEnabled();
     expect((await recorded())[0]).toMatchObject({ type: "void", targetId: "end" });
     expect(screen.queryByRole("button", { name: "Deshacer" })).not.toBeInTheDocument();
   });
 
-  test("once the next period has started there is no «Deshacer» (S4.6)", () => {
+  test("once the next period has started there is no «Deshacer» (S4.6)", async () => {
     const log: RecordedEvent[] = [
       LINEUP,
       START,
       { id: "end", at: T0 + 20 * MIN, type: "period-ended", sequence: 3 },
       { id: "s2", at: T0 + 25 * MIN, type: "period-started", sequence: 4 },
     ];
-    renderConsole(log, T0 + 26 * MIN);
+    await renderConsole(log, T0 + 26 * MIN);
     expect(screen.queryByRole("button", { name: "Deshacer" })).not.toBeInTheDocument();
   });
 
-  test("after the last period the match shows as finished and nothing can be changed (S4.7)", () => {
+  test("after the last period the match shows as finished and nothing can be changed (S4.7)", async () => {
     const log: RecordedEvent[] = [
       LINEUP,
       START,
@@ -310,7 +322,7 @@ describe("LiveConsole", () => {
       { id: "s2", at: T0 + 25 * MIN, type: "period-started", sequence: 4 },
       { id: "e2", at: T0 + 45 * MIN, type: "period-ended", sequence: 5 },
     ];
-    renderConsole(log, T0 + 46 * MIN);
+    await renderConsole(log, T0 + 46 * MIN);
     expect(screen.getByText("Partido terminado")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reanudar el reloj" })).toBeDisabled();
     fireEvent.click(magnet("Marta"));
@@ -320,7 +332,7 @@ describe("LiveConsole", () => {
 
   test("a failed save shows the failure and retry stores the same event, exactly one event after success (S4.18)", async () => {
     local.appendFailures = 1;
-    renderConsole([LINEUP, START]);
+    await renderConsole([LINEUP, START]);
     fireEvent.click(screen.getByRole("button", { name: "Pausar el reloj" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("No se ha podido guardar. Inténtalo de nuevo.");
     expect(screen.getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
@@ -331,9 +343,9 @@ describe("LiveConsole", () => {
     expect(await recordedTypes()).toEqual(["clock-paused"]);
   });
 
-  test("an owed player is marked with text and the dashed outline hook, and the legend explains it (S4.12, S4.14)", () => {
+  test("an owed player is marked with text and the dashed outline hook, and the legend explains it (S4.12, S4.14)", async () => {
     const format = { ...FORMAT, playersOnField: 1 };
-    renderConsole([LINEUP, START], T0 + 12 * MIN, { format });
+    await renderConsole([LINEUP, START], T0 + 12 * MIN, { format });
     expect(magnet("Lola")).toHaveAttribute("data-owed");
     expect(magnet("Lola")).toHaveAccessibleName(/necesita minutos/);
     const legend = screen.getByText(/Contorno discontinuo/);
@@ -341,20 +353,20 @@ describe("LiveConsole", () => {
     expect(legend).not.toHaveTextContent(/necesita minutos/);
   });
 
-  test("the minutes table lists every called-up player (R4.11)", () => {
-    renderConsole([LINEUP, START]);
+  test("the minutes table lists every called-up player (R4.11)", async () => {
+    await renderConsole([LINEUP, START]);
     const table = screen.getByRole("table", { name: "Minutos de cada jugador" });
     expect(within(table).getAllByRole("row")).toHaveLength(1 + 4);
   });
 
-  test("a started match offers no guest or bench-add controls (S4.20, S2.6)", () => {
-    renderConsole([LINEUP, START]);
+  test("a started match offers no guest or bench-add controls (S4.20, S2.6)", async () => {
+    await renderConsole([LINEUP, START]);
     expect(screen.queryByRole("button", { name: /invitado|añadir jugador/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
 
-  test("without the Wake Lock API a discreet hint shows and everything still works (S4.15)", () => {
-    renderConsole([LINEUP, START]);
+  test("without the Wake Lock API a discreet hint shows and everything still works (S4.15)", async () => {
+    await renderConsole([LINEUP, START]);
     expect(screen.getByText(/no puede mantener la pantalla encendida/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Pausar el reloj" })).toBeEnabled();
   });
@@ -362,7 +374,7 @@ describe("LiveConsole", () => {
   test("the clock keeps advancing while it runs", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
     vi.setSystemTime(T0 + 12 * MIN + 30_000);
-    renderConsole([LINEUP, START]);
+    await renderConsole([LINEUP, START]);
     act(() => void vi.advanceTimersByTime(5_000));
     expect(screen.getByText("12:35")).toBeInTheDocument();
   });
@@ -379,7 +391,7 @@ describe("LiveConsole", () => {
     const choose = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
     test("«Gol nuestro» opens the scorer picker with focus inside; one tap records the goal with no manual minute (MG1.2)", async () => {
-      renderConsole([LINEUP, START]);
+      await renderConsole([LINEUP, START]);
       fireEvent.click(screen.getByRole("button", { name: "Gol nuestro" }));
       const picker = screen.getByRole("group", { name: "¿Quién ha marcado?" });
       expect(within(picker).getByRole("group", { name: "En el campo" })).toBeInTheDocument();
@@ -395,7 +407,7 @@ describe("LiveConsole", () => {
     });
 
     test("cancelling the scorer picker records nothing", async () => {
-      renderConsole([LINEUP, START]);
+      await renderConsole([LINEUP, START]);
       fireEvent.click(screen.getByRole("button", { name: "Gol nuestro" }));
       fireEvent.click(within(screen.getByRole("group", { name: "¿Quién ha marcado?" })).getByRole("button", { name: "Cancelar" }));
       await expectNothingRecorded();
@@ -403,7 +415,7 @@ describe("LiveConsole", () => {
     });
 
     test("«Autogol del rival» records our goal as an opponent own goal", async () => {
-      renderConsole([LINEUP, START]);
+      await renderConsole([LINEUP, START]);
       fireEvent.click(screen.getByRole("button", { name: "Gol nuestro" }));
       fireEvent.click(screen.getByRole("button", { name: "Autogol del rival" }));
       await waitFor(async () => expect(await recordedTypes()).toEqual(["goal-scored"]));
@@ -412,7 +424,7 @@ describe("LiveConsole", () => {
     });
 
     test("«Gol del rival» records one opponent goal in a single tap (MG1.1)", async () => {
-      renderConsole([LINEUP, START]);
+      await renderConsole([LINEUP, START]);
       fireEvent.click(screen.getByRole("button", { name: "Gol del rival" }));
       await waitFor(() => expect(screen.getByRole("group", { name: "Marcador" })).toHaveTextContent("Benjamín A0–1Betis"));
       expect(await recordedTypes()).toEqual(["opponent-goal-scored"]);
@@ -420,7 +432,7 @@ describe("LiveConsole", () => {
     });
 
     test("a goal by a bench player is recorded and warns in Avisos (MG1.4)", async () => {
-      renderConsole([LINEUP, START]);
+      await renderConsole([LINEUP, START]);
       fireEvent.click(screen.getByRole("button", { name: "Gol nuestro" }));
       fireEvent.click(screen.getByRole("button", { name: "7 · Lola" }));
       const warnings = await screen.findByRole("region", { name: "Avisos" });
@@ -428,8 +440,8 @@ describe("LiveConsole", () => {
       expect(await recordedTypes()).toEqual(["goal-scored"]);
     });
 
-    test("before kickoff the goal buttons and the correction forms are disabled", () => {
-      renderConsole([LINEUP], T0);
+    test("before kickoff the goal buttons and the correction forms are disabled", async () => {
+      await renderConsole([LINEUP], T0);
       expect(screen.getByRole("button", { name: "Gol nuestro" })).toBeDisabled();
       expect(screen.getByRole("button", { name: "Gol del rival" })).toBeDisabled();
       expect(screen.getByRole("button", { name: "Añadir cambio olvidado" })).toBeDisabled();
@@ -438,7 +450,7 @@ describe("LiveConsole", () => {
 
     test("a pending failed save disables the goal buttons until Retry (R4.17)", async () => {
       local.appendFailures = 1;
-      renderConsole([LINEUP, START]);
+      await renderConsole([LINEUP, START]);
       fireEvent.click(screen.getByRole("button", { name: "Gol del rival" }));
       expect(await screen.findByRole("alert")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Gol del rival" })).toBeDisabled();
@@ -449,7 +461,7 @@ describe("LiveConsole", () => {
     });
 
     test("a forgotten substitution: form, confirm bar with the minute, one late-substitution recorded (MC7.1)", async () => {
-      renderConsole([LINEUP, START]);
+      await renderConsole([LINEUP, START]);
       fireEvent.click(screen.getByRole("button", { name: "Añadir cambio olvidado" }));
       const form = screen.getByRole("group", { name: "Añadir cambio olvidado" });
       expect(form).toBeInTheDocument();
@@ -470,19 +482,19 @@ describe("LiveConsole", () => {
     });
 
     test("the late substitution confirm bar previews warnings and still records (MC7.2)", async () => {
-      renderConsole([LINEUP, START]);
+      await renderConsole([LINEUP, START]);
       fireEvent.click(screen.getByRole("button", { name: "Añadir cambio olvidado" }));
       choose("Sale", "a");
       choose("Entra", "c");
       choose("Periodo", "2");
       fireEvent.change(screen.getByLabelText("Minuto"), { target: { value: "3" } });
-      expect(screen.getByRole("status")).toHaveTextContent("no se ha jugado o no existe");
+      expect(within(screen.getByRole("group", { name: "Añadir cambio olvidado" })).getByRole("status")).toHaveTextContent("no se ha jugado o no existe");
       fireEvent.click(screen.getByRole("button", { name: "Cambio" }));
       await waitFor(async () => expect(await recordedTypes()).toEqual(["late-substitution"]));
     });
 
     test("cancelling the late substitution appends nothing and closes the form (MC7.3)", async () => {
-      renderConsole([LINEUP, START]);
+      await renderConsole([LINEUP, START]);
       fireEvent.click(screen.getByRole("button", { name: "Añadir cambio olvidado" }));
       choose("Sale", "a");
       choose("Entra", "c");
@@ -499,7 +511,7 @@ describe("LiveConsole", () => {
       await local.log!.append(MATCH_ID, { id: "l", at: T0, type: "lineup-set", starters: ["a", "b"], bench: ["c", "d"] });
       await local.log!.append(MATCH_ID, { id: "s", at: T0, type: "period-started" });
       await local.log!.append(MATCH_ID, { id: TAKEN, at: T0 + 1, type: "clock-paused" });
-      renderConsole([LINEUP, START]);
+      await renderConsole([LINEUP, START]);
       fireEvent.click(screen.getByRole("button", { name: "Añadir cambio olvidado" }));
       choose("Sale", "a");
       choose("Entra", "c");
@@ -512,7 +524,7 @@ describe("LiveConsole", () => {
     });
 
     test("a forgotten goal: side, scorer, period and minute are recorded with the manual minute and warn at that minute (MG7.3)", async () => {
-      renderConsole([LINEUP, START]);
+      await renderConsole([LINEUP, START]);
       fireEvent.click(screen.getByRole("button", { name: "Añadir gol olvidado" }));
       const form = screen.getByRole("group", { name: "Añadir gol olvidado" });
       fireEvent.click(within(form).getByRole("button", { name: "7 · Lola" }));
@@ -528,7 +540,7 @@ describe("LiveConsole", () => {
     });
 
     test("a forgotten rival goal is recorded with its minute", async () => {
-      renderConsole([LINEUP, START]);
+      await renderConsole([LINEUP, START]);
       fireEvent.click(screen.getByRole("button", { name: "Añadir gol olvidado" }));
       fireEvent.click(screen.getByRole("radio", { name: "Gol del rival" }));
       fireEvent.change(screen.getByLabelText("Minuto"), { target: { value: "9" } });
@@ -538,7 +550,7 @@ describe("LiveConsole", () => {
     });
 
     test("cancelling the forgotten goal appends nothing", async () => {
-      renderConsole([LINEUP, START]);
+      await renderConsole([LINEUP, START]);
       fireEvent.click(screen.getByRole("button", { name: "Añadir gol olvidado" }));
       fireEvent.click(within(screen.getByRole("group", { name: "Añadir gol olvidado" })).getAllByRole("button", { name: "Cancelar" })[0]!);
       await expectNothingRecorded();
@@ -547,7 +559,7 @@ describe("LiveConsole", () => {
 
     test("the corrections list voids a goal with «Anular» and restores it with «Recuperar» (MC8.1)", async () => {
       const log: RecordedEvent[] = [LINEUP, START, { id: "g1", at: T0 + 5 * MIN, type: "goal-scored", scorer: "a", sequence: 3 }];
-      renderConsole(log);
+      await renderConsole(log);
       expect(screen.getByRole("group", { name: "Marcador" })).toHaveTextContent("Benjamín A1–0Betis");
       fireEvent.click(screen.getByRole("button", { name: /^Anular: Gol de Marta/ }));
       await waitFor(() => expect(screen.getByRole("group", { name: "Marcador" })).toHaveTextContent("Benjamín A0–0Betis"));
@@ -562,7 +574,7 @@ describe("LiveConsole", () => {
 
     test("after the implicit end clock and live substitutions are off while goals, late forms and corrections stay (LM3.2)", async () => {
       const log: RecordedEvent[] = [...FULL_TIME, { id: "g1", at: T0 + 30 * MIN, type: "goal-scored", scorer: "a", sequence: 6 }];
-      renderConsole(log, T0 + 46 * MIN);
+      await renderConsole(log, T0 + 46 * MIN);
       expect(screen.getByText("Partido terminado")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Reanudar el reloj" })).toBeDisabled();
       fireEvent.click(magnet("Marta"));
@@ -578,7 +590,7 @@ describe("LiveConsole", () => {
     });
 
     test("a late goal after the end records without any clock warning (MG7.1)", async () => {
-      renderConsole(FULL_TIME, T0 + 46 * MIN);
+      await renderConsole(FULL_TIME, T0 + 46 * MIN);
       fireEvent.click(screen.getByRole("button", { name: "Añadir gol olvidado" }));
       fireEvent.click(within(screen.getByRole("group", { name: "Añadir gol olvidado" })).getByRole("button", { name: "10 · Marta" }));
       fireEvent.change(screen.getByLabelText("Minuto"), { target: { value: "12" } });
@@ -589,9 +601,9 @@ describe("LiveConsole", () => {
       expect(screen.getByRole("group", { name: "Marcador" })).toHaveTextContent("Benjamín A1–0Betis");
     });
 
-    test("the period-end undo stays available next to the corrections", () => {
+    test("the period-end undo stays available next to the corrections", async () => {
       const log: RecordedEvent[] = [LINEUP, START, { id: "end", at: T0 + 20 * MIN, type: "period-ended", sequence: 3 }];
-      renderConsole(log, T0 + 21 * MIN);
+      await renderConsole(log, T0 + 21 * MIN);
       expect(screen.getByRole("button", { name: "Deshacer" })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Gol del rival" })).toBeEnabled();
     });
@@ -606,18 +618,18 @@ describe("LiveConsole", () => {
       { id: "e2", at: T0 + 45 * MIN, type: "period-ended", sequence: 5 },
     ];
 
-    test("no report button while the match is in progress, even between periods (S2.12a)", () => {
-      renderConsole([LINEUP, START]);
+    test("no report button while the match is in progress, even between periods (S2.12a)", async () => {
+      await renderConsole([LINEUP, START]);
       expect(screen.queryByRole("button", { name: "Descargar PDF" })).not.toBeInTheDocument();
       cleanup();
 
-      renderConsole([LINEUP, START, { id: "end", at: T0 + 20 * MIN, type: "period-ended", sequence: 3 }], T0 + 21 * MIN);
+      await renderConsole([LINEUP, START, { id: "end", at: T0 + 20 * MIN, type: "period-ended", sequence: 3 }], T0 + 21 * MIN);
       expect(screen.queryByRole("button", { name: "Descargar PDF" })).not.toBeInTheDocument();
       expect(renderMinutesReportPdf).not.toHaveBeenCalled();
     });
 
     test("after the implicit end the report is generated from the log, under Minutos (S2.12b)", async () => {
-      renderConsole(FULL_TIME, T0 + 46 * MIN);
+      await renderConsole(FULL_TIME, T0 + 46 * MIN);
 
       const section = screen.getByRole("region", { name: "Minutos" });
       expect(await within(section).findByRole("button", { name: "Descargar PDF" })).toBeEnabled();
@@ -631,7 +643,7 @@ describe("LiveConsole", () => {
     });
 
     test("a correction after the end generates the report again with the new score (S2.12c)", async () => {
-      renderConsole(FULL_TIME, T0 + 46 * MIN);
+      await renderConsole(FULL_TIME, T0 + 46 * MIN);
       await screen.findByRole("button", { name: "Descargar PDF" });
 
       fireEvent.click(screen.getByRole("button", { name: "Gol del rival" }));
@@ -643,7 +655,7 @@ describe("LiveConsole", () => {
 
     test("the report button goes away if a correction reopens the match", async () => {
       const log: RecordedEvent[] = [...FULL_TIME];
-      renderConsole(log, T0 + 46 * MIN);
+      await renderConsole(log, T0 + 46 * MIN);
       await screen.findByRole("button", { name: "Descargar PDF" });
 
       fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
@@ -677,8 +689,8 @@ describe("LiveConsole", () => {
     const slotOf = (name: string) => magnet(name).closest("li")?.getAttribute("data-slot");
     const renderF7 = (log: RecordedEvent[], renderedAt = T0) => renderConsole(log, renderedAt, { format: F7, roster: SQUAD });
 
-    test("a formation lineup before kickoff puts each starter in their slot (S36)", () => {
-      renderF7([WITH_FORMATION]);
+    test("a formation lineup before kickoff puts each starter in their slot (S36)", async () => {
+      await renderF7([WITH_FORMATION]);
       expect(screen.getByRole("list", { name: "Alineación en el campo" })).toBeInTheDocument();
       expect(slotOf("Jugador1")).toBe("gk");
       expect(slotOf("Jugador5")).toBe("mid-1");
@@ -687,7 +699,7 @@ describe("LiveConsole", () => {
     });
 
     test("the pitch is read-only: a tap selects nothing and shows no bar (S36)", async () => {
-      renderF7([WITH_FORMATION]);
+      await renderF7([WITH_FORMATION]);
       fireEvent.click(magnet("Jugador2"));
       fireEvent.click(magnet("Jugador8"));
       expect(magnet("Jugador2")).toHaveAttribute("aria-pressed", "false");
@@ -707,7 +719,7 @@ describe("LiveConsole", () => {
     };
 
     test("the pre-kickoff drag of 1.8 still works: a bench magnet dropped on a pitch magnet prepares the substitution (S36)", async () => {
-      renderF7([WITH_FORMATION]);
+      await renderF7([WITH_FORMATION]);
       dragOnto(magnet("Jugador8"), magnet("Jugador2"));
       const bar = screen.getByRole("group", { name: "Confirmar el cambio" });
       expect(bar).toHaveTextContent("Sale Jugador2");
@@ -715,8 +727,8 @@ describe("LiveConsole", () => {
       await expectNothingRecorded();
     });
 
-    test("and the reverse: a pitch magnet dropped on a bench magnet prepares the same substitution; pitch onto pitch drafts nothing", () => {
-      renderF7([WITH_FORMATION]);
+    test("and the reverse: a pitch magnet dropped on a bench magnet prepares the same substitution; pitch onto pitch drafts nothing", async () => {
+      await renderF7([WITH_FORMATION]);
       dragOnto(magnet("Jugador3"), magnet("Jugador4"));
       expect(screen.queryByRole("group", { name: "Confirmar el cambio" })).not.toBeInTheDocument();
       dragOnto(magnet("Jugador3"), magnet("Jugador9"));
@@ -726,14 +738,14 @@ describe("LiveConsole", () => {
     });
 
     test("a legacy lineup before kickoff shows the derived pitch, read-only and without any event (S28)", async () => {
-      renderF7([LEGACY_F7]);
+      await renderF7([LEGACY_F7]);
       expect(screen.getByRole("list", { name: "Alineación en el campo" })).toBeInTheDocument();
       expect(magnet("Jugador1").closest("li")?.getAttribute("data-slot")).toBe("gk");
       await expectNothingRecorded();
     });
 
-    test("after kickoff the pitch keeps the slots and the two-tap substitution bench-to-pitch still works (S33)", () => {
-      renderF7([WITH_FORMATION, { id: "s7", at: T0, type: "period-started", sequence: 2 }], T0 + 5 * MIN);
+    test("after kickoff the pitch keeps the slots and the two-tap substitution bench-to-pitch still works (S33)", async () => {
+      await renderF7([WITH_FORMATION, { id: "s7", at: T0, type: "period-started", sequence: 2 }], T0 + 5 * MIN);
       expect(screen.getByRole("list", { name: "Alineación en el campo" })).toBeInTheDocument();
       fireEvent.click(magnet("Jugador2"));
       fireEvent.click(magnet("Jugador8"));
@@ -741,9 +753,9 @@ describe("LiveConsole", () => {
     });
   });
 
-  test("a log the projection cannot read shows a message instead of the console", () => {
+  test("a log the projection cannot read shows a message instead of the console", async () => {
     const broken: RecordedEvent[] = [LINEUP, { id: "p", at: T0, type: "period-started", sequence: 2 }, { id: "p", at: T0, type: "period-started", sequence: 3 }];
-    renderConsole(broken);
+    await renderConsole(broken);
     expect(screen.getByRole("alert")).toHaveTextContent("No se ha podido leer el partido");
   });
 });
