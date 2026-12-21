@@ -194,6 +194,25 @@ describe("LiveConsole claim gate (LC10, MRC-2 to MRC-8)", () => {
   });
 });
 
+describe("LiveConsole mount purge (ES-10)", () => {
+  async function settled(matchId: string, claim: "released" | "held") {
+    await local.log!.append(matchId as never, { id: `${matchId}-e`, at: 1, type: "clock-paused" });
+    await local.log!.markSynced(matchId as never, [{ eventId: `${matchId}-e`, sequence: 1 }], [{ id: `${matchId}-e`, at: 1, type: "clock-paused", sequence: 1 }], 1);
+    await local.log!.setClaim({ matchId, deviceId: "dev", epoch: 1, status: claim, claimedAt: 0 });
+  }
+
+  test("clears another match that ended, was released and has nothing pending, and keeps the mounted one", async () => {
+    await settled("old", "released");
+    await settled("running", "held");
+    await local.log!.setClaim(held(1));
+    const view = renderConsole();
+    await waitFor(() => expect(claimState(view)).toBe("held"));
+    await waitFor(async () => expect(await local.log!.list("old" as never)).toEqual([]));
+    expect(await local.log!.list("running" as never)).toHaveLength(1);
+    expect(await local.log!.list(MATCH_ID as never)).not.toEqual([]);
+  });
+});
+
 describe("LiveConsole sync chip (LC9, S66)", () => {
   test("shows «Sincronizado» with nothing pending", async () => {
     await local.log!.setClaim(held(1));

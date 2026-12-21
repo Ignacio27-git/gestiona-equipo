@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { OfflineWarmup } from "@/app/_pwa/OfflineWarmup";
+import { PendingUploadNotice } from "@/app/_pwa/PendingUploadNotice";
 import { FormMessage } from "@/app/_components/form-message/FormMessage";
 import { LinkButton } from "@/app/_components/link-button/LinkButton";
 import { exitIfRefused } from "@/app/equipos/[teamId]/_guard";
@@ -29,6 +30,7 @@ export default async function MatchPage({ params, searchParams }: PageProps<"/eq
         <h1 className="type-headline break-words">{match.opponent}</h1>
         <p className="type-body text-ink-2">{team.name}</p>
       </header>
+      <PendingUploadNotice matchId={matchId} />
       {report === null ? null : (
         <section aria-labelledby="report-heading" className="flex flex-col gap-2">
           <h2 id="report-heading" className="type-label">

@@ -14,6 +14,9 @@ vi.mock("@/composition", () => ({ liveMatchFor }));
 vi.mock("next/navigation", () => ({ redirect, notFound, useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/app/equipos/[teamId]/partidos/[matchId]/directo/actions", () => ({ recordLiveEventAction: vi.fn() }));
 vi.mock("@/app/equipos/[teamId]/partidos/[matchId]/alineacion/actions", () => ({ addGuestAction: vi.fn() }));
+vi.mock("@/app/_pwa/PendingUploadNotice", () => ({
+  PendingUploadNotice: ({ matchId }: { matchId: string }) => <span data-testid="pending-upload-notice" data-match={matchId} />,
+}));
 vi.mock("@/app/_pwa/OfflineWarmup", () => ({
   OfflineWarmup: ({ revision }: { revision?: number }) => <span data-testid="offline-warmup" data-revision={revision ?? ""} />,
 }));
@@ -54,6 +57,13 @@ describe("lineup page", () => {
     liveMatchFor.mockReset();
     redirect.mockClear();
     notFound.mockClear();
+  });
+
+  it("shows the pending-upload notice for the match of the route, and no redirect for it (ES-12, S73)", async () => {
+    liveMatchFor.mockResolvedValue({ ok: true, value: LOADED });
+    await renderPage();
+    expect(screen.getByTestId("pending-upload-notice")).toHaveAttribute("data-match", "m1");
+    expect(redirect).not.toHaveBeenCalled();
   });
 
   it("loads the live match of the route and shows the rival, the squad and the match's guests", async () => {

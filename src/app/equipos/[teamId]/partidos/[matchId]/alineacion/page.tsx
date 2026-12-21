@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { OfflineWarmup } from "@/app/_pwa/OfflineWarmup";
+import { PendingUploadNotice } from "@/app/_pwa/PendingUploadNotice";
 import { FormMessage } from "@/app/_components/form-message/FormMessage";
 import { LinkButton } from "@/app/_components/link-button/LinkButton";
 import { exitIfRefused } from "@/app/equipos/[teamId]/_guard";
@@ -58,6 +59,7 @@ export default async function LineupPage({
       <header className="flex flex-col gap-1">
         <h1 className="type-headline break-words">Alineación · {match.opponent}</h1>
       </header>
+      <PendingUploadNotice matchId={matchId} />
       <FormMessage error={errorForCode(error)} notice={noticeForCode(aviso)} />
       <section aria-labelledby="squad-heading" className="flex flex-col gap-2">
         <h2 id="squad-heading" className="type-label">Convocatoria</h2>

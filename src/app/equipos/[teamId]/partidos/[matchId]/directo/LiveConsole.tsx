@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 
 import { OfflineWarmup } from "@/app/_pwa/OfflineWarmup";
+import { SettledMatchesPurge } from "@/app/_pwa/SettledMatchesPurge";
 import { ActionButton } from "@/app/_components/action-button/ActionButton";
 import { LinkButton } from "@/app/_components/link-button/LinkButton";
 import { MatchClock } from "@/app/_components/match-clock/MatchClock";
@@ -385,6 +386,7 @@ export function LiveConsole({ teamId, matchId, ownName, opponent, isHome, format
     >
       <h1 className="sr-only">{`${ownName} contra ${opponent}, en directo`}</h1>
       <OfflineWarmup />
+      <SettledMatchesPurge matchId={matchId} />
       <Scoreboard home={own} away={away} />
       <MatchClock
         seconds={clock.elapsedSeconds}

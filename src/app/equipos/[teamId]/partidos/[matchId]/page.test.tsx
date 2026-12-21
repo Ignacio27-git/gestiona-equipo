@@ -18,6 +18,9 @@ vi.mock("next/navigation", () => ({ redirect, notFound }));
 vi.mock("@/app/_pwa/OfflineWarmup", () => ({
   OfflineWarmup: ({ revision }: { revision?: number }) => <span data-testid="offline-warmup" data-revision={revision ?? ""} />,
 }));
+vi.mock("@/app/_pwa/PendingUploadNotice", () => ({
+  PendingUploadNotice: ({ matchId }: { matchId: string }) => <span data-testid="pending-upload-notice" data-match={matchId} />,
+}));
 vi.mock("@/app/equipos/[teamId]/partidos/actions", () => ({
   saveMatchAction: vi.fn(),
   archiveMatchAction: vi.fn(),
@@ -69,6 +72,18 @@ describe("match page", () => {
     renderMinutesReportPdf.mockClear();
     redirect.mockClear();
     notFound.mockClear();
+  });
+
+  it("shows the pending-upload notice for the match of the route (ES-12, S29)", async () => {
+    matchFor.mockResolvedValue({ ok: true, value: { team: TEAM, match: MATCH, archived: false } });
+    await renderPage();
+    expect(screen.getByTestId("pending-upload-notice")).toHaveAttribute("data-match", "m1");
+  });
+
+  it("shows the pending-upload notice on an archived match too, where the report still lives", async () => {
+    matchFor.mockResolvedValue({ ok: true, value: { team: TEAM, match: MATCH, archived: true } });
+    await renderPage();
+    expect(screen.getByTestId("pending-upload-notice")).toHaveAttribute("data-match", "m1");
   });
 
   it("is the edit form of an active match, with its own snapshot and a way to archive it", async () => {
