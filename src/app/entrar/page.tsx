@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { PurgeOnMount } from "@/app/_pwa/PurgeOnMount";
 import { sanitizeNext } from "@/application/access/route-guard";
 import { LoginForm } from "@/app/entrar/LoginForm";
 
@@ -19,6 +20,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/entrar">) 
           Tu sesión ha caducado. Vuelve a entrar.
         </p>
       ) : null}
+      <PurgeOnMount />
       <LoginForm next={sanitizeNext(next)} />
     </main>
   );

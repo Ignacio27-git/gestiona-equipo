@@ -5,6 +5,7 @@ import { devices, expect, test, type Browser, type Page } from "@playwright/test
 import { FORMAT_PRESETS } from "../../src/domain/team";
 import { adminClient, ensureCoach, localEnv, type Account } from "./support/accounts";
 import { resolveE2eTarget } from "./support/e2e-target";
+import { syncedChip, waitForClaim } from "./support/claim";
 
 // Needs the local Supabase stack (it creates its own team, matches and account); a deployed target skips it. Not
 // tagged @smoke: the smoke run has no database to write matches to.
@@ -110,6 +111,7 @@ test.describe.serial("a coach runs a live match", () => {
   let midMatchId = "";
   let lineupMatchId = "";
   let legacyMatchId = "";
+  let pendingMatchId = "";
   const playerIds = new Map<string, string>();
 
   const matchUrl = (matchId: string, screen: "alineacion" | "directo") => `/equipos/${teamId}/partidos/${matchId}/${screen}`;
@@ -146,7 +148,7 @@ test.describe.serial("a coach runs a live match", () => {
     const matches = await admin
       .from("matches")
       .insert(
-        ["Flujo", "Mitad", "Alineacion", "Legado"].map((opponent) => ({
+        ["Flujo", "Mitad", "Alineacion", "Legado", "Pendiente"].map((opponent) => ({
           team_id: teamId,
           opponent: `${opponent} ${stamp}`,
           is_home: true,
@@ -162,6 +164,7 @@ test.describe.serial("a coach runs a live match", () => {
     midMatchId = idOf("Mitad");
     lineupMatchId = idOf("Alineacion");
     legacyMatchId = idOf("Legado");
+    pendingMatchId = idOf("Pendiente");
 
     // A match already 12:30 into the first period, written straight to the log with its instants (S4.2): the clock
     // must come from them, whatever the browser does. Ten called up (one guest), three on the bench.
@@ -189,6 +192,12 @@ test.describe.serial("a coach runs a live match", () => {
       .from("match_events")
       .insert({ match_id: legacyMatchId, team_id: teamId, event_id: legacy.id, sequence: 1, at: legacy.at, event: legacy });
     expect(legacyStored.error).toBeNull();
+    // A saved lineup on a match that has not started, for the pending-upload scenario (S73).
+    const pendingLineup = { ...legacy, id: `pending-lineup-${stamp}` };
+    const pendingStored = await admin
+      .from("match_events")
+      .insert({ match_id: pendingMatchId, team_id: teamId, event_id: pendingLineup.id, sequence: 1, at: pendingLineup.at, event: pendingLineup });
+    expect(pendingStored.error).toBeNull();
     // The lineup screen of the third match offers a guest too.
     const lineupGuest = await admin.from("match_guests").insert({ team_id: teamId, match_id: lineupMatchId, name: GUEST.name, shirt_number: Number(GUEST.shirt) });
     expect(lineupGuest.error).toBeNull();
@@ -232,6 +241,7 @@ test.describe.serial("a coach runs a live match", () => {
 
     await page.getByRole("button", { name: "Guardar alineación" }).click();
     await expect(page).toHaveURL(new RegExp(`/partidos/${flowMatchId}/directo$`));
+    await waitForClaim(page);
     await expect(page.getByRole("button", { name: "Empezar partido" })).toBeVisible();
   });
 
@@ -343,6 +353,7 @@ test.describe.serial("a coach runs a live match", () => {
     const before = await clockSeconds(page);
 
     await page.reload();
+    await waitForClaim(page);
     await expect(page.getByRole("button", { name: "Pausar el reloj" })).toBeVisible();
     const after = await clockSeconds(page);
     expect(after).toBeGreaterThanOrEqual(before);
@@ -365,9 +376,36 @@ test.describe.serial("a coach runs a live match", () => {
     await expect(page.getByRole("button", { name: "Terminar periodo" })).toHaveCount(0);
     await shot(page, "live-match-ended-390-light");
 
-    // A lineup of a started match is no longer editable: the lineup screen sends the coach to the console.
+    // The device uploads the match by itself (ES-9); once it is on the server the lineup screen knows it started (S72, R4.19).
+    await expect(syncedChip(page)).toBeVisible();
     await page.goto(matchUrl(flowMatchId, "alineacion"));
     await expect(page).toHaveURL(new RegExp(`/partidos/${flowMatchId}/directo$`));
+  });
+
+  test("while events are still pending the lineup screen shows the notice and does not redirect; once uploaded it redirects (S72, S73)", async () => {
+    // Uploads are cut on the way (the request never leaves the browser), so the kickoff stays pending on the device.
+    await page.route("**/directo", async (route) => {
+      if (route.request().method() === "POST" && route.request().postData()?.includes("period-started")) await route.abort();
+      else await route.continue();
+    });
+    await page.goto(matchUrl(pendingMatchId, "directo"));
+    await waitForClaim(page);
+    await page.getByRole("button", { name: "Empezar partido" }).click();
+    await expect(page.getByRole("button", { name: "Pausar el reloj" })).toBeVisible();
+    await expect(page.getByText("1 evento sin subir")).toBeVisible();
+
+    await page.goto(matchUrl(pendingMatchId, "alineacion"));
+    await expect(page.getByRole("heading", { level: 1, name: `Alineación · Pendiente ${stamp}` })).toBeVisible();
+    await expect(page.getByText("Este dispositivo guarda 1 evento de este partido sin subir")).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/partidos/${pendingMatchId}/alineacion$`));
+
+    // Back to the console with the connection restored: the open console uploads the kickoff and the redirect works.
+    await page.unroute("**/directo");
+    await page.goto(matchUrl(pendingMatchId, "directo"));
+    await waitForClaim(page);
+    await expect(syncedChip(page)).toBeVisible();
+    await page.goto(matchUrl(pendingMatchId, "alineacion"));
+    await expect(page).toHaveURL(new RegExp(`/partidos/${pendingMatchId}/directo$`));
   });
 
   for (const scheme of SCHEMES) {
@@ -405,6 +443,8 @@ test.describe.serial("a coach runs a live match", () => {
 
     // The stored lineup has no formation: since step 2.4 the console derives a pitch for it (S28), read-only before kickoff.
     await page.goto(matchUrl(legacyMatchId, "directo"));
+    // The device claims the match here; the editor then saves with its claim token (PD-4).
+    await waitForClaim(page);
     await expect(page.getByRole("button", { name: "Empezar partido" })).toBeVisible();
     await expect(page.getByRole("list", { name: "Alineación en el campo" }).locator("li[data-slot] .magnet")).toHaveCount(7);
     await expect(slotOn(page, "gk")).toContainText("Lucía");
@@ -449,6 +489,7 @@ test.describe.serial("a coach runs a live match", () => {
     await page.setViewportSize({ width: 360, height: 740 });
     // Mid-match fixture: tap a starter, then the guest; no warning applies, so the bar shows names only.
     await page.goto(matchUrl(midMatchId, "directo"));
+    await waitForClaim(page);
     await pitchMagnet(page, "Elena").click();
     await benchMagnet(page, GUEST.name).click();
     await expect(page.getByRole("group", { name: "Confirmar el cambio" })).toContainText("Entra Pablo");

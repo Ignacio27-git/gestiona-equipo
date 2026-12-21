@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/entrar/actions", () => ({ loginAction: vi.fn() }));
+vi.mock("@/app/_pwa/PurgeOnMount", () => ({ PurgeOnMount: () => <span data-testid="purge-on-mount" /> }));
 
 import LoginPage from "@/app/entrar/page";
 
@@ -17,6 +18,11 @@ describe("login page", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Entrar" })).toBeInTheDocument();
     expect(screen.getByText("Gestiona Equipo")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Entrar" })).toBeInTheDocument();
+  });
+
+  it("purges the personal offline copies as soon as it opens (logout and expired sessions land here)", async () => {
+    await renderPage({});
+    expect(screen.getByTestId("purge-on-mount")).toBeInTheDocument();
   });
 
   it("passes a safe next through and neutralizes an unsafe one", async () => {

@@ -4,6 +4,7 @@ import { useId, useReducer, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { ActionButton } from "@/app/_components/action-button/ActionButton";
+import { readRecordingFence } from "@/app/_local-store/recording-fence";
 import { FormMessage } from "@/app/_components/form-message/FormMessage";
 import { FormationPitch, type PitchPlayer } from "@/app/_components/formation/FormationPitch";
 import { FormationSelect } from "@/app/_components/formation/FormationSelect";
@@ -169,7 +170,9 @@ export function LineupEditor({ teamId, matchId, format, candidates, initial }: L
     setError(null);
     let result;
     try {
-      result = await recordLiveEventAction({ teamId, matchId, event: attempt.current.event });
+      // The claim token of this device, when it holds the match (PD-4): a match claimed elsewhere refuses the save.
+      const fence = await readRecordingFence(matchId);
+      result = await recordLiveEventAction({ teamId, matchId, event: attempt.current.event, ...(fence === null ? {} : { fence }) });
     } catch {
       result = null;
     }

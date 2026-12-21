@@ -1,7 +1,12 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-const { recordLiveEventAction, push } = vi.hoisted(() => ({ recordLiveEventAction: vi.fn(), push: vi.fn() }));
+const { recordLiveEventAction, push, readRecordingFence } = vi.hoisted(() => ({
+  recordLiveEventAction: vi.fn(),
+  push: vi.fn(),
+  readRecordingFence: vi.fn(async (): Promise<{ deviceId: string; epoch: number } | null> => null),
+}));
+vi.mock("@/app/_local-store/recording-fence", () => ({ readRecordingFence }));
 vi.mock("@/app/equipos/[teamId]/partidos/[matchId]/directo/actions", () => ({ recordLiveEventAction }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
@@ -466,5 +471,66 @@ describe("LineupEditor save (S30, S34, S35, R-C7)", () => {
     );
     expect(slotOf("Marta")).toBe("gk");
     expect(placeOf("Nuevo")).toBe("out");
+  });
+});
+
+describe("LineupEditor claim fence (PD-4, S47.3, S47.4)", () => {
+  beforeEach(() => {
+    recordLiveEventAction.mockReset();
+    readRecordingFence.mockReset().mockResolvedValue(null);
+    push.mockReset();
+  });
+
+  test("a device that holds the claim sends its token with the save (S47.3)", async () => {
+    readRecordingFence.mockResolvedValue({ deviceId: "dev-1", epoch: 3 });
+    recordLiveEventAction.mockResolvedValue({ ok: true, log: [] });
+    renderEditor();
+    place("Marta", "portero");
+    save();
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+    expect(readRecordingFence).toHaveBeenCalledWith("m1");
+    expect(recordLiveEventAction.mock.calls[0]![0]).toMatchObject({ teamId: "t1", matchId: "m1", fence: { deviceId: "dev-1", epoch: 3 } });
+  });
+
+  test("the token follows the claim: another epoch, another fence", async () => {
+    readRecordingFence.mockResolvedValue({ deviceId: "dev-1", epoch: 9 });
+    recordLiveEventAction.mockResolvedValue({ ok: true, log: [] });
+    renderEditor();
+    place("Marta", "portero");
+    save();
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+    expect(recordLiveEventAction.mock.calls[0]![0].fence).toEqual({ deviceId: "dev-1", epoch: 9 });
+  });
+
+  test("with no claim held on this device it sends no token at all (an unclaimed match accepts it)", async () => {
+    recordLiveEventAction.mockResolvedValue({ ok: true, log: [] });
+    renderEditor();
+    place("Marta", "portero");
+    save();
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+    expect(recordLiveEventAction.mock.calls[0]![0]).not.toHaveProperty("fence");
+  });
+
+  test("a match claimed by another device is refused: the editor says so, keeps the board and does not open the console (S47.4)", async () => {
+    recordLiveEventAction.mockResolvedValue({ ok: false, code: "partido-reservado", message: "Otro dispositivo está registrando este partido.", retryable: false });
+    renderEditor();
+    place("Marta", "portero");
+    save();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Otro dispositivo está registrando este partido.");
+    expect(push).not.toHaveBeenCalled();
+    expect(slotOf("Marta")).toBe("gk");
+  });
+
+  test("reads the claim again on every save, so a claim taken meanwhile is used", async () => {
+    recordLiveEventAction.mockResolvedValueOnce({ ok: false, code: "no-disponible", message: "x", retryable: true }).mockResolvedValueOnce({ ok: true, log: [] });
+    renderEditor();
+    place("Marta", "portero");
+    save();
+    await screen.findByRole("alert");
+    readRecordingFence.mockResolvedValue({ deviceId: "dev-1", epoch: 5 });
+    save();
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+    expect(recordLiveEventAction.mock.calls[0]![0]).not.toHaveProperty("fence");
+    expect(recordLiveEventAction.mock.calls[1]![0].fence).toEqual({ deviceId: "dev-1", epoch: 5 });
   });
 });

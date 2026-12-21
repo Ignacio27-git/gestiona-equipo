@@ -113,9 +113,9 @@ select throws_ok(
 reset role;
 
 -- the function is security invoker with an empty search path
-select is((select prosecdef from pg_proc where oid = 'public.append_match_event(uuid, jsonb)'::regprocedure), false,
+select is((select prosecdef from pg_proc where oid = 'public.append_match_event(uuid, jsonb, uuid, bigint)'::regprocedure), false,
   'append_match_event is security invoker');
-select ok((select proconfig from pg_proc where oid = 'public.append_match_event(uuid, jsonb)'::regprocedure) @> array['search_path=""'],
+select ok((select proconfig from pg_proc where oid = 'public.append_match_event(uuid, jsonb, uuid, bigint)'::regprocedure) @> array['search_path=""'],
   'append_match_event pins an empty search_path');
 
 select * from finish();

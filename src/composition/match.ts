@@ -7,7 +7,14 @@ import { addGuest } from "@/application/match/guests";
 import { archiveMatch } from "@/application/match/archive-match";
 import { getMatch } from "@/application/match/get-match";
 import { listCalendar } from "@/application/match/list-calendar";
-import type { LiveMatchDeps } from "@/application/match/live-ports";
+import { pushEvents } from "@/application/match/push-events";
+import {
+  claimRecording,
+  releaseRecording,
+  takeOverRecording,
+  type ClaimDeps,
+  type RecordingFence,
+} from "@/application/match/recording-claim";
 import { getMatchReport } from "@/application/match/match-report";
 import { loadLiveMatch, recordLiveEvent } from "@/application/match/live-match";
 import type { MatchDeps } from "@/application/match/ports";
@@ -17,6 +24,7 @@ import { ok } from "@/domain/shared/result";
 import { createMatchEventStore } from "@/infrastructure/supabase/match-event-store";
 import { createMatchGuestStore } from "@/infrastructure/supabase/match-guest-store";
 import { createMatchStore } from "@/infrastructure/supabase/match-store";
+import { createRecordingClaimStore } from "@/infrastructure/supabase/recording-claim-store";
 import { readSupabaseEnv } from "@/infrastructure/supabase/env";
 import { createSessionClient } from "@/infrastructure/supabase/server-client";
 import { createSquadStore } from "@/infrastructure/supabase/squad-store";
@@ -37,8 +45,12 @@ async function matchRequest(): Promise<MatchRequest> {
   return { viewer, deps };
 }
 
-/** `matchRequest` plus the live-match ports (event log, guests, squad), all over the same session client. */
-async function liveRequest(): Promise<MatchRequest<LiveMatchDeps>> {
+/**
+ * `matchRequest` plus the live-match ports (event log, guests, squad), all over the same session client. A `fence`
+ * (the device's claim token) goes into this request's event store only, so the server checks it with every append
+ * (MRC-5); the port itself stays the same.
+ */
+async function liveRequest(fence?: RecordingFence): Promise<MatchRequest<ClaimDeps>> {
   // Cookies first: during `next build` they mark the route dynamic before any variable is read.
   const cookieStore = await cookies();
   const client = createSessionClient(readSupabaseEnv(), cookieStore);
@@ -48,7 +60,8 @@ async function liveRequest(): Promise<MatchRequest<LiveMatchDeps>> {
     deps: {
       team: createTeamStore(client),
       matches: createMatchStore(client),
-      events: createMatchEventStore(client),
+      events: createMatchEventStore(client, fence),
+      claims: createRecordingClaimStore(client),
       guests: createMatchGuestStore(client),
       squad: createSquadStore(client),
       newId: () => crypto.randomUUID(),
@@ -98,10 +111,36 @@ export async function matchReportFor(input: Parameters<typeof getMatchReport>[2]
   return getMatchReport(deps, viewer, input);
 }
 
-/** Appends one event of a live match and returns the fresh log. */
-export async function recordLiveEventAs(input: Parameters<typeof recordLiveEvent>[2]) {
+/** Appends one event of a live match and returns the fresh log; `fence` is the device's claim token, when it has one. */
+export async function recordLiveEventAs(input: Parameters<typeof recordLiveEvent>[2] & { readonly fence?: RecordingFence }) {
+  const { fence, ...event } = input;
+  const { viewer, deps } = await liveRequest(fence);
+  return recordLiveEvent(deps, viewer, event);
+}
+
+/** Uploads a batch of pending events (ES-1) through the fenced store: one outcome per event. */
+export async function pushEventsAs(input: Parameters<typeof pushEvents>[2] & { readonly fence?: RecordingFence }) {
+  const { fence, ...batch } = input;
+  const { viewer, deps } = await liveRequest(fence);
+  return pushEvents(deps, viewer, batch);
+}
+
+/** Opening /directo online: takes the recording claim of the match for this device (MRC-2). */
+export async function claimRecordingAs(input: Parameters<typeof claimRecording>[2]) {
   const { viewer, deps } = await liveRequest();
-  return recordLiveEvent(deps, viewer, input);
+  return claimRecording(deps, viewer, input);
+}
+
+/** A confirmed takeover of the claim (MRC-4). */
+export async function takeOverRecordingAs(input: Parameters<typeof takeOverRecording>[2]) {
+  const { viewer, deps } = await liveRequest();
+  return takeOverRecording(deps, viewer, input);
+}
+
+/** Gives the claim up once the match has ended and everything is uploaded (MRC-7). */
+export async function releaseRecordingAs(input: Parameters<typeof releaseRecording>[2]) {
+  const { viewer, deps } = await liveRequest();
+  return releaseRecording(deps, viewer, input);
 }
 
 /** Adds a guest to a match; only before kickoff (the use case enforces it). */

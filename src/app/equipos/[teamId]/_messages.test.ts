@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { errorForCode, failureCode, failureMessage, noticeForCode } from "@/app/equipos/[teamId]/_messages";
+import { errorForCode, failureCode, failureMessage, noticeForCode, pushReasonCode } from "@/app/equipos/[teamId]/_messages";
 import type { LiveFailure } from "@/application/match/live-ports";
 import type { TeamFailure } from "@/application/team/ports";
 
@@ -111,12 +111,36 @@ describe("live match messages (5.5)", () => {
       [{ kind: "match-started" }, "partido-iniciado", "El partido ya ha empezado: la convocatoria y los invitados no se pueden cambiar."],
       [{ kind: "event-not-allowed" }, "evento-no-permitido", "Esa acción no se puede registrar en el partido en directo."],
       [{ kind: "undo-not-allowed" }, "deshacer-no-permitido", "Ya no se puede deshacer el final de ese periodo."],
+      [{ kind: "claim-lost" }, "partido-reservado", "Otro dispositivo está registrando este partido."],
+      [{ kind: "match-not-over" }, "partido-no-terminado", "El partido todavía no ha terminado."],
     ];
     for (const [failure, code, text] of cases) {
       expect(failureCode(failure)).toBe(code);
       expect(errorForCode(code)).toBe(text);
       expect(failureMessage(failure)).toBe(text);
     }
+  });
+
+  it("gives every permanent push reason a closed code and Spanish text (ES-14)", () => {
+    const cases = [
+      ["invalid", "evento-rechazado"],
+      ["duplicate", "evento-rechazado"],
+      ["event-not-allowed", "evento-no-permitido"],
+      ["undo-not-allowed", "deshacer-no-permitido"],
+      ["match-started", "partido-iniciado"],
+      ["not-found", "no-encontrado"],
+      ["forbidden", "sin-permiso"],
+      ["claim-lost", "partido-reservado"],
+    ] as const;
+    for (const [reason, code] of cases) {
+      expect(pushReasonCode(reason)).toBe(code);
+      expect(errorForCode(code)).toEqual(expect.any(String));
+    }
+  });
+
+  it("words an invalid upload for the sync chip, not for a live save (the stall offers retry or discard)", () => {
+    expect(errorForCode(pushReasonCode("invalid"))).toBe("El servidor no acepta este evento. Reinténtalo o descártalo.");
+    expect(errorForCode("evento-invalido")).toBe("El evento no es válido. Recarga la pantalla e inténtalo de nuevo.");
   });
 
   it("keeps the team failures working for live callers", () => {

@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from "vitest";
 
 import { LiveStatus } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_components/LiveStatus";
 
-const base = { wakeLock: "active", failure: null, pending: 0, onRetry: vi.fn(), onDiscard: vi.fn() } as const;
+const base = { wakeLock: "active", failure: null, pending: 0, durable: true, onRetry: vi.fn(), onDiscard: vi.fn() } as const;
 
 describe("LiveStatus", () => {
   test("an active wake lock shows a discreet indicator and no hint", () => {
@@ -49,6 +49,25 @@ describe("LiveStatus", () => {
 
   test("no failure, no alert", () => {
     render(<LiveStatus {...base} />);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  test("a device that cannot save shows a permanent warning with no action to take (PD2)", () => {
+    render(<LiveStatus {...base} durable={false} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Este dispositivo no guarda el partido");
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  test("the warning does not replace a failed save: both show", () => {
+    render(<LiveStatus {...base} durable={false} failure={{ message: "No se ha podido guardar.", retryable: true }} pending={1} />);
+    expect(screen.getAllByRole("alert")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
+  });
+
+  test("a device that saves, or one still opening, shows no warning", () => {
+    const { rerender } = render(<LiveStatus {...base} durable />);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    rerender(<LiveStatus {...base} durable={null} />);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

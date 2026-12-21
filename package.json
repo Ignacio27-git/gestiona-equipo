@@ -21,11 +21,14 @@
     "db:status": "supabase status",
     "test:db": "supabase test db",
     "test:integration": "vitest run --config vitest.integration.config.ts",
-    "rfaf:spike": "tsx scripts/rfaf-spike.ts"
+    "rfaf:spike": "tsx scripts/rfaf-spike.ts",
+    "sw:build": "tsx scripts/build-sw-cli.ts",
+    "pwa:assets": "tsx scripts/pwa-assets/generate.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
+    "dexie": "^4.4.7",
     "jspdf": "4.2.1",
     "jspdf-autotable": "5.0.9",
     "next": "16.5.0",
@@ -44,8 +47,10 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.3.1",
+    "esbuild": "0.28.2",
     "eslint": "^10",
     "eslint-config-next": "16.5.0",
+    "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.0.1",
     "supabase": "3.5.0",
     "tailwindcss": "4.3.3",

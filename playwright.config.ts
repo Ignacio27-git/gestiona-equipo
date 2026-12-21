@@ -26,7 +26,9 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   reporter: "list",
-  use: { baseURL: target.baseURL, trace: "on-first-retry" },
+  // The production build registers a service worker; only tests/e2e/pwa-offline.spec.ts wants it, so every other spec
+  // runs without one (a worker would serve snapshots and hide what the page really does).
+  use: { baseURL: target.baseURL, trace: "on-first-retry", serviceWorkers: "block" },
   projects: [
     // The RFAF onboarding spec needs a server whose RFAF_CONTACT is blank, so only its own project runs it.
     {

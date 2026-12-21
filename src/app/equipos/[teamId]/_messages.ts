@@ -1,5 +1,6 @@
 import type { FieldError } from "@/domain/shared/field-error";
 import type { LiveFailure } from "@/application/match/live-ports";
+import type { PermanentReason } from "@/application/match/push-events";
 import {
   COMPETITION_MAX_LENGTH,
   FORMAT_BOUNDS,
@@ -51,6 +52,9 @@ const ERRORS = {
   "deshacer-no-permitido": "Ya no se puede deshacer el final de ese periodo.",
   "jugador-desconocido": "Ese jugador no está en la plantilla ni entre los invitados de este partido.",
   "evento-invalido": "El evento no es válido. Recarga la pantalla e inténtalo de nuevo.",
+  "evento-rechazado": "El servidor no acepta este evento. Reinténtalo o descártalo.",
+  "partido-reservado": "Otro dispositivo está registrando este partido.",
+  "partido-no-terminado": "El partido todavía no ha terminado.",
 } as const satisfies Record<string, string>;
 
 export type ErrorCode = keyof typeof ERRORS;
@@ -135,6 +139,32 @@ export function failureCode(failure: LiveFailure, subject: Subject = "team"): Er
       return "evento-no-permitido";
     case "undo-not-allowed":
       return "deshacer-no-permitido";
+    case "claim-lost":
+      return "partido-reservado";
+    case "match-not-over":
+      return "partido-no-terminado";
+  }
+}
+
+/** The code a permanent push rejection is shown with (ES-14): the same closed copy as the matching live failure. */
+export function pushReasonCode(reason: PermanentReason): ErrorCode {
+  switch (reason) {
+    case "invalid":
+    case "duplicate":
+      // The sync chip stalls on it with «Reintentar» and «Descartar este evento»: reloading would not help (ES-4).
+      return "evento-rechazado";
+    case "event-not-allowed":
+      return "evento-no-permitido";
+    case "undo-not-allowed":
+      return "deshacer-no-permitido";
+    case "match-started":
+      return "partido-iniciado";
+    case "not-found":
+      return "no-encontrado";
+    case "forbidden":
+      return "sin-permiso";
+    case "claim-lost":
+      return "partido-reservado";
   }
 }
 

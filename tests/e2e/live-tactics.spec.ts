@@ -3,6 +3,8 @@ import { devices, expect, test, type Browser, type Locator, type Page } from "@p
 import { FORMAT_PRESETS } from "../../src/domain/team";
 import { adminClient, ensureCoach, localEnv, type Account } from "./support/accounts";
 import { resolveE2eTarget } from "./support/e2e-target";
+import { waitForClaim } from "./support/claim";
+import { localEventRows } from "./support/local-store";
 
 // Needs the local Supabase stack (it creates its own team, matches and account); a deployed target skips it. Not
 // tagged @smoke: the smoke run has no database to write matches to.
@@ -72,11 +74,9 @@ test.describe.serial("a coach changes tactics during a live match", () => {
   let preMatchId = "";
   const playerIds = new Map<string, string>();
 
-  /** The console shows a new event before the store has it: wait until it is stored before a reload. */
+  /** The console shows a new event before the device has stored it: wait until it is in the browser's store before a reload (D-49). */
   const expectStored = (matchId: string, type: string) =>
-    expect
-      .poll(async () => (await adminClient(localEnv()).from("match_events").select("event_id").eq("match_id", matchId).eq("event->>type", type)).data?.length ?? 0)
-      .toBeGreaterThan(0);
+    expect.poll(async () => (await localEventRows(page, matchId)).filter((row) => row.event.type === type).length).toBeGreaterThan(0);
 
   const matchUrl = (matchId: string) => `/equipos/${teamId}/partidos/${matchId}/directo`;
 
@@ -179,6 +179,7 @@ test.describe.serial("a coach changes tactics during a live match", () => {
 
   test("the paused console shows the stored layout on the pitch (S28)", async () => {
     await page.goto(matchUrl(pausedMatchId));
+    await waitForClaim(page);
     await expect(page.getByRole("button", { name: "Reanudar el reloj" })).toBeVisible();
     await expect(formationSelect(page)).toHaveValue(FORMATION_ID);
     for (const [name, slot] of Object.entries(SLOT_OF)) await expect(slotOn(page, slot)).toContainText(name);
@@ -289,6 +290,7 @@ test.describe.serial("a coach changes tactics during a live match", () => {
 
   test("a reload rebuilds the same layout from the stored events (S24)", async () => {
     await page.reload();
+    await waitForClaim(page);
     await expect(page.getByRole("button", { name: "Reanudar el reloj" })).toBeVisible();
     await expect(formationSelect(page)).toHaveValue(FORMATION_ID);
     await expect(slotOn(page, "def-1")).toContainText("Diego");
@@ -299,6 +301,7 @@ test.describe.serial("a coach changes tactics during a live match", () => {
 
   test("a free slot takes a player by tap and by drag, and records at once (S38, S39)", async () => {
     await page.goto(matchUrl(freeMatchId));
+    await waitForClaim(page);
     await expect(page.getByRole("button", { name: "Reanudar el reloj" })).toBeVisible();
     await expect(freeSlots(page)).toHaveCount(1);
     await expect(page.locator('[data-free-slot="fwd-1"]')).toBeVisible();
@@ -333,6 +336,7 @@ test.describe.serial("a coach changes tactics during a live match", () => {
 
   test("before kickoff a substitution edits the starters with no false warning, and magnets show 0' (S14, S15, S30, S40, S41)", async () => {
     await page.goto(matchUrl(preMatchId));
+    await waitForClaim(page);
     await expect(page.getByRole("button", { name: "Empezar partido" })).toBeVisible();
     for (const [name, slot] of Object.entries(SLOT_OF)) {
       await expect(slotOn(page, slot)).toContainText(name);
@@ -362,6 +366,7 @@ test.describe.serial("a coach changes tactics during a live match", () => {
 
   test("the pre-kickoff substitution survives a reload and the match then starts with the edited starters (S30)", async () => {
     await page.reload();
+    await waitForClaim(page);
     await expect(page.getByRole("button", { name: "Empezar partido" })).toBeVisible();
     await expect(slotOn(page, "def-1")).toContainText("Hugo");
     await expect(benchMagnet(page, "Mario")).toHaveCount(1);

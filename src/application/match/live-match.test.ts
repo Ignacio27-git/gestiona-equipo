@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import type { Match } from "@/domain/match";
 import { COACH, liveSetup } from "@/infrastructure/memory/match-fixture";
 
-import { loadLiveMatch, recordLiveEvent } from "./live-match";
+import type { MatchEventStore } from "./event-store";
+import { loadLiveMatch, recordLiveEvent, recordLiveEventDetailed } from "./live-match";
+import { RecordingClaimLostError } from "./recording-claim";
 import { saveMatch } from "./save-match";
 
 type Setup = Awaited<ReturnType<typeof liveSetup>>;
@@ -365,5 +367,63 @@ describe("loadLiveMatch", () => {
     for (const matchId of [archived.id, "nope"]) {
       expect(await loadLiveMatch(s.deps, COACH, { teamId: s.teamId, matchId })).toEqual({ ok: false, error: { kind: "not-found" } });
     }
+  });
+});
+
+describe("recordLiveEvent with a fenced store (MRC-5)", () => {
+  /** The same setup with an event store that refuses every append like the server does after a takeover. */
+  function refusing(s: Setup): Setup["deps"] {
+    const events: MatchEventStore = {
+      list: (matchId) => s.events.list(matchId),
+      async append() {
+        throw new RecordingClaimLostError();
+      },
+    };
+    return { ...s.deps, events };
+  }
+
+  it("answers claim-lost when the store refuses the claim token, and stores nothing", async () => {
+    const { s, match } = await withPlayers("a", "b");
+
+    const result = await recordLiveEvent(refusing(s), COACH, { teamId: s.teamId, matchId: match.id, event: lineup });
+
+    expect(result).toEqual({ ok: false, error: { kind: "claim-lost" } });
+    expect(await s.events.list(match.id)).toEqual([]);
+  });
+
+  it("still answers a replay of a stored event with success: the replay lookup comes before the fence", async () => {
+    const { s, match } = await withPlayers("a", "b");
+    await record(s, match, lineup);
+
+    const result = await recordLiveEvent(refusing(s), COACH, { teamId: s.teamId, matchId: match.id, event: lineup });
+
+    expect(result).toEqual({ ok: true, value: { log: [{ ...lineup, sequence: 1 }] } });
+  });
+
+  it("keeps any other storage failure as unavailable", async () => {
+    const { s, match } = await withPlayers("a", "b");
+    const broken: MatchEventStore = {
+      list: (matchId) => s.events.list(matchId),
+      async append() {
+        throw new Error("secret detail");
+      },
+    };
+
+    const result = await recordLiveEvent({ ...s.deps, events: broken }, COACH, { teamId: s.teamId, matchId: match.id, event: lineup });
+
+    expect(result).toEqual({ ok: false, error: { kind: "unavailable" } });
+  });
+});
+
+describe("recordLiveEventDetailed", () => {
+  it("tells a stored event from an already present one", async () => {
+    const { s, match } = await withPlayers("a", "b");
+    const input = { teamId: s.teamId, matchId: match.id, event: lineup };
+
+    const first = await recordLiveEventDetailed(s.deps, COACH, input);
+    const retry = await recordLiveEventDetailed(s.deps, COACH, input);
+
+    expect(first).toMatchObject({ ok: true, value: { replayed: false, log: [{ id: "l1", sequence: 1 }] } });
+    expect(retry).toMatchObject({ ok: true, value: { replayed: true, log: [{ id: "l1", sequence: 1 }] } });
   });
 });

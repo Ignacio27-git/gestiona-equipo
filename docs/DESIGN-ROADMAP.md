@@ -438,6 +438,47 @@ Defectos encontrados y corregidos (`fix(admin)`):
 
 ---
 
+## Interfaz del paso 4.1 · Iconos, imágenes de arranque y zona segura
+
+Cambio SDD `pwa` (un PR de fase con `size:exception`). Decisión: D-48. Aquí solo se anota lo visual.
+
+- **Marca provisional.** `scripts/pwa-assets/mark.svg`: un campo vertical verde (`--felt`) con líneas blancas, áreas y círculo central, y un imán rojo (`--magnet`) en el centro, sobre `#0d1626` (`--board` oscuro). Sin texto, para no depender de tipografías. Es provisional hasta que el club tenga escudo.
+- **Iconos.** `public/icons/`: 192 y 512 (la marca al 68 % del lado), maskable 512 (al 56 %: la diagonal queda dentro del círculo del 80 %, comprobado con una máscara circular), apple-touch 180 y `public/favicon.ico` (32 y 48 px, PNG dentro de ICO). Todos con el fondo a sangre; el sistema aplica sus esquinas.
+- **Imágenes de arranque.** 24 PNG en `public/splash/` (12 iPhone, vertical y horizontal), marca centrada al 30 % del lado corto sobre `#0d1626`. Nombres estables `<ancho>x<alto>-<orientación>.png`.
+- **Página sin conexión.** `public/offline.html`, autocontenida, paleta oscura de Estadio, «Sin conexión» más «Reintentar» (objetivo táctil de 56 px) y márgenes de zona segura.
+- **Zona segura.** El `body` se rellena con los cuatro `env(safe-area-inset-*)` (con `viewport-fit=cover` y barra de estado translúcida). El muestrario ya no duplica los márgenes verticales y su contenedor usa `flex-1`; fuera de la zona segura se ve el fondo del sistema, no el del tema forzado del muestrario.
+- **Aviso de versión.** Barra fija inferior con sus propios márgenes de zona segura.
+- **Revisión.** Iconos, máscara circular y una imagen de arranque revisados como imagen con las skills `impeccable` y `mobile-native`; datos ficticios. Falta la comprobación en un iPhone real (imagen de arranque, notch, vertical y horizontal).
+
+## Interfaz del paso 4.3 · Sincronización
+
+Consola `/directo`, `/entrar`, cierre de sesión, alineación e informe (cambio SDD `event-sync`, un PR de fase con `size:exception`). Decisión: D-50 (con PD-8). Aquí solo se anota lo visual.
+
+**Sin componentes nuevos en `src/app/_components/`.** Reutiliza `ActionButton` y `LinkButton`. Todos los avisos siguen el patrón de aviso ya existente (`border-l-4` sobre `bg-board-2`, `px-3 py-2`, texto `type-body`): borde `border-magnet` cuando algo impide registrar o pide una decisión, y `border-line-strong` cuando solo informa. Usan los tokens de la consola de D.2 y D.3, sin tokens nuevos.
+
+- **Puerta de reserva (`ClaimGate`).** Encima del registro, sin tapar el marcador, los minutos ni el informe, que siguen a la vista en todos los estados. «Reservando el partido en este dispositivo…» (`role="status"`, borde `line-strong`). Solo lectura (`role="alert"`, borde `magnet`): «Conéctate una vez para reservar este partido en este dispositivo» o el motivo del rechazo, con «Reintentar» (`ActionButton` con contorno) y la nota de sin conexión debajo. Reservado por otro dispositivo (`role="alert"`, borde `magnet`): «Otro dispositivo está registrando este partido.» con «Tomar el relevo», que se oculta mientras el diálogo está abierto y se sustituye por una línea de sin conexión cuando no hay red. Liberado (`role="status"`, borde `line-strong`): «El partido ha terminado y todo está subido.» solo sin pendientes; si queda algo, «El partido ha terminado. Queda 1 evento por subir.» o «Quedan N eventos por subir.», y debajo «Volver a abrir para corregir». Los controles de registro se desactivan en todos estos estados.
+- **Diálogo de relevo (`TakeoverDialog`).** Sección en línea (no modal) con borde `magnet`: título «Tomar el relevo del partido», la hora de la última subida del otro dispositivo (o que no ha subido nada desde que reservó), qué pasa con lo que no subió y «Sí, tomar el relevo» (principal) y «Cancelar». El foco pasa al título al abrirse. Si la época cambió mientras estaba abierto, una línea en negrita lo dice y muestra los datos nuevos; un error va en `role="alert"`.
+- **Chip de sincronización (`SyncChip`).** Texto, nunca solo color, en `type-label`: «Sincronizado», «N eventos sin subir», «Sin conexión · N eventos sin subir». Sesión caducada: una línea y «Entrar de nuevo» (`LinkButton`). Error al subir (borde `magnet`): «Error al subir», «El servidor no acepta este evento. Reinténtalo o descártalo.», «Reintentar» (principal) y «Descartar este evento», con una confirmación en el mismo bloque. Reserva perdida: «Error: otro dispositivo lleva el partido», sin botones.
+- **Panel de huérfanos (`OrphanedEvents`).** Región «Eventos no subidos (N)» con borde `line-strong`, una frase que explica por qué no se suben y la lista de eventos en solo lectura; no entran en el marcador ni en los minutos.
+- **Avisos de `/entrar` (`PurgeOnMount`).** Uno o dos avisos `role="status"` con borde `line-strong`, mostrados antes de borrar: lo que se conserva («Este dispositivo guarda 1 evento sin subir; se subirá…» / «N eventos… se subirán…») y lo que se borra («Se elimina de este dispositivo 1 evento que no se subió…» / «Se eliminan … N eventos que no se subieron…»).
+- **Aviso al cerrar sesión (`LogoutButton`).** Con eventos sin subir, `role="alertdialog"` con borde `magnet` y el título «Hay eventos sin subir», que recibe el foco: cuántos eventos guarda el dispositivo, cuántos huérfanos se eliminarán al llegar a la entrada, «Salir no borra nada por sí mismo» y «Salir de todos modos» (principal) o «Cancelar».
+- **Aviso de subida pendiente (`PendingUploadNotice`).** En alineación e informe, borde `magnet`: «Este dispositivo guarda N eventos de este partido sin subir: lo que ves aquí es lo que ya está en el servidor.» y «Se subirá» o «Se subirán» según la cifra. Vuelve a mirar al hacerse visible la página.
+- **Reglas aplicadas.** Estado con texto y no solo con el color; singular y plural correctos en todas las cifras; objetivos de al menos 44 px; una sola acción principal por bloque.
+
+**Comprobaciones automáticas.** Pruebas de componente de los siete elementos, de la puerta de reserva (incluido volver a leer la reserva local con el foco o al hacerse visible la pestaña) y de la consola, y los e2e `pwa-offline` y `live-match`.
+
+**Revisión visual con el MCP de Playwright (regla 14): hecha el 2026-12-21**, después del cierre del paso. Ocho estados (solo lectura con «Reintentar»; reservado por otro dispositivo con el diálogo; «Volver a abrir para corregir»; panel de huérfanos; chip de sincronización; avisos de `/entrar`; aviso al cerrar sesión; aviso de subida pendiente) a 360 y 414 px, en tema claro y oscuro. Maquetación, objetivos de 44 px y contraste AA correctos.
+
+Defectos encontrados y corregidos (`fix(directo)`, `fix(sync)`, `fix(pwa)`):
+
+1. Con el mismo partido terminado abierto en dos pestañas, la que seguía abierta no veía la liberación hecha por la otra y aceptaba una corrección: ahora vuelve a leer su reserva local con el foco y al hacerse visible, y el aviso de liberado ya no dice «todo está subido» si queda algo pendiente.
+2. «Tomar el relevo» seguía en el aviso con el diálogo abierto: ahora se oculta.
+3. El error al subir usaba el mensaje genérico «El evento no es válido. Recarga la pantalla…», que no encaja con «Reintentar» y «Descartar este evento»: ahora es «El servidor no acepta este evento. Reinténtalo o descártalo.».
+4. El aviso de huérfanos de `/entrar` decía «Se eliminan … 1 evento»: ahora va en singular.
+5. El aviso de subida pendiente decía «Se subirán» con un evento: ahora «Se subirá».
+
+---
+
 # Registro de desviaciones
 
 | Fecha | Paso | Qué cambió | Por qué |
@@ -492,3 +533,6 @@ Defectos encontrados y corregidos (`fix(admin)`):
 | 2026-12-17 | 3.2 | La revisión visual con el MCP de Playwright de la sección de importación la hizo el orquestador, porque el agente de implementación no tenía el MCP. Cubre 390 px en tema oscuro y claro, con los estados en reposo, confirmación, enlace no válido, error y cancelar, y no encontró defectos que bloqueen. También vio que al cancelar seguía visible el error anterior, ya corregido. El resumen de éxito requiere una importación real y se revisa a mano al cerrar la Fase 3. El tamaño del PR (`size:exception`) se anota en `docs/ROADMAP.md`. | Regla 14: lo visual se comprueba con el MCP de Playwright; la importación real exige consultar `rfaf.es`. |
 | 2026-12-18 | 3.3 | La revisión visual con el MCP de Playwright de la sección «Actualizar desde la RFAF» no se hizo: el MCP no conectó (`CONNECT_TIMEOUT`). La interfaz solo tiene comprobación automática (componente y e2e sin red) y queda para la revisión manual del cierre de la Fase 3. | Herramienta no disponible; no se simula. |
 | 2026-12-18 | 3.3 | La revisión visual se hizo después con el MCP de Playwright (390 y 1440 px, claro y oscuro, más 360 px) y encontró cinco defectos, ya corregidos: foco perdido tras cada consulta, resultado sin acción («Volver a actualizar»), «Cancelar» sin cambios (ahora «Volver»), «Se añadirán» sin separar jugadores y partidos (ahora con subgrupos y cifras) y la línea de explicación de los añadidos, que el diseño prometía y no existía. Los grupos «Se vincularán» y «Avisos» no se vieron y las capturas de la vista previa no se guardan. | Los grupos sin comprobar exigían nombres reales de menores y las capturas los mostrarían (D-17); como mucho una vista previa y una confirmación reales (D-06). |
+| 2026-12-18 | 4.1 | La revisión visual se hizo con Chromium de Playwright y lectura de las imágenes generadas, no con el MCP de Playwright (no disponible para el agente de implementación). Los márgenes de zona segura no son emulables en escritorio: queda la prueba manual en dispositivo. | Herramienta no disponible; el orquestador puede repetir el pase visual. |
+| 2026-12-18 | 4.1 | El muestrario pasa de `min-h-dvh` a `flex-1` para no desbordar con el `body` ya relleno de las zonas seguras. | Evita un doble desplazamiento; sin cambio visible. |
+| 2026-12-21 | 4.3 | Componentes de pantalla nuevos fuera de la lista de D.2: `ClaimGate`, `TakeoverDialog`, `SyncChip` y `OrphanedEvents` en la consola, más `PurgeOnMount` (avisos), `LogoutButton` (aviso) y `PendingUploadNotice`. El diálogo de relevo es una sección en línea, no un modal. La revisión con el MCP de Playwright se hizo después del cierre y corrigió cinco defectos (sección del paso 4.3). | Los pedía la sincronización (D-50). Reutilizan el patrón de aviso existente (`border-l-4` sobre `bg-board-2`) y los tokens de la consola, sin tokens nuevos; en línea, el diálogo no tapa el marcador ni los minutos. |

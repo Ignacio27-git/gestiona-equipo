@@ -75,6 +75,7 @@ Los tests unitarios viven junto al código (`*.test.ts(x)`). En el paso 0.2 solo
 | `src/application/access/` | Además de lo anterior, `@/application/importer` (paso 3.1: el importador depende de `access`, nunca al revés) |
 | `src/infrastructure/` | `react`, `react-dom`, `@/app`, rutas con `../` (`next/*` se permite: los adaptadores de servidor usarán `next/headers`); `jspdf` y `jspdf-autotable` fuera de `pdf/`, y dentro de `pdf/` solo como `import type` |
 | `src/app/` y `src/proxy.ts` | `@/infrastructure` salvo la entrada pública `@/infrastructure/pdf` (paso 1.10), `jspdf` y `jspdf-autotable`, rutas con `../`; de `@/domain` solo `import type` (usan `@/composition`) |
+| `src/app/_local-store/` | Como `src/app/`, y además la entrada `@/infrastructure/local-store` solo como `import type` (paso 4.2, D-49); `dexie` y el resto de adaptadores, nunca |
 | `src/composition/` | `react`, `react-dom`, SDK de almacenamiento, `@/app`, rutas con `../` |
 
 Excepción acotada: los tests de `src/application/**` (`*.test.ts`) pueden importar `@/infrastructure/memory` para probar los casos de uso con el adaptador en memoria; cualquier otro adaptador sigue prohibido, y el código de aplicación que no es un test nunca importa infraestructura. `tests/architecture/layer-boundaries.test.ts` cubre estos casos.
@@ -82,6 +83,8 @@ Excepción acotada: los tests de `src/application/**` (`*.test.ts`) pueden impor
 `src/app/` no puede importar `@/infrastructure` (salvo la excepción del informe PDF, más abajo): los adaptadores se ensamblan en la raíz de composición, `src/composition/` (D-23). Solo la importan `src/app/` y `src/proxy.ts`; dominio, aplicación e infraestructura la tienen prohibida. Además, ESLint prohíbe `getSession()` en todo `src/` (en el servidor no es de fiar: se usa `getClaims()` o `getUser()`), y una prueba de arquitectura vigila que ningún código use variables `NEXT_PUBLIC_SUPABASE*` y que la aplicación no importe `@supabase`.
 
 **Excepción del informe PDF (paso 1.10, D-40).** El informe se genera en el navegador, donde no llega la composición (es solo de servidor), así que `src/app/` puede importar `@/infrastructure/pdf`, y únicamente esa entrada pública: una expresión regular `^@/infrastructure(?!/pdf$)` sigue prohibiendo cualquier otro adaptador y los archivos internos (`@/infrastructure/pdf/render-minutes-report`). `jspdf` y `jspdf-autotable` están prohibidos en todo `src/` salvo dentro de `src/infrastructure/pdf/`, y allí solo como `import type`: `no-restricted-imports` no mira `import()`, así que obligar a que el código de la librería entre únicamente por importación dinámica es lo que la mantiene fuera del paquete inicial. Dominio y aplicación siguen sin poder importar `@/infrastructure/pdf`. Las pruebas de `tests/architecture/layer-boundaries.test.ts` cubren los casos permitidos y prohibidos.
+
+**Excepción del almacén local (paso 4.2, D-49).** `src/app/_local-store/` es la única carpeta de `src/app/` que nombra el adaptador de IndexedDB, y solo su entrada pública `@/infrastructure/local-store`: como tipo (`import type`) o con `import()`. Una importación de valor está prohibida (mensaje: cárgalo con `import()`), igual que sus archivos internos, `dexie`, cualquier otro adaptador y la librería del PDF; del dominio, solo tipos. Como `no-restricted-imports` no mira `import()`, `tests/architecture/local-store-boundaries.test.ts` escanea `src/` y exige que ningún archivo fuera de esa carpeta y del propio adaptador contenga el nombre del adaptador. ESLint informa del primer patrón que coincide, así que la entrada exacta va antes que la expresión que prohíbe el resto.
 
 ## Equipo y formato de partido (paso 1.1)
 
@@ -232,6 +235,7 @@ Decisión: D-38. El motor es el del paso 1.3; el partido es una secuencia de eve
 **Flujo de un evento.**
 
     toque -> evento { id, at } -> useLiveLog (muestra el registro + evento)
+      [hasta el paso 4.2; desde entonces la consola registra en local, ver «Almacén local de eventos»]
       -> recordLiveEventAction (directo/actions.ts, una acción por evento)
       -> @/composition recordLiveEventAs
       -> recordLiveEvent: miembro, partido activo, formato (parse-event), reintento idempotente,
@@ -247,7 +251,7 @@ Decisión: D-38. El motor es el del paso 1.3; el partido es una secuencia de eve
       -> barra de confirmación -> late-substitution | goal-scored con minuto manual
     «Anular» / «Recuperar» -> void de CorrectionList (destino: el evento, o la anulación activa)
 
-`buildLiveView` añade `corrections` (`CorrectionEntry[]`: `eventId`, tipo, jugadores, minuto, `voided` y `voidTargetId`), `canCorrect` y `LiveRosterEntry.guest`. `previewEvent` (`directo/_lib/substitution-preview.ts`) generaliza la vista previa de los avisos a cambios en vivo, cambios olvidados y goles. Las correcciones solo se hacen en línea, como el resto de la consola (D-38).
+`buildLiveView` añade `corrections` (`CorrectionEntry[]`: `eventId`, tipo, jugadores, minuto, `voided` y `voidTargetId`), `canCorrect` y `LiveRosterEntry.guest`. `previewEvent` (`directo/_lib/substitution-preview.ts`) generaliza la vista previa de los avisos a cambios en vivo, cambios olvidados y goles. Hasta el paso 4.2 las correcciones solo se hacían en línea, como el resto de la consola (D-38); desde el 4.2 se guardan en el dispositivo como cualquier otro evento (D-49).
 
 **Datos (migración `20261213090000_live_match.sql`, aditiva; RLS activa).** `match_events` (`match_id`, `team_id`, `event_id`, `sequence`, `at`, `event jsonb`, `recorded_at`; clave `(match_id, event_id)`, `unique (match_id, sequence)`, clave foránea `(team_id, match_id)` y comprobación `event->>'id' = event_id`) y `match_guests` (`id`, `team_id`, `match_id`, `name`, `shirt_number`). Ambas con permisos `select` e `insert` y políticas para `app_rls.is_club_admin() or app_rls.is_team_member(team_id)`; nadie tiene `UPDATE` ni `DELETE`, y un disparador rechaza la edición y el borrado directo de `match_events`. `append_match_event(p_match_id, p_event)` es `security invoker`: bloquea el partido, asigna el siguiente `sequence` e inserta con `on conflict do nothing`, devolviendo la fila existente si el id ya estaba. El guardián de RLS (`rls-guard`) cubre las dos tablas.
 
@@ -289,12 +293,57 @@ Decisión: D-40 (y D-14 enmendada: el informe lleva el resultado, no los goleado
 
 **Sin conexión.** El fragmento de la librería se pide al generar el informe; guardarlo en caché para uso sin red es del paso 4.1.
 
-## Sin conexión y sincronización (planificado)
+## PWA y service worker (paso 4.1, D-48)
 
-1. Los eventos se escriben primero en IndexedDB; el partido nunca espera a la red (D-12).
-2. Al volver la conexión, una cola idempotente sube los eventos pendientes a Supabase.
-3. Un único dispositivo registra cada partido, así que no hay fusiones.
-4. Hasta la Fase 4 (sin conexión y PWA), el puerto del almacén de eventos usa directamente Supabase y el partido en vivo necesita conexión; la Fase 4 solo cambia el adaptador.
+- **Capas.** `src/application/pwa`: política pura (clasificar peticiones, cacheabilidad, LRU, extracción de recursos, mensajes, calentamiento, nombres de caché), sin DOM ni globales del worker. `src/infrastructure/pwa`: el adaptador del worker con dependencias inyectadas (cachés, red, reloj, temporizadores); solo puede importar `@/application/pwa` y su carpeta (ESLint). `scripts/build-sw.ts` lo empaqueta con esbuild en `public/sw.js`, que se versiona y se comprueba con una prueba de desviación. `src/app/_pwa`: registro (solo en producción), aviso de versión, purga al montar `/entrar` y calentamiento; es el único sitio que llama a `serviceWorker.register`.
+- **Flujo.** Al abrir un partido con red, la página manda `ge:warm`; el worker descarga `/directo` y `/alineacion` (`redirect: manual`), los guarda y extrae sus fragmentos estáticos. Las navegaciones van red primero (3 s) con copia y `/offline.html` como respaldo; `/entrar` y `ge:purge` vacían la caché de páginas. Las respuestas servidas desde el worker llevan `x-ge-source` (`cache` u `offline`).
+- **Activos.** Iconos e imágenes de arranque se generan con `pnpm pwa:assets` (`scripts/pwa-assets`, Chromium de Playwright) a partir de `mark.svg`; los PNG se versionan. La lista de dispositivos vive en `src/app/_pwa/splash-screens.ts`.
+- **Zona segura.** El `body` suma los cuatro `env(safe-area-inset-*)`; los elementos fijos (aviso de versión) añaden los suyos.
+
+## Almacén local de eventos (paso 4.2, D-49)
+
+- **Puerto.** `LocalEventLog` (`src/application/match/local-log.ts`) amplía `MatchEventStore` con `adopt(matchId, plan)`: ejecuta el plan sobre las filas locales (`LocalRecord`: el evento con su secuencia más `syncState`) y guarda lo que devuelve, con las secuencias del servidor y como `synced`, en una sola transacción. `planSeed` es la política pura de siembra (registro local vacío: todo lo del servidor; solo filas `synced`: lo posterior a la última secuencia local; alguna `pending`: nada). `recordOfflineEvent` valida en el cliente: `parseMatchEvent`, reintento idempotente, `checkAllowed` y `checkAppend`. `createVolatileLocalEventLog` es la implementación en memoria (respaldo si no hay IndexedDB y doble de pruebas). La suite `describeLocalEventLogContract` se suma a `describeEventStoreContract`.
+- **Adaptador.** `src/infrastructure/local-store` (`createIndexedDbEventLog({ indexedDB, IDBKeyRange, name? })`, Dexie 4.4): base `ge-local`, almacén `events` con clave `[matchId+eventId]`, índice único `&[matchId+sequence]` e índice `syncState`; fila `{ matchId, eventId, sequence, syncState, syncedAt?, event }`. Cada añadido lee, comprueba el duplicado y calcula la secuencia (última más uno) dentro de una misma transacción de lectura y escritura. Las pruebas usan `fake-indexeddb` con `// @vitest-environment node`.
+- **Composición.** `src/app/_local-store/local-event-log.ts` abre el registro una vez por página (`openLocalEventLog` devuelve `{ log, durable }`) y precarga el fragmento (`preloadLocalStore`). Dexie se carga con `import()` memoizado y solo en efectos; sin `indexedDB` (servidor) no se toca nada. Si IndexedDB falta o no abre, devuelve el registro en memoria con `durable: false` y la consola muestra un aviso permanente.
+- **Flujo de un evento (desde el 4.2).**
+
+        toque -> evento { id, at } -> useLiveLog (muestra el registro + la cola)
+          -> recordOfflineEvent(registro local, formato congelado) -> LocalEventLog.append -> list -> { log }
+        montaje -> openLocalEventLog -> adopt(planSeed(local, initialLog)) -> registro local
+        useNow -> buildLiveView(registro, formato, plantilla + invitados, now) -> LiveConsole
+
+  Un toque antes de que el registro esté listo espera en la cola y se ve de inmediato. Un evento rechazado no se guarda y ofrece «Descartar»; un fallo de escritura ofrece «Reintentar» (seguro por la idempotencia por id). La Server Action `recordLiveEventAction` queda para `LineupEditor`; la consola ya no la llama.
+- **Huecos del 4.2, cerrados en el 4.3 (D-50).** Los lectores del servidor, la purga y la reasignación de secuencias tienen ya su regla (sección siguiente). Siguen vigentes: se supone una sola pestaña y la alineación y los invitados son en línea.
+- **Pruebas.** Contratos sobre IndexedDB (`fake-indexeddb`), memoria y registro volátil; `planSeed`, `recordOfflineEvent`, el hook `useLiveLog`, `LiveConsole` y `OfflineWarmup`; `tests/architecture/local-store-boundaries.test.ts`; e2e `pwa-offline.spec.ts` (partido completo sin conexión y recarga) y lectura del almacén del navegador (`tests/e2e/support/local-store.ts`) en las demás pruebas de la consola.
+
+## Reserva del partido y sincronización de eventos (paso 4.3, D-50)
+
+- **Servidor (migración `20261221090000_match_recording_claim.sql`).** Cinco columnas en `matches` (`recording_device_id`, `recording_user_id`, `recording_epoch`, `recording_claimed_at`, `recording_synced_at`) con concesión de columnas a `authenticated`; el disparador `app_private.guard_recording_claim` impone las reglas de la época (no retrocede, cambia de titular solo sumando uno, titular y usuario van juntos, el usuario es `auth.uid()`). Funciones `claim_match_recording`, `take_over_match_recording` y `release_match_recording`, y `append_match_event` de cuatro argumentos (la de dos se elimina): busca primero el id (reintento idempotente), comprueba después la reserva dentro del bloqueo de fila y solo entonces inserta y marca `recording_synced_at`. Una época antigua, o un append sin token en un partido reservado, es `GE409`; todas las funciones se conceden solo a `authenticated`.
+- **Aplicación (`src/application/match`).** `recording-claim.ts` (puerto `RecordingClaimStore`, `RecordingClaimLostError`, casos de uso de reserva, relevo y liberación, y `applyClaimResponse`, que aplica una respuesta de reserva al `ClaimLedger` local y orphana las filas de una época perdida, salvo si la época concedida es exactamente la siguiente: eso solo ocurre cuando este dispositivo reserva de nuevo tras su propia liberación, PD-8); `push-events.ts` (`pushEvents` por lotes de 50 y `classifyOutcome`: rechazo permanente, transitorio o reserva perdida); `sync-pending-events.ts` (un ciclo de subida: lote, `markSynced` con adopción del registro devuelto y repetición hasta vaciar; nunca libera la reserva); `release-on-leave.ts` (`planLeaveRelease`: devuelve el token a liberar solo si la reserva local es propia, el partido ha terminado y no hay filas pendientes; `settleLeaveRelease`: aplica la respuesta del servidor a la reserva local); `sync-engine.ts` (bomba serie sin dependencias de React, con temporizadores inyectados: espera de 2, 4, 8… hasta 60 s; solo `online` la salta); `discard-rejected-event.ts`. `LiveFailure` gana `claim-lost` y `match-not-over`.
+- **Adaptadores.** `src/infrastructure/supabase/match-event-store.ts` (`createMatchEventStore(client, fence?)`: el token va en el almacén de la petición y `GE409` se convierte en `RecordingClaimLostError`) y `recording-claim-store.ts` (pasa el JSON de la reserva, en snake_case, al modelo en kebab-case). `src/composition/match.ts` ensambla por petición el almacén con token, la reserva, el relevo, la liberación y la subida. Acciones de servidor en `directo/actions.ts`: `pushEventsAction`, `claimRecordingAction`, `takeOverRecordingAction` y `releaseRecordingAction` (esta última la usa también el Route Handler `directo/release/route.ts`, que es lo que llama la consola al salir); ninguna redirige, y los rechazos llevan código, mensaje en español y si es reintentable.
+- **Dispositivo.** `LocalEventLog` suma `ClaimLedger` (reserva local: `held`, `lost` o `released`, con la época), `DeviceStore` (identificador estable del dispositivo, creado en una sola transacción), `markSynced` (marca como sincronizadas las filas confirmadas, renumera las pendientes detrás de la última secuencia del servidor y adopta lo que el servidor tiene y el dispositivo no; una colisión de secuencias es un valor de error), `discardRejected` (solo la cabeza rechazada y nunca subida), `orphanPending` y `listOrphans`, y las operaciones de purga `purgeSettledMatches` y `purgeMatchesWithoutPending`. Dexie 4.4 versión 2, aditiva: `device`, `claims` y `orphans` (clave `[matchId+eventId]`, índice `matchId`); la versión 1 no se toca. Los planificadores puros `planMarkSynced` y `planDiscard` (`local-log.ts`) los comparten el adaptador de IndexedDB y el registro volátil, y la suite de contrato `local-log.contract.ts` corre sobre ambos.
+- **Consola (`directo/_lib` y `_components`).** `useRecordingSession` compone `useLiveLog` (que adopta un `initialLog` posterior con la misma regla de siembra), `useEventSync` (el motor, con el estado `idle`, `pushing`, `offline`, `backoff`, `session-expired`, `stalled` y `claim-lost`) y `useClaimGate` (estados `opening`, `claiming`, `held`, `read-only`, `held-by-other` y `released`; la reserva local decide primero y la red solo la confirma). La raíz de la consola lleva `data-claim=<estado>` como gancho de pruebas y e2e. `ClaimGate`, `TakeoverDialog` (en el flujo, sin modal), `SyncChip` y `OrphanedEvents` son presentación pura. `useLeaveRelease` mantiene en una referencia, al día, el resultado de `planLeaveRelease` (se recalcula cuando cambian el registro, la cola o la puerta; se anula al instante al registrar) y solo la lee al salir: al desmontar y en `pagehide`, sin esperar nada; el transporte (`leave-release-transport.ts`) llama al Route Handler `directo/release/route.ts` con `navigator.sendBeacon` en `pagehide` y `fetch` con `keepalive` al desmontar, y nunca bloquea la navegación (R4.17). Si la liberación no llega, la reserva sigue en el dispositivo hasta que vuelva a abrir y salir, o hasta un relevo (D-50, PD-8). Registrar nunca reserva (solo abrir, «Reintentar», «Volver a abrir para corregir», que solo aparece si la consola observa que su reserva se liberó, y un relevo confirmado); si el dispositivo no tiene la reserva, el evento ni se escribe.
+- **Flujo.**
+
+        abrir /directo con red -> claimRecordingAction -> applyClaimResponse -> held | held-by-other
+          held -> router.refresh() -> nuevo initialLog -> planSeed -> registro local (adopción del servidor)
+        toque -> evento -> registro local (pendiente) -> notifyRecorded (sin esperar)
+          -> sync-engine -> pushEventsAction(lote <= 50, token) -> por evento: recordLiveEvent (sesión, validación, idempotencia)
+          -> append_match_event(dispositivo, época) -> markSynced (secuencias del servidor, registro adoptado)
+          -> consola abierta: la reserva se conserva, también en un partido terminado (varias correcciones seguidas)
+        salir de la consola (desmontar o pagehide) con partido terminado y sin pendientes
+          -> POST .../directo/release (sendBeacon en pagehide, fetch keepalive al desmontar) -> release_match_recording -> reserva local released
+        otro dispositivo toma el relevo -> el siguiente envío da GE409 -> orphanPending -> huérfanos + error sin Reintentar
+
+- **Purga y avisos.** `SettledMatchesPurge` (consola) borra los eventos de los partidos terminados y sin pendientes salvo el abierto; `PurgeOnMount` (`/entrar`) calcula el plan antes (`planSignInPurge`), muestra los avisos de pendientes y huérfanos y borra después con `purgeMatchesWithoutPending`; `LogoutButton` pide confirmación con los recuentos y no borra nada; `PendingUploadNotice` avisa en la alineación y en el informe de las filas pendientes del partido (los huérfanos no cuentan); `LineupEditor` envía el token (`readRecordingFence`) cuando el dispositivo tiene la reserva. Todo lo que toca IndexedDB desde `src/app` pasa por `src/app/_local-store` (`pending-events.ts`, `recording-fence.ts`) y nunca lanza.
+- **Pruebas.** Integración contra la pila local (`tests/integration/match-recording-claim.test.ts`: reglas de la reserva, del `append` con token y del disparador; `recording-claim-store`); contratos del registro local sobre IndexedDB (`fake-indexeddb`) y memoria; motor y ciclo con temporizadores falsos; ganchos y componentes con servidores falsos; e2e `pwa-offline.spec.ts` (subida completa tras un partido sin red, envío cortado a mitad sin duplicar, relevo con huérfanos) y `live-match.spec.ts` (redirección de la alineación y aviso con filas pendientes), con el apoyo `tests/e2e/support/claim.ts`.
+
+## Sin conexión y sincronización (hecho en los pasos 4.1 a 4.3)
+
+1. Los eventos se escriben primero en IndexedDB; el partido nunca espera a la red (D-12, 4.2).
+2. Con red, una cola serie e idempotente sube los pendientes por lotes a Supabase; el servidor asigna las secuencias y el dispositivo las adopta (4.3).
+3. Un único dispositivo registra cada partido y lo impone el servidor con la reserva y su época; un relevo deja los eventos no subidos del dispositivo anterior como huérfanos, sin fusión (4.3).
+4. Desde el 4.1 las pantallas del partido ya abiertas cargan sin red (copia del service worker, D-48), desde el 4.2 los eventos registrados sin red persisten en el dispositivo y desde el 4.3 se suben solos al volver la conexión.
 
 ## Importación desde la RFAF (pasos 3.1, 3.2 y 3.3)
 
@@ -468,7 +517,6 @@ Nada de esto está decidido. No se adelanta en ningún documento.
 | Tema | Se decide en |
 |---|---|
 | Librería de PDF | Paso 1.10 |
-| Estrategia de caché del service worker | Paso 4.1 |
 | Cache Components de Next.js (D-22, desactivado de momento) | Fase de familias |
 
 Ver también `docs/DECISIONS.md`.

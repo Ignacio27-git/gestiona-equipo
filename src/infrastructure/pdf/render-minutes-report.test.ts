@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import type { MinutesReport } from "@/application/match/minutes-report";
 import type { MinutesReportRenderer } from "@/application/match/report-renderer";
 
-import { renderMinutesReportPdf } from "./index";
+import { preloadPdfLibrary, renderMinutesReportPdf } from "./index";
+import { loadPdfLibraries } from "./render-minutes-report";
 
 const REPORT: MinutesReport = {
   fileName: "benjamin-a-vs-atletico-guejar-2026-12-13.pdf",
@@ -97,5 +98,22 @@ describe("renderMinutesReportPdf", () => {
     const text = await pdfText(await renderMinutesReportPdf({ ...REPORT, rows }));
     expect(text.match(/\/Type \/Page\b/g)?.length ?? 0).toBeGreaterThan(1);
     expect(text).toContain("número 120");
+  });
+});
+
+describe("preloadPdfLibrary", () => {
+  it("is part of the public entry and resolves once both libraries are loaded", async () => {
+    await expect(preloadPdfLibrary()).resolves.toBeUndefined();
+  });
+
+  it("shares one memoized load with the renderer (the libraries are imported once)", async () => {
+    expect(loadPdfLibraries()).toBe(loadPdfLibraries());
+    const [{ jsPDF }, { autoTable }] = await loadPdfLibraries();
+    expect(typeof jsPDF).toBe("function");
+    expect(typeof autoTable).toBe("function");
+  });
+
+  it("never rejects, so an idle call cannot break the page", async () => {
+    await expect(Promise.all([preloadPdfLibrary(), preloadPdfLibrary()])).resolves.toEqual([undefined, undefined]);
   });
 });

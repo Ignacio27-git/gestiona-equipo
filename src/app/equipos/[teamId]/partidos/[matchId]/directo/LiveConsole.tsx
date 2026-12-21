@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 
+import { OfflineWarmup } from "@/app/_pwa/OfflineWarmup";
+import { SettledMatchesPurge } from "@/app/_pwa/SettledMatchesPurge";
 import { ActionButton } from "@/app/_components/action-button/ActionButton";
 import { LinkButton } from "@/app/_components/link-button/LinkButton";
 import { MatchClock } from "@/app/_components/match-clock/MatchClock";
@@ -14,15 +16,19 @@ import { Magnet } from "@/app/_components/magnet/Magnet";
 import { PlayerRow } from "@/app/_components/player-row/PlayerRow";
 import { Scoreboard } from "@/app/_components/scoreboard/Scoreboard";
 import { ReportButton } from "@/app/equipos/[teamId]/partidos/[matchId]/_components/ReportButton";
+import { ClaimGate } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_components/ClaimGate";
 import { CorrectionList } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_components/CorrectionList";
 import { FormationChangeBar } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_components/FormationChangeBar";
 import { GoalButtons } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_components/GoalButtons";
 import { LateGoalForm } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_components/LateGoalForm";
 import { LateSubstitutionForm } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_components/LateSubstitutionForm";
 import { LiveStatus } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_components/LiveStatus";
+import { OrphanedEvents } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_components/OrphanedEvents";
 import { PeriodControls } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_components/PeriodControls";
 import { ScorerPicker } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_components/ScorerPicker";
 import { SubstitutionBar } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_components/SubstitutionBar";
+import { SyncChip } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_components/SyncChip";
+import { TakeoverDialog } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_components/TakeoverDialog";
 import { EMPTY_LATE_GOAL, lateGoalDraft, lateGoalEvent, scorerPicker } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/goal-draft";
 import { EMPTY_LATE_SUBSTITUTION, lateSubstitutionDraft, lateSubstitutionEvent } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/late-substitution-draft";
 import { scorerGroups } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/scorer-groups";
@@ -38,12 +44,11 @@ import {
   type TacticDraft,
 } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/live-tactics";
 import { previewEvent } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/substitution-preview";
-import { useLiveLog } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/use-live-log";
+import { useRecordingSession } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/use-recording-session";
 import { useMagnetDrag, type DropTarget, type MagnetPick } from "@/app/_components/magnet/use-magnet-drag";
 import { useNow } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/use-now";
 import { useWakeLock } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/use-wake-lock";
 import { warningMessage } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/warning-messages";
-import { recordLiveEventAction } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/actions";
 import { buildLiveView, type LiveRosterEntry } from "@/application/match/live-view";
 import { buildMinutesReport } from "@/application/match/minutes-report";
 import { findFormation } from "@/application/team/presentation";
@@ -78,8 +83,8 @@ type LiveConsoleProps = {
 };
 
 /**
- * The live console (R4.x). The browser holds the log: every tap makes one event (id and instant now), shows it at once
- * and sends it; the view is the pure projection of that log at the current instant, so a reload or a locked screen
+ * The live console (R4.x). The device holds the log (D-49): every tap makes one event (id and instant now), shows it at once
+ * and stores it locally without waiting for the network; the view is the pure projection of that log at the current instant, so a reload or a locked screen
  * shows the right clock. Substitutions are two taps (the accessible path) or one drag, then the same confirm bar.
  * Goals are one tap (the rival's) or a tap and a scorer (ours), recorded without a minute: the clock gives it. Forgotten
  * substitutions and goals are entered afterwards with their period and minute, and any goal or substitution can be voided
@@ -88,7 +93,7 @@ type LiveConsoleProps = {
  * correction. Nothing adds guests or bench players: the call-up is fixed at the lineup.
  */
 export function LiveConsole({ teamId, matchId, ownName, opponent, isHome, format, roster, initialLog, renderedAt, reportMeta }: LiveConsoleProps) {
-  const { log, pending, failure, record, retry, discard } = useLiveLog({ teamId, matchId, initialLog, send: recordLiveEventAction });
+  const { log, pending, failure, durable, record, retry, discard, sync, gate, chip, orphans, canRecord } = useRecordingSession({ teamId, matchId, format, initialLog });
   const latestAt = log.reduce((max, event) => Math.max(max, event.at), 0);
 
   const initialView = useMemo(() => buildLiveView({ log, format, roster, now: Math.max(renderedAt, latestAt) }), [log, format, roster, renderedAt, latestAt]);
@@ -128,7 +133,8 @@ export function LiveConsole({ teamId, matchId, ownName, opponent, isHome, format
   }, [openForm]);
 
   const view = result.ok ? result.value : null;
-  const blocked = failure !== null;
+  // Recording is off while this device does not hold the claim (LC10) or while a save failure waits for the coach (R4.17).
+  const blocked = failure !== null || !canRecord;
   const clockState = view?.clock.state ?? null;
   const beforeKickoff = clockState === "not-started";
   const canSwap = view !== null && !blocked && (clockState === "running" || clockState === "paused" || (clockState === "ended" && view.next === "start"));
@@ -373,11 +379,14 @@ export function LiveConsole({ teamId, matchId, ownName, opponent, isHome, format
   return (
     <div
       className="flex flex-col gap-4"
+      data-claim={gate.state.kind}
       onKeyDown={(event) => {
         if (event.key === "Escape" && (selection.kind !== "idle" || activePreview !== null)) cancelSelection();
       }}
     >
       <h1 className="sr-only">{`${ownName} contra ${opponent}, en directo`}</h1>
+      <OfflineWarmup />
+      <SettledMatchesPurge matchId={matchId} />
       <Scoreboard home={own} away={away} />
       <MatchClock
         seconds={clock.elapsedSeconds}
@@ -390,7 +399,20 @@ export function LiveConsole({ teamId, matchId, ownName, opponent, isHome, format
           say(clock.state === "running" ? "Reloj parado." : "Reloj en marcha.");
         }}
       />
-      <LiveStatus wakeLock={wakeLock} failure={failure} pending={pending} onRetry={retry} onDiscard={discard} />
+      <ClaimGate state={gate.state} online={sync.online} notice={gate.notice} pending={sync.pending} onRetry={gate.retry} onReopen={gate.reopen} onTakeOver={gate.openTakeover} takeoverOpen={gate.takeover !== null} />
+      {gate.takeover === null ? null : (
+        <TakeoverDialog
+          holder={gate.takeover.holder}
+          busy={gate.takeover.busy}
+          refreshed={gate.takeover.refreshed}
+          error={gate.takeover.error}
+          onConfirm={() => void gate.confirmTakeover()}
+          onCancel={gate.cancelTakeover}
+        />
+      )}
+      <OrphanedEvents orphans={orphans} nameOf={nameOf} />
+      <SyncChip chip={chip} teamId={teamId} matchId={matchId} onRetry={sync.retry} onDiscard={() => void sync.discard()} />
+      <LiveStatus wakeLock={wakeLock} failure={failure} pending={pending} durable={durable} onRetry={retry} onDiscard={discard} />
       <PeriodControls
         next={view.next}
         period={clock.period}

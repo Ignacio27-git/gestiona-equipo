@@ -1,7 +1,11 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { liveMatchFor, notFound, redirect, renderMinutesReportPdf } = vi.hoisted(() => ({
+import type { LocalEventLog } from "@/application/match/local-log";
+import { createVolatileLocalEventLog } from "@/application/match/volatile-local-log";
+
+const { device, liveMatchFor, notFound, redirect, renderMinutesReportPdf } = vi.hoisted(() => ({
+  device: { log: null as LocalEventLog | null },
   liveMatchFor: vi.fn(),
   renderMinutesReportPdf: vi.fn(async () => new Blob(["%PDF-1.3"], { type: "application/pdf" })),
   notFound: vi.fn(() => {
@@ -13,8 +17,17 @@ const { liveMatchFor, notFound, redirect, renderMinutesReportPdf } = vi.hoisted(
 }));
 vi.mock("@/composition", () => ({ liveMatchFor }));
 vi.mock("@/infrastructure/pdf", () => ({ renderMinutesReportPdf }));
-vi.mock("next/navigation", () => ({ redirect, notFound }));
-vi.mock("@/app/equipos/[teamId]/partidos/[matchId]/directo/actions", () => ({ recordLiveEventAction: vi.fn() }));
+vi.mock("next/navigation", () => ({ redirect, notFound, useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@/app/equipos/[teamId]/partidos/[matchId]/directo/actions", () => ({
+  claimRecordingAction: vi.fn(async () => ({ ok: true, claim: { status: "granted", epoch: 1 } })),
+  takeOverRecordingAction: vi.fn(),
+  releaseRecordingAction: vi.fn(),
+  pushEventsAction: vi.fn(async () => ({ ok: false, code: "no-disponible", message: "", retryable: true })),
+}));
+vi.mock("@/app/_pwa/OfflineWarmup", () => ({
+  OfflineWarmup: (props: object) => <span data-testid="offline-warmup" data-props={JSON.stringify(props)} />,
+}));
+vi.mock("@/app/_local-store/local-event-log", () => ({ openLocalEventLog: async () => ({ log: device.log!, durable: true }) }));
 
 import LivePage from "@/app/equipos/[teamId]/partidos/[matchId]/directo/page";
 
@@ -46,6 +59,7 @@ async function renderPage() {
 
 describe("live page", () => {
   beforeEach(() => {
+    device.log = createVolatileLocalEventLog();
     liveMatchFor.mockReset();
     redirect.mockClear();
     notFound.mockClear();
@@ -84,7 +98,8 @@ describe("live page", () => {
     await renderPage();
 
     expect(screen.getByRole("group", { name: "Marcador" })).toHaveTextContent("Benjamín A2–1Betis");
-    expect(screen.getByRole("button", { name: "Gol nuestro" })).toBeEnabled();
+    // The goal buttons wake up once the device has taken the claim of the match (LC10).
+    await waitFor(() => expect(screen.getByRole("button", { name: "Gol nuestro" })).toBeEnabled());
     expect(screen.getByRole("button", { name: "Gol del rival" })).toBeEnabled();
   });
 

@@ -9,12 +9,33 @@ interface DocWithTable {
   lastAutoTable?: { finalY: number };
 }
 
+type PdfLibraries = readonly [typeof import("jspdf"), typeof import("jspdf-autotable")];
+
+let libraries: Promise<PdfLibraries> | null = null;
+
+/** The one place the libraries are imported: the first call starts the download, later ones share it. A failure is not remembered. */
+export function loadPdfLibraries(): Promise<PdfLibraries> {
+  libraries ??= Promise.all([import("jspdf"), import("jspdf-autotable")]).catch((error: unknown) => {
+    libraries = null;
+    throw error;
+  });
+  return libraries;
+}
+
+/** Starts loading the libraries ahead of time (idle, online) so their chunks are stored for offline use. Never rejects. */
+export function preloadPdfLibrary(): Promise<void> {
+  return loadPdfLibraries().then(
+    () => undefined,
+    () => undefined,
+  );
+}
+
 /**
  * Lays a minutes report out as an A4 portrait PDF with the 14 standard fonts only (D-40). The libraries are loaded
  * here, on demand, so they never reach the initial bundle of the screens that offer the report.
  */
 export async function renderMinutesReportPdf(report: MinutesReport): Promise<Blob> {
-  const [{ jsPDF }, { autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
+  const [{ jsPDF }, { autoTable }] = await loadPdfLibraries();
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();

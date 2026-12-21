@@ -14,12 +14,16 @@ import {
   addGuestAs,
   archiveMatchOf,
   calendarFor,
+  claimRecordingAs,
   liveMatchFor,
   matchFor,
   matchReportFor,
+  pushEventsAs,
   recordLiveEventAs,
+  releaseRecordingAs,
   restoreMatchOf,
   saveMatchAs,
+  takeOverRecordingAs,
 } from "@/composition/match";
 import { FORMAT_PRESETS } from "@/domain/team";
 
@@ -176,6 +180,76 @@ describe("composition match wiring", () => {
       expect(result.ok).toBe(true);
       expect(rpcs).toContain("append_match_event");
       expect(session.calls.some((call) => call.root[1] === "match_events" && call.steps.some(([name]) => name === "insert"))).toBe(false);
+    });
+
+    const DEVICE = "d0000000-0000-4000-8000-00000000000d";
+    const start = { id: "e1", at: 1, type: "period-started" };
+
+    /** A session whose RPCs are recorded; `answers` decides what each function returns. */
+    function recordingSession(answers: Record<string, (args: Record<string, unknown>) => unknown>) {
+      const rpcs: { fn: string; args: Record<string, unknown> }[] = [];
+      const stored: unknown[] = [];
+      const session = sessionAs({ id: "coach" }, (table, steps) =>
+        table === "match_events" ? { data: stored, error: null } : liveReply(table, steps),
+      );
+      const rpc = session.client.rpc;
+      session.client.rpc = async (fn: string, args?: unknown) => {
+        rpcs.push({ fn, args: (args ?? {}) as Record<string, unknown> });
+        const answer = answers[fn];
+        if (fn === "append_match_event") stored.push({ sequence: stored.length + 1, event: (args as { p_event: unknown }).p_event });
+        return answer === undefined ? rpc(fn, args) : { data: answer((args ?? {}) as Record<string, unknown>), error: null };
+      };
+      createSessionClient.mockReturnValue(session.client);
+      return { rpcs, session };
+    }
+
+    it("builds the event store with the claim token when the caller sends one (MRC-5)", async () => {
+      const { rpcs } = recordingSession({ append_match_event: (args) => ({ sequence: 1, event: args.p_event }) });
+
+      const result = await recordLiveEventAs({ teamId: TEAM, matchId: MATCH, event: start, fence: { deviceId: DEVICE, epoch: 2 } });
+
+      expect(result.ok).toBe(true);
+      expect(rpcs.find((call) => call.fn === "append_match_event")?.args).toEqual({ p_match_id: MATCH, p_event: start, p_device_id: DEVICE, p_epoch: 2 });
+    });
+
+    it("sends no claim token when the caller has none (an unclaimed match)", async () => {
+      const { rpcs } = recordingSession({ append_match_event: (args) => ({ sequence: 1, event: args.p_event }) });
+
+      await recordLiveEventAs({ teamId: TEAM, matchId: MATCH, event: start });
+
+      expect(rpcs.find((call) => call.fn === "append_match_event")?.args).toEqual({ p_match_id: MATCH, p_event: start });
+    });
+
+    it("pushes a batch through the fenced store and answers one outcome per event", async () => {
+      const { rpcs } = recordingSession({ append_match_event: (args) => ({ sequence: 1, event: args.p_event }) });
+
+      const result = await pushEventsAs({ teamId: TEAM, matchId: MATCH, events: [start], fence: { deviceId: DEVICE, epoch: 2 } });
+
+      expect(result.results).toEqual([{ eventId: "e1", status: "stored", sequence: 1 }]);
+      expect(rpcs.find((call) => call.fn === "append_match_event")?.args).toMatchObject({ p_device_id: DEVICE, p_epoch: 2 });
+    });
+
+    it("claims, takes over and releases through the claim functions", async () => {
+      const { rpcs } = recordingSession({
+        claim_match_recording: () => ({ status: "granted", epoch: 1 }),
+        take_over_match_recording: () => ({ status: "granted", epoch: 2 }),
+        release_match_recording: () => ({ status: "released", epoch: 2 }),
+      });
+
+      expect(await claimRecordingAs({ teamId: TEAM, matchId: MATCH, deviceId: DEVICE })).toEqual({ ok: true, value: { status: "granted", epoch: 1 } });
+      expect(await takeOverRecordingAs({ teamId: TEAM, matchId: MATCH, deviceId: DEVICE, expectedEpoch: 1 })).toEqual({ ok: true, value: { epoch: 2 } });
+      expect(await releaseRecordingAs({ teamId: TEAM, matchId: MATCH, deviceId: DEVICE, epoch: 2 })).toEqual({ ok: false, error: { kind: "match-not-over" } });
+      expect(rpcs.map((call) => call.fn)).toEqual(expect.arrayContaining(["claim_match_recording", "take_over_match_recording"]));
+      expect(rpcs.some((call) => call.fn === "release_match_recording")).toBe(false);
+    });
+
+    it("refuses the claim actions without a session before any data call", async () => {
+      const session = sessionAs(null, () => ({ data: null, error: null }));
+      createSessionClient.mockReturnValue(session.client);
+
+      expect(await claimRecordingAs({ teamId: TEAM, matchId: MATCH, deviceId: DEVICE })).toEqual({ ok: false, error: { kind: "unauthenticated" } });
+      expect(await pushEventsAs({ teamId: TEAM, matchId: MATCH, events: [start] })).toMatchObject({ results: [{ status: "transient", reason: "session-expired" }] });
+      expect(session.calls).toHaveLength(0);
     });
 
     it("adds a guest with a generated uuid, as an insert on match_guests only", async () => {
