@@ -10,6 +10,7 @@ export interface Query extends Reply {
   select(columns: string): Query;
   insert(values: Record<string, unknown>): Query;
   update(values: Record<string, unknown>): Query;
+  delete(): Query;
   eq(column: string, value: unknown): Query;
   is(column: string, value: null): Query;
   not(column: string, operator: "is", value: null): Query;

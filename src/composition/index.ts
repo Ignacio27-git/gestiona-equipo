@@ -81,6 +81,15 @@ export {
   saveMatchAs,
   takeOverRecordingAs,
 } from "./match";
+export {
+  createFamilyLinkAs,
+  deactivateFamilyLinkAs,
+  familyCalendarFor,
+  familyLinkStatusFor,
+  regenerateFamilyLinkAs,
+} from "./family";
+export type { FamilyCalendarView } from "@/application/family/family-calendar";
+export type { FamilyLinkFailure, FamilyLinkResult, FamilyLinkStatus, IssuedFamilyLink } from "@/application/family/ports";
 export type { LiveMatchData } from "@/application/match/live-match";
 export type { LiveFailure, LiveResult } from "@/application/match/live-ports";
 export type { PushBatchResult } from "@/application/match/push-events";
