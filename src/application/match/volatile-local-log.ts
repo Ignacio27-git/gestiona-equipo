@@ -1,13 +1,14 @@
-import type { LocalEventLog, LocalRecord } from "@/application/match/local-log";
+import type { LocalEventLog, LocalRecord } from "./local-log";
 import { sameEventContent, type RecordedEvent } from "@/domain/match";
 import { err, ok } from "@/domain/shared/result";
 
 /**
- * In-memory `LocalEventLog` for application tests: the same behavior as the IndexedDB adapter (per-match sequences
- * that continue after the last stored one, idempotent append, `pending`/`synced` rows, atomic `adopt`) without a
- * database. Everything handed out is a copy.
+ * `LocalEventLog` that lives in memory only. It is the device's fallback when IndexedDB is missing or fails (PD2: the
+ * match still runs, with a permanent warning that nothing is saved) and the double for tests of the layers above. It
+ * behaves like the IndexedDB adapter: per-match sequences that continue after the last stored one, idempotent
+ * append, `pending`/`synced` rows and an atomic `adopt`. Everything handed out is a copy.
  */
-export function createInMemoryLocalEventLog(): LocalEventLog {
+export function createVolatileLocalEventLog(): LocalEventLog {
   const matches = new Map<string, LocalRecord[]>();
   const rowsOf = (matchId: string): LocalRecord[] => matches.get(matchId) ?? [];
   const plain = (row: LocalRecord): RecordedEvent => {

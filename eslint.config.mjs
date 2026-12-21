@@ -231,6 +231,28 @@ const eslintConfig = defineConfig([
       { ...layer("domain", "The UI uses domain types only."), allowTypeImports: true },
     ],
   ),
+  // The local store composition is the one app folder that may name the IndexedDB adapter, and only through its public
+  // entry: types are fine, the code is loaded with import() (which this rule does not see, so a test scans for it) to
+  // keep Dexie out of the server render and the initial bundle (D-49).
+  restrictImports(
+    ["src/app/_local-store/**"],
+    [
+      NO_PARENT_RELATIVE,
+      STORAGE_SDKS,
+      // The entry comes first: the rule reports the first pattern that matches, and only the entry itself may be a type import.
+      {
+        regex: "^@/infrastructure/local-store$",
+        message: "Load the IndexedDB adapter with import() so it stays off the server and out of the initial bundle (D-49).",
+        allowTypeImports: true,
+      },
+      {
+        regex: "^@/infrastructure(?!/pdf$)",
+        message: "Composition goes through application, not adapters; the local store has no other adapter.",
+      },
+      PDF_LIBRARY_BAN,
+      { ...layer("domain", "The UI uses domain types only."), allowTypeImports: true },
+    ],
+  ),
   globalIgnores([
     ".next/**",
     "out/**",
