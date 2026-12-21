@@ -38,7 +38,9 @@ describe("LogoutButton (ES-11)", () => {
     unsent.readDeviceUnsent.mockResolvedValue({ pending: 1, orphans: 0 });
     render(<LogoutButton action={action} />);
     fireEvent.click(screen.getByRole("button", { name: "Salir" }));
-    expect(await screen.findByRole("alertdialog")).toHaveTextContent("Este dispositivo guarda 1 evento sin subir");
+    const warning = await screen.findByRole("alertdialog");
+    expect(warning).toHaveTextContent("Este dispositivo guarda 1 evento sin subir");
+    expect(warning).toHaveTextContent("Si sales ahora no se subirá hasta que vuelvas a entrar y abras el partido");
   });
 
   it("states how many unuploaded events will be deleted when the coach reaches the sign-in page (S26.5)", async () => {

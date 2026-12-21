@@ -17,7 +17,7 @@ function Warning({ unsent, onKeep, onConfirm }: { unsent: DeviceUnsent; onKeep: 
       </h2>
       {unsent.pending > 0 ? (
         <p className="type-body">
-          {`Este dispositivo guarda ${events(unsent.pending)} sin subir. Si sales ahora no se subirán hasta que vuelvas a entrar y abras el partido.`}
+          {`Este dispositivo guarda ${events(unsent.pending)} sin subir. Si sales ahora no se ${unsent.pending === 1 ? "subirá" : "subirán"} hasta que vuelvas a entrar y abras el partido.`}
         </p>
       ) : null}
       {unsent.orphans > 0 ? (
