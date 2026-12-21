@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { ActionButton } from "@/app/_components/action-button/ActionButton";
 import { restoreMatchAction } from "@/app/equipos/[teamId]/partidos/actions";
-import { kickoffLabel } from "@/app/equipos/[teamId]/partidos/_lib/kickoff-label";
+import { kickoffLabel } from "@/app/_lib/kickoff-label";
 
 type MatchRowProps = {
   teamId: string;
