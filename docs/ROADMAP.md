@@ -1349,7 +1349,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 Al terminar esta fase la app se instala en el móvil y el partido en vivo funciona sin
 cobertura (D-12).
 
-## [ ] 4.1 · PWA instalable
+## [x] 4.1 · PWA instalable
 
 **Objetivo.** Manifiesto, iconos y service worker; la interfaz del partido carga sin red.
 
@@ -1363,6 +1363,12 @@ cobertura (D-12).
 **Revisar.**
 - Abrir la app en el móvil, instalarla en la pantalla de inicio y abrirla desde el icono.
 - Activar el modo avión y comprobar que la pantalla del partido carga.
+- Comprobar que la cabecera no queda bajo la barra de estado ni el notch, en vertical y en
+  horizontal.
+- Ver la imagen de arranque al abrir la app instalada en un iPhone.
+- Comprobar que el icono adaptable de Android no recorta la marca.
+- Pasar la auditoría de instalabilidad de Lighthouse sobre la URL desplegada (HTTPS).
+- Estas comprobaciones se harán todas juntas al final del desarrollo, con la app real.
 
 **Prompt de arranque.**
 
@@ -1381,6 +1387,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - 2026-12-18 · Implementado en la rama `feature-4-offline-pwa` (cambio SDD `pwa`, un commit por unidad de trabajo); decisión D-48. El paso se marca como hecho al archivar el cambio.
 - Service worker a mano con esbuild (`pnpm sw:build`), iconos y 24 imágenes de arranque de iPhone (`pnpm pwa:assets`), manifiesto, metadatos de iOS, márgenes de zona segura, página `/offline.html`, prueba de arquitectura (`tests/architecture/pwa-boundaries.test.ts`) y e2e `pwa-offline.spec.ts` más `pwa-smoke.spec.ts` (`@smoke`).
 - Pendiente a mano, en dispositivos reales: instalar desde Safari y Chrome, ver la imagen de arranque, comprobar las zonas seguras en vertical y horizontal y probar el modo avión.
+- Cierre (2026-12-21): cambio SDD `pwa` archivado (Engram: `sdd/pwa/archive-report`), con 36 de 36 tareas. Veredicto de verificación: PASS WITH WARNINGS, sin críticos, 19 de 19 requisitos y 46 de 46 escenarios, tras dos enmiendas de la especificación (ver el registro de desviaciones). Especificaciones principales: `sdd/specs/pwa-install` (con la sección de aceptación manual) y `sdd/specs/offline-shell`. Pruebas: 3853 unitarias y 171 e2e en verde. Quedan para la campaña final en dispositivos reales las comprobaciones de «Revisar» y la pasada visual con el MCP de Playwright, que no conectó en esta sesión.
 
 ---
 
@@ -1655,3 +1662,4 @@ completa, incluidos Revisar y Prompt de arranque.
 | 2026-12-18 | 4.1 | El script de compilación se partió en `scripts/build-sw.ts` (núcleo) y `scripts/build-sw-cli.ts` (entrada); hay ayudantes no previstos (`paths.ts`, `is-cacheable.ts`, `fake-environment.ts`); `OfflineWarmup` también llama a `preloadPdfLibrary`; se añadió `purgeEpoch` para ignorar respuestas tardías tras una purga; las pruebas existentes de páginas y `LiveConsole` simulan `OfflineWarmup` y `PurgeOnMount`. | Detalles de implementación surgidos al hacerlo; ninguno cambia el comportamiento acordado. |
 | 2026-12-18 | 4.1 | Las pruebas e2e del paso (`pwa-offline` y `pwa-smoke`) se escribieron cuando el comportamiento ya existía: no tuvieron un rojo separado. | Ejercitan unidades ya construidas con pruebas unitarias en rojo; el e2e comprueba la integración real (`fromServiceWorker` y `x-ge-source`). |
 | 2026-12-18 | 4.1 | La revisión visual no usó el MCP de Playwright (el agente de implementación no lo tenía): se renderizaron los PNG con Chromium de Playwright y se revisaron como imagen, incluida la máscara circular del icono maskable. Los márgenes de zona segura no se pueden emular en Chromium de escritorio. | Herramienta no disponible; queda la comprobación en un iPhone real. |
+| 2026-12-21 | 4.1 | La especificación se enmendó dos veces antes de archivar: las cinco comprobaciones que solo se hacen en un dispositivo real (zona segura del icono adaptable, márgenes con notch en vertical y en horizontal, imagen de arranque de iOS e instalabilidad) y los requisitos R-PI-4 (márgenes seguros) y R-PI-7 (instalabilidad) salen de la especificación y pasan a una sección de aceptación manual. Quedan 19 requisitos y 46 escenarios, todos con pruebas automáticas. | Decisión del usuario: todas las pruebas en dispositivos reales se harán juntas al final del desarrollo, con la app real. El validador nativo de la verificación no admite un veredicto aprobado con escenarios sin probar, igual que en los pasos anteriores, donde estas comprobaciones vivían en «Revisar». |
