@@ -7,8 +7,10 @@ import type { WakeLockStatus } from "@/app/equipos/[teamId]/partidos/[matchId]/d
 type LiveStatusProps = {
   wakeLock: WakeLockStatus;
   failure: LiveFailure | null;
-  /** Events shown but not yet confirmed by the server. */
+  /** Events shown but not yet stored on the device. */
   pending: number;
+  /** False when the device could not open its own storage and keeps the match in memory only (PD2); null while opening. */
+  durable: boolean | null;
   onRetry: () => void;
   onDiscard: () => void;
 };
@@ -19,12 +21,19 @@ const WAKE_HINT: Record<Exclude<WakeLockStatus, "active">, string> = {
 };
 
 /**
- * Two quiet notes at the top of the console: whether the screen is being kept on (best effort, never an error) and,
- * when a save failed, the retry. An unsaved action is never shown as saved without this note (R4.17).
+ * The notes at the top of the console: whether the screen is being kept on (best effort, never an error), when a save
+ * failed, the retry, and, for as long as the device cannot keep the match, a permanent warning (PD2). An unsaved
+ * action is never shown as saved without this note (R4.17).
  */
-export function LiveStatus({ wakeLock, failure, pending, onRetry, onDiscard }: LiveStatusProps) {
+export function LiveStatus({ wakeLock, failure, pending, durable, onRetry, onDiscard }: LiveStatusProps) {
   return (
     <div className="flex flex-col gap-2">
+      {durable === false ? (
+        <div role="alert" className="flex flex-col gap-1 border-l-4 border-magnet bg-board-2 px-3 py-2">
+          <p className="type-body font-bold">Este dispositivo no guarda el partido.</p>
+          <p className="type-body">Si cierras o recargas esta pantalla se perderá lo que lleves registrado. Mantenla abierta hasta el final.</p>
+        </div>
+      ) : null}
       {failure ? (
         <div role="alert" className="flex flex-col gap-2 border-l-4 border-magnet bg-board-2 px-3 py-2">
           <p className="type-body font-bold">{failure.message}</p>

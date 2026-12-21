@@ -44,7 +44,6 @@ import { useMagnetDrag, type DropTarget, type MagnetPick } from "@/app/_componen
 import { useNow } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/use-now";
 import { useWakeLock } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/use-wake-lock";
 import { warningMessage } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/warning-messages";
-import { recordLiveEventAction } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/actions";
 import { buildLiveView, type LiveRosterEntry } from "@/application/match/live-view";
 import { buildMinutesReport } from "@/application/match/minutes-report";
 import { findFormation } from "@/application/team/presentation";
@@ -79,8 +78,8 @@ type LiveConsoleProps = {
 };
 
 /**
- * The live console (R4.x). The browser holds the log: every tap makes one event (id and instant now), shows it at once
- * and sends it; the view is the pure projection of that log at the current instant, so a reload or a locked screen
+ * The live console (R4.x). The device holds the log (D-49): every tap makes one event (id and instant now), shows it at once
+ * and stores it locally without waiting for the network; the view is the pure projection of that log at the current instant, so a reload or a locked screen
  * shows the right clock. Substitutions are two taps (the accessible path) or one drag, then the same confirm bar.
  * Goals are one tap (the rival's) or a tap and a scorer (ours), recorded without a minute: the clock gives it. Forgotten
  * substitutions and goals are entered afterwards with their period and minute, and any goal or substitution can be voided
@@ -89,7 +88,7 @@ type LiveConsoleProps = {
  * correction. Nothing adds guests or bench players: the call-up is fixed at the lineup.
  */
 export function LiveConsole({ teamId, matchId, ownName, opponent, isHome, format, roster, initialLog, renderedAt, reportMeta }: LiveConsoleProps) {
-  const { log, pending, failure, record, retry, discard } = useLiveLog({ teamId, matchId, initialLog, send: recordLiveEventAction });
+  const { log, pending, failure, durable, record, retry, discard } = useLiveLog({ matchId, format, initialLog });
   const latestAt = log.reduce((max, event) => Math.max(max, event.at), 0);
 
   const initialView = useMemo(() => buildLiveView({ log, format, roster, now: Math.max(renderedAt, latestAt) }), [log, format, roster, renderedAt, latestAt]);
@@ -379,7 +378,7 @@ export function LiveConsole({ teamId, matchId, ownName, opponent, isHome, format
       }}
     >
       <h1 className="sr-only">{`${ownName} contra ${opponent}, en directo`}</h1>
-      <OfflineWarmup revision={log.length} />
+      <OfflineWarmup />
       <Scoreboard home={own} away={away} />
       <MatchClock
         seconds={clock.elapsedSeconds}
@@ -392,7 +391,7 @@ export function LiveConsole({ teamId, matchId, ownName, opponent, isHome, format
           say(clock.state === "running" ? "Reloj parado." : "Reloj en marcha.");
         }}
       />
-      <LiveStatus wakeLock={wakeLock} failure={failure} pending={pending} onRetry={retry} onDiscard={discard} />
+      <LiveStatus wakeLock={wakeLock} failure={failure} pending={pending} durable={durable} onRetry={retry} onDiscard={discard} />
       <PeriodControls
         next={view.next}
         period={clock.period}

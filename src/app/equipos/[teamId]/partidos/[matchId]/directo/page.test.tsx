@@ -1,7 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { liveMatchFor, notFound, redirect, renderMinutesReportPdf } = vi.hoisted(() => ({
+import type { LocalEventLog } from "@/application/match/local-log";
+import { createVolatileLocalEventLog } from "@/application/match/volatile-local-log";
+
+const { device, liveMatchFor, notFound, redirect, renderMinutesReportPdf } = vi.hoisted(() => ({
+  device: { log: null as LocalEventLog | null },
   liveMatchFor: vi.fn(),
   renderMinutesReportPdf: vi.fn(async () => new Blob(["%PDF-1.3"], { type: "application/pdf" })),
   notFound: vi.fn(() => {
@@ -17,7 +21,7 @@ vi.mock("next/navigation", () => ({ redirect, notFound }));
 vi.mock("@/app/_pwa/OfflineWarmup", () => ({
   OfflineWarmup: ({ revision }: { revision?: number }) => <span data-testid="offline-warmup" data-revision={revision ?? ""} />,
 }));
-vi.mock("@/app/equipos/[teamId]/partidos/[matchId]/directo/actions", () => ({ recordLiveEventAction: vi.fn() }));
+vi.mock("@/app/_local-store/local-event-log", () => ({ openLocalEventLog: async () => ({ log: device.log!, durable: true }) }));
 
 import LivePage from "@/app/equipos/[teamId]/partidos/[matchId]/directo/page";
 
@@ -49,6 +53,7 @@ async function renderPage() {
 
 describe("live page", () => {
   beforeEach(() => {
+    device.log = createVolatileLocalEventLog();
     liveMatchFor.mockReset();
     redirect.mockClear();
     notFound.mockClear();

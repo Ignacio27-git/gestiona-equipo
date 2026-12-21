@@ -1,12 +1,16 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import type { LiveActionResult } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/actions";
+import type { LocalEventLog } from "@/application/match/local-log";
+import { createVolatileLocalEventLog } from "@/application/match/volatile-local-log";
 import { formationsFor } from "@/application/team/presentation";
-import type { MatchEvent, RecordedEvent } from "@/domain/match";
+import type { RecordedEvent } from "@/domain/match";
 
-const { recordLiveEventAction, renderMinutesReportPdf } = vi.hoisted(() => ({ recordLiveEventAction: vi.fn(), renderMinutesReportPdf: vi.fn() }));
-vi.mock("@/app/equipos/[teamId]/partidos/[matchId]/directo/actions", () => ({ recordLiveEventAction }));
+const { local, renderMinutesReportPdf } = vi.hoisted(() => ({
+  local: { log: null as LocalEventLog | null, appendFailures: 0 },
+  renderMinutesReportPdf: vi.fn(),
+}));
+vi.mock("@/app/_local-store/local-event-log", () => ({ openLocalEventLog: async () => ({ log: local.log!, durable: true }) }));
 vi.mock("@/infrastructure/pdf", () => ({ renderMinutesReportPdf }));
 
 import { LiveConsole } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/LiveConsole";
@@ -44,16 +48,40 @@ const LEGACY = lineup(STARTERS, ["p8", "p9"], false);
 const START: RecordedEvent = { id: "s7", at: T0, type: "period-started", sequence: 2 };
 const REPORT_META = { date: "2026-12-13", kickoffAt: null, round: 7, competition: "Liga" };
 
-function fakeServer(initial: RecordedEvent[]) {
-  const stored = [...initial];
-  recordLiveEventAction.mockImplementation(async (input: { event: MatchEvent }): Promise<LiveActionResult> => {
-    if (!stored.some((event) => event.id === input.event.id)) stored.push({ ...input.event, sequence: stored.length + 1 } as RecordedEvent);
-    return { ok: true, log: [...stored] };
-  });
-  return stored;
+const MATCH_ID = "m1";
+
+/** The device log of the console: in memory, and able to fail its next writes the way a full or blocked disk does. */
+function deviceLog(): LocalEventLog {
+  const inner = createVolatileLocalEventLog();
+  return {
+    ...inner,
+    append: async (matchId, event) => {
+      if (local.appendFailures > 0) {
+        local.appendFailures -= 1;
+        throw new Error("quota");
+      }
+      return inner.append(matchId, event);
+    },
+  };
+}
+
+let seededIds = new Set<string>();
+
+/** What the console recorded on the device since it opened: everything but the server events that seeded it. */
+async function recorded(): Promise<Record<string, unknown>[]> {
+  await waitFor(async () => expect((await local.log!.list(MATCH_ID)).length).toBeGreaterThanOrEqual(seededIds.size));
+  return (await local.log!.list(MATCH_ID)).filter((event) => !seededIds.has(event.id)) as unknown as Record<string, unknown>[];
+}
+
+const recordedTypes = async () => (await recorded()).map((event) => event.type);
+
+/** Asserts the interaction before it stored nothing: the device log still holds exactly the seeded events. */
+async function expectNothingRecorded() {
+  expect((await recorded()).map((event) => event.type)).toEqual([]);
 }
 
 function renderConsole(log: RecordedEvent[], renderedAt = NOW) {
+  seededIds = new Set(log.map((event) => event.id));
   return render(
     <LiveConsole
       teamId="t1"
@@ -72,8 +100,6 @@ function renderConsole(log: RecordedEvent[], renderedAt = NOW) {
 
 const magnet = (name: string) => screen.getByRole("button", { name: new RegExp(`^${name},`) });
 const slotOf = (name: string) => magnet(name).closest("li")?.getAttribute("data-slot");
-const sent = () => recordLiveEventAction.mock.calls.map((call) => (call[0] as { event: Record<string, unknown> }).event);
-const sentTypes = () => sent().map((event) => event.type);
 const swapBar = () => screen.queryByRole("group", { name: "Confirmar el intercambio" });
 const substitutionBar = () => screen.queryByRole("group", { name: "Confirmar el cambio" });
 const formationBar = () => screen.queryByRole("group", { name: "Confirmar el cambio de formación" });
@@ -91,7 +117,9 @@ describe("LiveConsole tactics (step 2.4)", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);
-    recordLiveEventAction.mockReset();
+    local.log = deviceLog();
+    local.appendFailures = 0;
+    seededIds = new Set();
     renderMinutesReportPdf.mockReset();
     renderMinutesReportPdf.mockResolvedValue(new Blob(["%PDF-1.3"], { type: "application/pdf" }));
   });
@@ -99,7 +127,6 @@ describe("LiveConsole tactics (step 2.4)", () => {
 
   describe("swap", () => {
     test("two taps on pitch players open the SwapBar; «Intercambiar» records one positions-swapped (S31)", async () => {
-      fakeServer([FULL, START]);
       renderConsole([FULL, START]);
       fireEvent.click(magnet("Jugador2"));
       expect(swapBar()).not.toBeInTheDocument();
@@ -107,19 +134,18 @@ describe("LiveConsole tactics (step 2.4)", () => {
       const bar = swapBar();
       expect(bar).toBeInTheDocument();
       expect(substitutionBar()).not.toBeInTheDocument();
-      expect(recordLiveEventAction).not.toHaveBeenCalled();
+      await expectNothingRecorded();
 
       fireEvent.click(within(bar!).getByRole("button", { name: "Intercambiar" }));
       await waitFor(() => expect(slotOf("Jugador2")).toBe("def-2"));
       expect(slotOf("Jugador3")).toBe("def-1");
-      expect(sent()).toEqual([expect.objectContaining({ type: "positions-swapped", firstPlayerId: "p2", secondPlayerId: "p3" })]);
+      expect((await recorded())).toEqual([expect.objectContaining({ type: "positions-swapped", firstPlayerId: "p2", secondPlayerId: "p3" })]);
       expect(swapBar()).not.toBeInTheDocument();
       expect(screen.getByText("Intercambio hecho: Jugador2 ↔ Jugador3.")).toBeInTheDocument();
       expect(screen.getByRole("heading", { name: "En el campo" })).toHaveFocus();
     });
 
     test("the goalkeeper swaps like anybody else", async () => {
-      fakeServer([FULL, START]);
       renderConsole([FULL, START]);
       fireEvent.click(magnet("Jugador1"));
       fireEvent.click(magnet("Jugador5"));
@@ -129,21 +155,20 @@ describe("LiveConsole tactics (step 2.4)", () => {
     });
 
     test("dropping a pitch magnet on another swaps them at once, with no bar (S32)", async () => {
-      fakeServer([FULL, START]);
       renderConsole([FULL, START]);
       dragOnto(magnet("Jugador2"), magnet("Jugador6"));
       await waitFor(() => expect(slotOf("Jugador2")).toBe("mid-2"));
       expect(slotOf("Jugador6")).toBe("def-1");
-      expect(sentTypes()).toEqual(["positions-swapped"]);
+      expect(await recordedTypes()).toEqual(["positions-swapped"]);
       expect(swapBar()).not.toBeInTheDocument();
     });
 
-    test("cancelling the SwapBar records nothing and the focus returns to the first magnet", () => {
+    test("cancelling the SwapBar records nothing and the focus returns to the first magnet", async () => {
       renderConsole([FULL, START]);
       fireEvent.click(magnet("Jugador2"));
       fireEvent.click(magnet("Jugador3"));
       fireEvent.click(within(swapBar()!).getByRole("button", { name: "Cancelar" }));
-      expect(recordLiveEventAction).not.toHaveBeenCalled();
+      await expectNothingRecorded();
       expect(swapBar()).not.toBeInTheDocument();
       expect(magnet("Jugador2")).toHaveFocus();
     });
@@ -157,21 +182,20 @@ describe("LiveConsole tactics (step 2.4)", () => {
       expect(magnet("Jugador2")).toHaveFocus();
     });
 
-    test("a failed swap is pending and Retry resends the very same event (S17)", async () => {
-      const stored = fakeServer([FULL, START]);
-      recordLiveEventAction.mockResolvedValueOnce({ ok: false, code: "no-disponible", message: "No se ha podido completar la operación.", retryable: true });
+    test("a failed swap is pending and Retry stores the very same event once (S17)", async () => {
+      local.appendFailures = 1;
       renderConsole([FULL, START]);
       fireEvent.click(magnet("Jugador2"));
       fireEvent.click(magnet("Jugador3"));
       fireEvent.click(screen.getByRole("button", { name: "Intercambiar" }));
+      await screen.findByRole("alert");
+      await expectNothingRecorded();
       fireEvent.click(await screen.findByRole("button", { name: "Reintentar" }));
-      await waitFor(() => expect(recordLiveEventAction).toHaveBeenCalledTimes(2));
-      expect(sent()[1]).toEqual(sent()[0]);
-      expect(stored.filter((event) => event.type === "positions-swapped")).toHaveLength(1);
+      await waitFor(async () => expect(await recordedTypes()).toEqual(["positions-swapped"]));
+      expect(await recorded()).toEqual([expect.objectContaining({ firstPlayerId: "p2", secondPlayerId: "p3" })]);
     });
 
     test("the swap shows in the corrections list and not elsewhere in the live view (#1627-4)", async () => {
-      fakeServer([FULL, START]);
       renderConsole([FULL, START]);
       dragOnto(magnet("Jugador2"), magnet("Jugador6"));
       const list = await screen.findByRole("list", { name: "Goles y cambios" });
@@ -182,7 +206,6 @@ describe("LiveConsole tactics (step 2.4)", () => {
 
   describe("substitution stays apart (D-44)", () => {
     test("a bench player and a pitch player show the SubstitutionBar, never the SwapBar, and the incomer takes the slot (S33)", async () => {
-      fakeServer([FULL, START]);
       renderConsole([FULL, START]);
       fireEvent.click(magnet("Jugador2"));
       fireEvent.click(magnet("Jugador8"));
@@ -190,7 +213,7 @@ describe("LiveConsole tactics (step 2.4)", () => {
       expect(swapBar()).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Cambio" }));
       await waitFor(() => expect(slotOf("Jugador8")).toBe("def-1"));
-      expect(sentTypes()).toEqual(["substitution"]);
+      expect(await recordedTypes()).toEqual(["substitution"]);
     });
 
     test("the 1.8 re-pick is gone: after pitch + bench, a second pitch tap makes a swap selection, not a new «sale» (S34)", () => {
@@ -204,39 +227,36 @@ describe("LiveConsole tactics (step 2.4)", () => {
       expect(within(swapBar()!).getByText("Jugador3")).toBeInTheDocument();
     });
 
-    test("a bench player lifted cannot take a free slot: no event exists for it", () => {
-      fakeServer([SIX, START]);
+    test("a bench player lifted cannot take a free slot: no event exists for it", async () => {
       renderConsole([SIX, START]);
       fireEvent.click(magnet("Jugador7"));
       fireEvent.click(document.querySelector<HTMLElement>("[data-free-slot]")!);
-      expect(recordLiveEventAction).not.toHaveBeenCalled();
+      await expectNothingRecorded();
       dragOnto(magnet("Jugador7"), document.querySelector("[data-free-slot]")!);
-      expect(recordLiveEventAction).not.toHaveBeenCalled();
+      await expectNothingRecorded();
     });
   });
 
   describe("free slot", () => {
     test("with a free slot, lifting a pitch player and tapping the slot records player-moved at once (S38)", async () => {
-      fakeServer([SIX, START]);
       renderConsole([SIX, START]);
       const free = document.querySelector<HTMLElement>("[data-free-slot]");
       expect(free?.dataset.freeSlot).toBe("fwd-1");
       fireEvent.click(free!);
-      expect(recordLiveEventAction).not.toHaveBeenCalled();
+      await expectNothingRecorded();
       fireEvent.click(magnet("Jugador2"));
       fireEvent.click(free!);
       await waitFor(() => expect(slotOf("Jugador2")).toBe("fwd-1"));
-      expect(sent()).toEqual([expect.objectContaining({ type: "player-moved", playerId: "p2", slotId: "fwd-1" })]);
+      expect((await recorded())).toEqual([expect.objectContaining({ type: "player-moved", playerId: "p2", slotId: "fwd-1" })]);
       expect(screen.getByText("Jugador2 pasa a delantero.")).toBeInTheDocument();
       expect(swapBar()).not.toBeInTheDocument();
     });
 
     test("dragging a pitch magnet onto the free slot moves it immediately (S38)", async () => {
-      fakeServer([SIX, START]);
       renderConsole([SIX, START]);
       dragOnto(magnet("Jugador3"), document.querySelector("[data-free-slot]")!);
       await waitFor(() => expect(slotOf("Jugador3")).toBe("fwd-1"));
-      expect(sentTypes()).toEqual(["player-moved"]);
+      expect(await recordedTypes()).toEqual(["player-moved"]);
     });
 
     test("a full pitch offers no destination: only swaps (S39)", () => {
@@ -262,22 +282,21 @@ describe("LiveConsole tactics (step 2.4)", () => {
       expect(select()).toHaveValue("f7-3-2-1");
     });
 
-    test("picking another formation previews the remap and asks to confirm, recording nothing yet (S35)", () => {
+    test("picking another formation previews the remap and asks to confirm, recording nothing yet (S35)", async () => {
       renderConsole([FULL, START]);
       fireEvent.change(select(), { target: { value: "f7-2-3-1" } });
       expect(formationBar()).toHaveTextContent("Cambiar a 2-3-1");
-      expect(recordLiveEventAction).not.toHaveBeenCalled();
+      await expectNothingRecorded();
       expect(slotOf("Jugador1")).toBe("gk");
       expect(select()).toHaveValue("f7-2-3-1");
     });
 
     test("confirming records one formation-changed with the whole new pair and announces it (S35)", async () => {
-      fakeServer([FULL, START]);
       renderConsole([FULL, START]);
       fireEvent.change(select(), { target: { value: "f7-2-3-1" } });
       fireEvent.click(within(formationBar()!).getByRole("button", { name: "Cambiar a 2-3-1" }));
-      await waitFor(() => expect(sentTypes()).toEqual(["formation-changed"]));
-      const event = sent()[0] as { formationId: string; slots: { slotId: string; playerId: string }[] };
+      await waitFor(async () => expect(await recordedTypes()).toEqual(["formation-changed"]));
+      const event = (await recorded())[0] as { formationId: string; slots: { slotId: string; playerId: string }[] };
       expect(event.formationId).toBe("f7-2-3-1");
       expect(event.slots).toHaveLength(7);
       expect(event.slots.find((entry) => entry.slotId === "gk")?.playerId).toBe("p1");
@@ -287,22 +306,22 @@ describe("LiveConsole tactics (step 2.4)", () => {
       expect(select()).toHaveValue("f7-2-3-1");
     });
 
-    test("cancelling records nothing, restores the formation and gives the focus back to the select (S36)", () => {
+    test("cancelling records nothing, restores the formation and gives the focus back to the select (S36)", async () => {
       renderConsole([FULL, START]);
       fireEvent.change(select(), { target: { value: "f7-2-3-1" } });
       fireEvent.click(within(formationBar()!).getByRole("button", { name: "Cancelar" }));
-      expect(recordLiveEventAction).not.toHaveBeenCalled();
+      await expectNothingRecorded();
       expect(formationBar()).not.toBeInTheDocument();
       expect(select()).toHaveValue("f7-3-2-1");
       expect(select()).toHaveFocus();
     });
 
-    test("going back to the current formation is a no-op: no bar, nothing recorded", () => {
+    test("going back to the current formation is a no-op: no bar, nothing recorded", async () => {
       renderConsole([FULL, START]);
       fireEvent.change(select(), { target: { value: "f7-2-3-1" } });
       fireEvent.change(select(), { target: { value: "f7-3-2-1" } });
       expect(formationBar()).not.toBeInTheDocument();
-      expect(recordLiveEventAction).not.toHaveBeenCalled();
+      await expectNothingRecorded();
     });
 
     test("while previewing, taps on magnets select nothing", () => {
@@ -324,31 +343,29 @@ describe("LiveConsole tactics (step 2.4)", () => {
   });
 
   describe("legacy lineup", () => {
-    test("the derived layout is only displayed until the first tactical event (S28)", () => {
+    test("the derived layout is only displayed until the first tactical event (S28)", async () => {
       renderConsole([LEGACY, START]);
       expect(screen.getByRole("list", { name: "Alineación en el campo" })).toBeInTheDocument();
       expect(slotOf("Jugador1")).toBe("gk");
-      expect(recordLiveEventAction).not.toHaveBeenCalled();
+      await expectNothingRecorded();
     });
 
     test("the first swap records the derived pair first, at the same instant, then the swap (S29)", async () => {
-      fakeServer([LEGACY, START]);
       renderConsole([LEGACY, START]);
       fireEvent.click(magnet("Jugador2"));
       fireEvent.click(magnet("Jugador3"));
       fireEvent.click(screen.getByRole("button", { name: "Intercambiar" }));
-      await waitFor(() => expect(sentTypes()).toEqual(["formation-changed", "positions-swapped"]));
-      const [materialised, swap] = sent() as [{ formationId: string; slots: unknown[]; at: number }, { at: number }];
+      await waitFor(async () => expect(await recordedTypes()).toEqual(["formation-changed", "positions-swapped"]));
+      const [materialised, swap] = (await recorded()) as [{ formationId: string; slots: unknown[]; at: number }, { at: number }];
       expect(materialised.slots).toHaveLength(7);
       expect(materialised.at).toBe(swap.at);
     });
 
     test("a formation change on a legacy lineup is the one event (it carries the whole pair itself)", async () => {
-      fakeServer([LEGACY, START]);
       renderConsole([LEGACY, START]);
       fireEvent.change(screen.getByRole("combobox", { name: "Formación" }), { target: { value: "f7-2-3-1" } });
       fireEvent.click(screen.getByRole("button", { name: "Cambiar a 2-3-1" }));
-      await waitFor(() => expect(sentTypes()).toEqual(["formation-changed"]));
+      await waitFor(async () => expect(await recordedTypes()).toEqual(["formation-changed"]));
     });
   });
 
@@ -358,7 +375,7 @@ describe("LiveConsole tactics (step 2.4)", () => {
       expect(within(magnet("Jugador2")).getByText("0'")).toBeInTheDocument();
     });
 
-    test("before kickoff there is no formation select and the pitch gestures stay read-only (S40)", () => {
+    test("before kickoff there is no formation select and the pitch gestures stay read-only (S40)", async () => {
       renderConsole([FULL], T0);
       expect(screen.queryByRole("combobox", { name: "Formación" })).not.toBeInTheDocument();
       fireEvent.click(magnet("Jugador2"));
@@ -366,11 +383,10 @@ describe("LiveConsole tactics (step 2.4)", () => {
       expect(swapBar()).not.toBeInTheDocument();
       dragOnto(magnet("Jugador2"), magnet("Jugador3"));
       expect(swapBar()).not.toBeInTheDocument();
-      expect(recordLiveEventAction).not.toHaveBeenCalled();
+      await expectNothingRecorded();
     });
 
     test("a pre-kickoff bench drag still prepares the substitution and shows the incomer on the pitch once recorded", async () => {
-      fakeServer([FULL]);
       renderConsole([FULL], T0);
       dragOnto(magnet("Jugador8"), magnet("Jugador2"));
       expect(substitutionBar()).toHaveTextContent("Entra Jugador8");

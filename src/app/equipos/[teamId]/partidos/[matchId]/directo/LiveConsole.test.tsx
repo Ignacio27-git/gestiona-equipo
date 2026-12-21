@@ -1,11 +1,15 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import type { LiveActionResult } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/actions";
+import type { LocalEventLog } from "@/application/match/local-log";
+import { createVolatileLocalEventLog } from "@/application/match/volatile-local-log";
 import type { MatchEvent, RecordedEvent } from "@/domain/match";
 
-const { recordLiveEventAction, renderMinutesReportPdf } = vi.hoisted(() => ({ recordLiveEventAction: vi.fn(), renderMinutesReportPdf: vi.fn() }));
-vi.mock("@/app/equipos/[teamId]/partidos/[matchId]/directo/actions", () => ({ recordLiveEventAction }));
+const { local, renderMinutesReportPdf } = vi.hoisted(() => ({
+  local: { log: null as LocalEventLog | null, durable: true, appendFailures: 0 },
+  renderMinutesReportPdf: vi.fn(),
+}));
+vi.mock("@/app/_local-store/local-event-log", () => ({ openLocalEventLog: async () => ({ log: local.log!, durable: local.durable }) }));
 vi.mock("@/infrastructure/pdf", () => ({ renderMinutesReportPdf }));
 vi.mock("@/app/_pwa/OfflineWarmup", () => ({
   OfflineWarmup: ({ revision }: { revision?: number }) => <span data-testid="offline-warmup" data-revision={revision ?? ""} />,
@@ -32,17 +36,47 @@ const START: RecordedEvent = { id: "s", at: T0, type: "period-started", sequence
 
 const REPORT_META = { date: "2026-12-13", kickoffAt: null, round: 7, competition: "Liga" };
 
-/** A tiny stand-in for the server: stores what it is sent and answers with the whole log. */
-function fakeServer(initial: RecordedEvent[]) {
-  const stored = [...initial];
-  recordLiveEventAction.mockImplementation(async (input: { event: MatchEvent }): Promise<LiveActionResult> => {
-    if (!stored.some((event) => event.id === input.event.id)) stored.push({ ...input.event, sequence: stored.length + 1 } as RecordedEvent);
-    return { ok: true, log: [...stored] };
-  });
-  return stored;
+const MATCH_ID = "m1";
+
+/** The device log of the console: in memory, and able to fail its next writes the way a full or blocked disk does. */
+function deviceLog(): LocalEventLog {
+  const inner = createVolatileLocalEventLog();
+  return {
+    ...inner,
+    append: async (matchId, event) => {
+      if (local.appendFailures > 0) {
+        local.appendFailures -= 1;
+        throw new Error("quota");
+      }
+      return inner.append(matchId, event);
+    },
+  };
+}
+
+let seededIds = new Set<string>();
+
+/** The event a device stores: the server's record without the sequence, which the device assigns. */
+function plainEvent(record: RecordedEvent): MatchEvent {
+  const { sequence, ...event } = record;
+  void sequence;
+  return event;
+}
+
+/** What the console recorded on the device since it opened: everything but the server events that seeded it. */
+async function recorded(): Promise<RecordedEvent[]> {
+  await waitFor(async () => expect((await local.log!.list(MATCH_ID)).length).toBeGreaterThanOrEqual(seededIds.size));
+  return (await local.log!.list(MATCH_ID)).filter((event) => !seededIds.has(event.id));
+}
+
+const recordedTypes = async () => (await recorded()).map((event) => event.type);
+
+/** Asserts the interaction before it stored nothing: the device log still holds exactly the seeded events. */
+async function expectNothingRecorded() {
+  expect((await recorded()).map((event) => event.type)).toEqual([]);
 }
 
 function renderConsole(log: RecordedEvent[], renderedAt = T0 + 12 * MIN + 30_000, extra: Partial<React.ComponentProps<typeof LiveConsole>> = {}) {
+  seededIds = new Set(log.map((event) => event.id));
   return render(
     <LiveConsole
       teamId="t1"
@@ -60,28 +94,79 @@ function renderConsole(log: RecordedEvent[], renderedAt = T0 + 12 * MIN + 30_000
   );
 }
 
-const sentTypes = () => recordLiveEventAction.mock.calls.map((call) => (call[0] as { event: MatchEvent }).event.type);
 const magnet = (name: string) => screen.getByRole("button", { name: new RegExp(`^${name},`) });
 
 describe("LiveConsole", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(T0 + 12 * MIN + 30_000);
-    recordLiveEventAction.mockReset();
+    local.log = deviceLog();
+    local.durable = true;
+    local.appendFailures = 0;
+    seededIds = new Set();
     renderMinutesReportPdf.mockReset();
     renderMinutesReportPdf.mockResolvedValue(new Blob(["%PDF-1.3"], { type: "application/pdf" }));
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
 
-  test("asks to renew the offline copy with the length of the log, so each recorded event re-warms it", async () => {
-    fakeServer([LINEUP, START]);
+  test("asks to warm the offline copy once per mount: recording events does not renew it (PD3)", async () => {
     renderConsole([LINEUP, START]);
-    expect(screen.getByTestId("offline-warmup")).toHaveAttribute("data-revision", "2");
+    expect(screen.getByTestId("offline-warmup")).toHaveAttribute("data-revision", "");
 
     fireEvent.click(screen.getByRole("button", { name: "Pausar el reloj" }));
     await screen.findByRole("button", { name: "Reanudar el reloj" });
 
-    expect(screen.getByTestId("offline-warmup")).toHaveAttribute("data-revision", "3");
+    expect(screen.getByTestId("offline-warmup")).toHaveAttribute("data-revision", "");
+  });
+
+  test("records without the network: nothing is fetched while the coach taps (LC1)", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    renderConsole([LINEUP, START]);
+    fireEvent.click(screen.getByRole("button", { name: "Pausar el reloj" }));
+    await screen.findByRole("button", { name: "Reanudar el reloj" });
+    fireEvent.click(screen.getByRole("button", { name: "Gol del rival" }));
+    await waitFor(() => expect(screen.getByRole("group", { name: "Marcador" })).toHaveTextContent("Benjamín A0–1Betis"));
+    expect(await recordedTypes()).toEqual(["clock-paused", "opponent-goal-scored"]);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  test("the device log wins over a stale server snapshot, and a reload shows the same score and clock (LC5, LC7)", async () => {
+    const goal: MatchEvent = { id: "g", at: T0 + 5 * MIN, type: "goal-scored", scorer: "a" };
+    for (const event of [plainEvent(LINEUP), plainEvent(START), goal]) await local.log!.append(MATCH_ID, event);
+
+    const first = renderConsole([LINEUP, START]);
+    await waitFor(() => expect(screen.getByRole("group", { name: "Marcador" })).toHaveTextContent("Benjamín A1–0Betis"));
+    first.unmount();
+
+    renderConsole([LINEUP, START]);
+    await waitFor(() => expect(screen.getByRole("group", { name: "Marcador" })).toHaveTextContent("Benjamín A1–0Betis"));
+    expect(screen.getByText("12:30")).toBeInTheDocument();
+  });
+
+  test("seeds the device with the server events when it holds none (LC4)", async () => {
+    renderConsole([LINEUP, START]);
+    await waitFor(async () => expect((await local.log!.list(MATCH_ID)).map((event) => event.id)).toEqual(["l", "s"]));
+  });
+
+  test("a device that cannot save says so permanently, and the match still records (PD2)", async () => {
+    local.durable = false;
+    renderConsole([LINEUP, START]);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Este dispositivo no guarda el partido");
+    expect(screen.queryByRole("button", { name: "Reintentar" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Pausar el reloj" }));
+    await screen.findByRole("button", { name: "Reanudar el reloj" });
+    expect(screen.getByRole("alert")).toHaveTextContent("Este dispositivo no guarda el partido");
+  });
+
+  test("a device that saves shows no such warning", async () => {
+    renderConsole([LINEUP, START]);
+    await waitFor(async () => expect((await local.log!.list(MATCH_ID)).length).toBe(2));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   test("shows the score, the clock derived from the log, and the players with their minutes (S4.2)", () => {
@@ -99,32 +184,28 @@ describe("LiveConsole", () => {
   });
 
   test("pause and resume append one event each and the clock stops and goes on (S4.3)", async () => {
-    fakeServer([LINEUP, START]);
     renderConsole([LINEUP, START]);
     fireEvent.click(screen.getByRole("button", { name: "Pausar el reloj" }));
     expect(await screen.findByRole("button", { name: "Reanudar el reloj" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Reanudar el reloj" }));
     expect(await screen.findByRole("button", { name: "Pausar el reloj" })).toBeInTheDocument();
-    expect(sentTypes()).toEqual(["clock-paused", "clock-resumed"]);
-    const sent = recordLiveEventAction.mock.calls[0]![0] as { teamId: string; matchId: string; event: MatchEvent };
-    expect(sent).toMatchObject({ teamId: "t1", matchId: "m1" });
-    expect(sent.event.id).toEqual(expect.any(String));
-    expect(sent.event.at).toBe(T0 + 12 * MIN + 30_000);
+    expect(await recordedTypes()).toEqual(["clock-paused", "clock-resumed"]);
+    const [paused] = await recorded();
+    expect(paused!.id).toEqual(expect.any(String));
+    expect(paused!.at).toBe(T0 + 12 * MIN + 30_000);
   });
 
   test("before kickoff the lineup shows and «Empezar partido» appends the period start (R4.4)", async () => {
-    fakeServer([LINEUP]);
     renderConsole([LINEUP], T0);
     expect(screen.getByRole("button", { name: "Reanudar el reloj" })).toBeDisabled();
     expect(screen.getByRole("link", { name: "Cambiar la alineación" })).toHaveAttribute("href", "/equipos/t1/partidos/m1/alineacion");
     fireEvent.click(screen.getByRole("button", { name: "Empezar partido" }));
     expect(await screen.findByRole("button", { name: "Terminar periodo" })).toBeInTheDocument();
-    expect(sentTypes()).toEqual(["period-started"]);
+    expect(await recordedTypes()).toEqual(["period-started"]);
     expect(screen.queryByRole("link", { name: "Cambiar la alineación" })).not.toBeInTheDocument();
   });
 
   test("a two-tap substitution, pitch then bench, confirmed with «Cambio» appends one event (S4.8)", async () => {
-    fakeServer([LINEUP, START]);
     renderConsole([LINEUP, START]);
     fireEvent.click(magnet("Marta"));
     expect(magnet("Marta")).toHaveAttribute("aria-pressed", "true");
@@ -132,31 +213,30 @@ describe("LiveConsole", () => {
     const bar = screen.getByRole("group", { name: "Confirmar el cambio" });
     expect(bar).toHaveTextContent("Sale Marta");
     expect(bar).toHaveTextContent("Entra Lola");
-    expect(recordLiveEventAction).not.toHaveBeenCalled();
+    await expectNothingRecorded();
 
     fireEvent.click(within(bar).getByRole("button", { name: "Cambio" }));
     await waitFor(() => expect(magnet("Marta")).toHaveAccessibleName(/en el banquillo/));
     expect(magnet("Lola")).toHaveAccessibleName(/en el campo/);
-    expect(sentTypes()).toEqual(["substitution"]);
-    expect(recordLiveEventAction.mock.calls[0]![0].event).toMatchObject({ outPlayerId: "a", inPlayerId: "c" });
+    expect(await recordedTypes()).toEqual(["substitution"]);
+    expect((await recorded())[0]).toMatchObject({ outPlayerId: "a", inPlayerId: "c" });
     expect(screen.queryByRole("group", { name: "Confirmar el cambio" })).not.toBeInTheDocument();
   });
 
   test("the same substitution works bench first, then pitch (S4.10)", async () => {
-    fakeServer([LINEUP, START]);
     renderConsole([LINEUP, START]);
     fireEvent.click(magnet("Lola"));
     fireEvent.click(magnet("Marta"));
     fireEvent.click(screen.getByRole("button", { name: "Cambio" }));
-    await waitFor(() => expect(sentTypes()).toEqual(["substitution"]));
+    await waitFor(async () => expect(await recordedTypes()).toEqual(["substitution"]));
   });
 
-  test("cancelling the substitution appends nothing and clears the selection", () => {
+  test("cancelling the substitution appends nothing and clears the selection", async () => {
     renderConsole([LINEUP, START]);
     fireEvent.click(magnet("Marta"));
     fireEvent.click(magnet("Lola"));
     fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
-    expect(recordLiveEventAction).not.toHaveBeenCalled();
+    await expectNothingRecorded();
     expect(magnet("Marta")).toHaveAttribute("aria-pressed", "false");
     expect(screen.queryByRole("group", { name: "Confirmar el cambio" })).not.toBeInTheDocument();
   });
@@ -167,7 +247,6 @@ describe("LiveConsole", () => {
       START,
       { id: "x", at: T0 + 5 * MIN, type: "substitution", outPlayerId: "a", inPlayerId: "c", sequence: 3 },
     ];
-    fakeServer(log);
     renderConsole(log);
     fireEvent.click(magnet("Marta"));
     fireEvent.click(magnet("Lola"));
@@ -175,10 +254,10 @@ describe("LiveConsole", () => {
     expect(bar).toHaveTextContent("Sale Lola · Entra Marta");
     expect(screen.getByRole("status")).toHaveTextContent("vuelve a entrar");
     fireEvent.click(screen.getByRole("button", { name: "Cambio" }));
-    await waitFor(() => expect(sentTypes()).toEqual(["substitution"]));
+    await waitFor(async () => expect(await recordedTypes()).toEqual(["substitution"]));
   });
 
-  test("dragging a bench magnet onto a pitch magnet selects the pair and still asks to confirm (S4.9)", () => {
+  test("dragging a bench magnet onto a pitch magnet selects the pair and still asks to confirm (S4.9)", async () => {
     renderConsole([LINEUP, START]);
     const target = magnet("Marta");
     document.elementFromPoint = () => target;
@@ -187,30 +266,28 @@ describe("LiveConsole", () => {
     fireEvent.pointerMove(lola, { pointerId: 1, clientX: 40, clientY: 40 });
     fireEvent.pointerUp(lola, { pointerId: 1, clientX: 40, clientY: 40 });
     expect(screen.getByRole("group", { name: "Confirmar el cambio" })).toHaveTextContent("Sale Marta · Entra Lola");
-    expect(recordLiveEventAction).not.toHaveBeenCalled();
+    await expectNothingRecorded();
   });
 
   test("ending the period asks first, then shows «Deshacer» and the next period can start (S4.4)", async () => {
-    fakeServer([LINEUP, START]);
     renderConsole([LINEUP, START]);
     fireEvent.click(screen.getByRole("button", { name: "Terminar periodo" }));
     fireEvent.click(screen.getByRole("button", { name: "No, seguir" }));
-    expect(recordLiveEventAction).not.toHaveBeenCalled();
+    await expectNothingRecorded();
 
     fireEvent.click(screen.getByRole("button", { name: "Terminar periodo" }));
     fireEvent.click(screen.getByRole("button", { name: "Sí, terminar" }));
     expect(await screen.findByRole("button", { name: "Deshacer" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Empezar periodo 2" })).toBeInTheDocument();
-    expect(sentTypes()).toEqual(["period-ended"]);
+    expect(await recordedTypes()).toEqual(["period-ended"]);
   });
 
   test("«Deshacer» appends a void of that period end and leaves the clock paused (S4.5)", async () => {
     const log: RecordedEvent[] = [LINEUP, START, { id: "end", at: T0 + 20 * MIN, type: "period-ended", sequence: 3 }];
-    fakeServer(log);
     renderConsole(log, T0 + 21 * MIN);
     fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
     expect(await screen.findByRole("button", { name: "Reanudar el reloj" })).toBeEnabled();
-    expect(recordLiveEventAction.mock.calls[0]![0].event).toMatchObject({ type: "void", targetId: "end" });
+    expect((await recorded())[0]).toMatchObject({ type: "void", targetId: "end" });
     expect(screen.queryByRole("button", { name: "Deshacer" })).not.toBeInTheDocument();
   });
 
@@ -241,20 +318,17 @@ describe("LiveConsole", () => {
     expect(screen.getByRole("button", { name: "Deshacer" })).toBeInTheDocument();
   });
 
-  test("a failed save shows the failure and retry resends the same event, exactly one event after success (S4.18)", async () => {
-    const stored = fakeServer([LINEUP, START]);
-    recordLiveEventAction.mockResolvedValueOnce({ ok: false, code: "no-disponible", message: "No se ha podido completar la operación.", retryable: true });
+  test("a failed save shows the failure and retry stores the same event, exactly one event after success (S4.18)", async () => {
+    local.appendFailures = 1;
     renderConsole([LINEUP, START]);
     fireEvent.click(screen.getByRole("button", { name: "Pausar el reloj" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("No se ha podido completar la operación.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("No se ha podido guardar. Inténtalo de nuevo.");
     expect(screen.getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
-    expect(stored).toHaveLength(2);
+    await expectNothingRecorded();
 
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
-    expect(recordLiveEventAction).toHaveBeenCalledTimes(2);
-    expect(recordLiveEventAction.mock.calls[1]![0].event).toEqual(recordLiveEventAction.mock.calls[0]![0].event);
-    expect(stored.filter((event) => event.type === "clock-paused")).toHaveLength(1);
+    expect(await recordedTypes()).toEqual(["clock-paused"]);
   });
 
   test("an owed player is marked with text and the dashed outline hook, and the legend explains it (S4.12, S4.14)", () => {
@@ -301,61 +375,57 @@ describe("LiveConsole", () => {
       { id: "s2", at: T0 + 25 * MIN, type: "period-started", sequence: 4 },
       { id: "e2", at: T0 + 45 * MIN, type: "period-ended", sequence: 5 },
     ];
-    const lastEvent = () => recordLiveEventAction.mock.calls.at(-1)![0].event as Record<string, unknown>;
+    const lastEvent = async () => (await recorded()).at(-1)! as unknown as Record<string, unknown>;
     const choose = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
     test("«Gol nuestro» opens the scorer picker with focus inside; one tap records the goal with no manual minute (MG1.2)", async () => {
-      fakeServer([LINEUP, START]);
       renderConsole([LINEUP, START]);
       fireEvent.click(screen.getByRole("button", { name: "Gol nuestro" }));
       const picker = screen.getByRole("group", { name: "¿Quién ha marcado?" });
       expect(within(picker).getByRole("group", { name: "En el campo" })).toBeInTheDocument();
       expect(picker.contains(document.activeElement)).toBe(true);
-      expect(recordLiveEventAction).not.toHaveBeenCalled();
+      await expectNothingRecorded();
 
       fireEvent.click(within(picker).getByRole("button", { name: "10 · Marta" }));
       await waitFor(() => expect(screen.getByRole("group", { name: "Marcador" })).toHaveTextContent("Benjamín A1–0Betis"));
-      expect(sentTypes()).toEqual(["goal-scored"]);
-      expect(lastEvent()).toMatchObject({ type: "goal-scored", scorer: "a" });
-      expect(lastEvent()).not.toHaveProperty("minute");
+      expect(await recordedTypes()).toEqual(["goal-scored"]);
+      expect((await lastEvent())).toMatchObject({ type: "goal-scored", scorer: "a" });
+      expect((await lastEvent())).not.toHaveProperty("minute");
       expect(screen.queryByRole("group", { name: "¿Quién ha marcado?" })).not.toBeInTheDocument();
     });
 
-    test("cancelling the scorer picker records nothing", () => {
+    test("cancelling the scorer picker records nothing", async () => {
       renderConsole([LINEUP, START]);
       fireEvent.click(screen.getByRole("button", { name: "Gol nuestro" }));
       fireEvent.click(within(screen.getByRole("group", { name: "¿Quién ha marcado?" })).getByRole("button", { name: "Cancelar" }));
-      expect(recordLiveEventAction).not.toHaveBeenCalled();
+      await expectNothingRecorded();
       expect(screen.queryByRole("group", { name: "¿Quién ha marcado?" })).not.toBeInTheDocument();
     });
 
     test("«Autogol del rival» records our goal as an opponent own goal", async () => {
-      fakeServer([LINEUP, START]);
       renderConsole([LINEUP, START]);
       fireEvent.click(screen.getByRole("button", { name: "Gol nuestro" }));
       fireEvent.click(screen.getByRole("button", { name: "Autogol del rival" }));
-      await waitFor(() => expect(sentTypes()).toEqual(["goal-scored"]));
-      expect(lastEvent()).toMatchObject({ type: "goal-scored", opponentOwnGoal: true });
-      expect(lastEvent()).not.toHaveProperty("scorer");
+      await waitFor(async () => expect(await recordedTypes()).toEqual(["goal-scored"]));
+      expect((await lastEvent())).toMatchObject({ type: "goal-scored", opponentOwnGoal: true });
+      expect((await lastEvent())).not.toHaveProperty("scorer");
     });
 
     test("«Gol del rival» records one opponent goal in a single tap (MG1.1)", async () => {
-      fakeServer([LINEUP, START]);
       renderConsole([LINEUP, START]);
       fireEvent.click(screen.getByRole("button", { name: "Gol del rival" }));
       await waitFor(() => expect(screen.getByRole("group", { name: "Marcador" })).toHaveTextContent("Benjamín A0–1Betis"));
-      expect(sentTypes()).toEqual(["opponent-goal-scored"]);
-      expect(lastEvent()).not.toHaveProperty("minute");
+      expect(await recordedTypes()).toEqual(["opponent-goal-scored"]);
+      expect((await lastEvent())).not.toHaveProperty("minute");
     });
 
     test("a goal by a bench player is recorded and warns in Avisos (MG1.4)", async () => {
-      fakeServer([LINEUP, START]);
       renderConsole([LINEUP, START]);
       fireEvent.click(screen.getByRole("button", { name: "Gol nuestro" }));
       fireEvent.click(screen.getByRole("button", { name: "7 · Lola" }));
       const warnings = await screen.findByRole("region", { name: "Avisos" });
       expect(warnings).toHaveTextContent("El autor del gol no estaba en el campo.");
-      expect(sentTypes()).toEqual(["goal-scored"]);
+      expect(await recordedTypes()).toEqual(["goal-scored"]);
     });
 
     test("before kickoff the goal buttons and the correction forms are disabled", () => {
@@ -367,8 +437,7 @@ describe("LiveConsole", () => {
     });
 
     test("a pending failed save disables the goal buttons until Retry (R4.17)", async () => {
-      fakeServer([LINEUP, START]);
-      recordLiveEventAction.mockResolvedValueOnce({ ok: false, code: "no-disponible", message: "No se ha podido completar la operación.", retryable: true });
+      local.appendFailures = 1;
       renderConsole([LINEUP, START]);
       fireEvent.click(screen.getByRole("button", { name: "Gol del rival" }));
       expect(await screen.findByRole("alert")).toBeInTheDocument();
@@ -376,11 +445,10 @@ describe("LiveConsole", () => {
       expect(screen.getByRole("button", { name: "Gol nuestro" })).toBeDisabled();
       fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
       await waitFor(() => expect(screen.getByRole("button", { name: "Gol del rival" })).toBeEnabled());
-      expect(recordLiveEventAction.mock.calls[1]![0].event).toEqual(recordLiveEventAction.mock.calls[0]![0].event);
+      expect(await recordedTypes()).toEqual(["opponent-goal-scored"]);
     });
 
     test("a forgotten substitution: form, confirm bar with the minute, one late-substitution recorded (MC7.1)", async () => {
-      fakeServer([LINEUP, START]);
       renderConsole([LINEUP, START]);
       fireEvent.click(screen.getByRole("button", { name: "Añadir cambio olvidado" }));
       const form = screen.getByRole("group", { name: "Añadir cambio olvidado" });
@@ -392,17 +460,16 @@ describe("LiveConsole", () => {
       const bar = within(form).getByRole("group", { name: "Confirmar el cambio" });
       expect(bar).toHaveTextContent("Sale Marta · Entra Lola");
       expect(bar).toHaveTextContent("Periodo 1, minuto 5");
-      expect(recordLiveEventAction).not.toHaveBeenCalled();
+      await expectNothingRecorded();
 
       fireEvent.click(within(bar).getByRole("button", { name: "Cambio" }));
-      await waitFor(() => expect(sentTypes()).toEqual(["late-substitution"]));
-      expect(lastEvent()).toMatchObject({ type: "late-substitution", outPlayerId: "a", inPlayerId: "c", minute: { period: 1, minute: 5 } });
+      await waitFor(async () => expect(await recordedTypes()).toEqual(["late-substitution"]));
+      expect((await lastEvent())).toMatchObject({ type: "late-substitution", outPlayerId: "a", inPlayerId: "c", minute: { period: 1, minute: 5 } });
       expect(screen.queryByRole("group", { name: "Añadir cambio olvidado" })).not.toBeInTheDocument();
       await waitFor(() => expect(magnet("Lola")).toHaveAccessibleName(/en el campo/));
     });
 
     test("the late substitution confirm bar previews warnings and still records (MC7.2)", async () => {
-      fakeServer([LINEUP, START]);
       renderConsole([LINEUP, START]);
       fireEvent.click(screen.getByRole("button", { name: "Añadir cambio olvidado" }));
       choose("Sale", "a");
@@ -411,23 +478,27 @@ describe("LiveConsole", () => {
       fireEvent.change(screen.getByLabelText("Minuto"), { target: { value: "3" } });
       expect(screen.getByRole("status")).toHaveTextContent("no se ha jugado o no existe");
       fireEvent.click(screen.getByRole("button", { name: "Cambio" }));
-      await waitFor(() => expect(sentTypes()).toEqual(["late-substitution"]));
+      await waitFor(async () => expect(await recordedTypes()).toEqual(["late-substitution"]));
     });
 
-    test("cancelling the late substitution appends nothing and closes the form (MC7.3)", () => {
+    test("cancelling the late substitution appends nothing and closes the form (MC7.3)", async () => {
       renderConsole([LINEUP, START]);
       fireEvent.click(screen.getByRole("button", { name: "Añadir cambio olvidado" }));
       choose("Sale", "a");
       choose("Entra", "c");
       fireEvent.change(screen.getByLabelText("Minuto"), { target: { value: "5" } });
       fireEvent.click(within(screen.getByRole("group", { name: "Confirmar el cambio" })).getByRole("button", { name: "Cancelar" }));
-      expect(recordLiveEventAction).not.toHaveBeenCalled();
+      await expectNothingRecorded();
       expect(screen.queryByRole("group", { name: "Añadir cambio olvidado" })).not.toBeInTheDocument();
     });
 
     test("a late substitution refused for good shows Discard, and no new correction can be added until then", async () => {
-      fakeServer([LINEUP, START]);
-      recordLiveEventAction.mockResolvedValueOnce({ ok: false, code: "no-permitido", message: "Esa acción no está permitida.", retryable: false });
+      // The device already holds, as its own, a different event with the id the next tap will get: the append is refused for good.
+      const TAKEN = "00000000-0000-4000-8000-000000000001";
+      vi.spyOn(crypto, "randomUUID").mockReturnValue(TAKEN);
+      await local.log!.append(MATCH_ID, { id: "l", at: T0, type: "lineup-set", starters: ["a", "b"], bench: ["c", "d"] });
+      await local.log!.append(MATCH_ID, { id: "s", at: T0, type: "period-started" });
+      await local.log!.append(MATCH_ID, { id: TAKEN, at: T0 + 1, type: "clock-paused" });
       renderConsole([LINEUP, START]);
       fireEvent.click(screen.getByRole("button", { name: "Añadir cambio olvidado" }));
       choose("Sale", "a");
@@ -441,7 +512,6 @@ describe("LiveConsole", () => {
     });
 
     test("a forgotten goal: side, scorer, period and minute are recorded with the manual minute and warn at that minute (MG7.3)", async () => {
-      fakeServer([LINEUP, START]);
       renderConsole([LINEUP, START]);
       fireEvent.click(screen.getByRole("button", { name: "Añadir gol olvidado" }));
       const form = screen.getByRole("group", { name: "Añadir gol olvidado" });
@@ -452,49 +522,46 @@ describe("LiveConsole", () => {
       expect(within(bar).getByRole("status")).toHaveTextContent("El autor del gol no estaba en el campo.");
 
       fireEvent.click(within(bar).getByRole("button", { name: "Añadir gol" }));
-      await waitFor(() => expect(sentTypes()).toEqual(["goal-scored"]));
-      expect(lastEvent()).toMatchObject({ type: "goal-scored", scorer: "c", minute: { period: 1, minute: 4 } });
+      await waitFor(async () => expect(await recordedTypes()).toEqual(["goal-scored"]));
+      expect((await lastEvent())).toMatchObject({ type: "goal-scored", scorer: "c", minute: { period: 1, minute: 4 } });
       expect(screen.queryByRole("group", { name: "Añadir gol olvidado" })).not.toBeInTheDocument();
     });
 
     test("a forgotten rival goal is recorded with its minute", async () => {
-      fakeServer([LINEUP, START]);
       renderConsole([LINEUP, START]);
       fireEvent.click(screen.getByRole("button", { name: "Añadir gol olvidado" }));
       fireEvent.click(screen.getByRole("radio", { name: "Gol del rival" }));
       fireEvent.change(screen.getByLabelText("Minuto"), { target: { value: "9" } });
       fireEvent.click(screen.getByRole("button", { name: "Añadir gol" }));
-      await waitFor(() => expect(sentTypes()).toEqual(["opponent-goal-scored"]));
-      expect(lastEvent()).toMatchObject({ minute: { period: 1, minute: 9 } });
+      await waitFor(async () => expect(await recordedTypes()).toEqual(["opponent-goal-scored"]));
+      expect((await lastEvent())).toMatchObject({ minute: { period: 1, minute: 9 } });
     });
 
-    test("cancelling the forgotten goal appends nothing", () => {
+    test("cancelling the forgotten goal appends nothing", async () => {
       renderConsole([LINEUP, START]);
       fireEvent.click(screen.getByRole("button", { name: "Añadir gol olvidado" }));
       fireEvent.click(within(screen.getByRole("group", { name: "Añadir gol olvidado" })).getAllByRole("button", { name: "Cancelar" })[0]!);
-      expect(recordLiveEventAction).not.toHaveBeenCalled();
+      await expectNothingRecorded();
       expect(screen.queryByRole("group", { name: "Añadir gol olvidado" })).not.toBeInTheDocument();
     });
 
     test("the corrections list voids a goal with «Anular» and restores it with «Recuperar» (MC8.1)", async () => {
       const log: RecordedEvent[] = [LINEUP, START, { id: "g1", at: T0 + 5 * MIN, type: "goal-scored", scorer: "a", sequence: 3 }];
-      fakeServer(log);
       renderConsole(log);
       expect(screen.getByRole("group", { name: "Marcador" })).toHaveTextContent("Benjamín A1–0Betis");
       fireEvent.click(screen.getByRole("button", { name: /^Anular: Gol de Marta/ }));
       await waitFor(() => expect(screen.getByRole("group", { name: "Marcador" })).toHaveTextContent("Benjamín A0–0Betis"));
-      expect(lastEvent()).toMatchObject({ type: "void", targetId: "g1" });
-      const voidId = lastEvent().id as string;
+      expect((await lastEvent())).toMatchObject({ type: "void", targetId: "g1" });
+      const voidId = (await lastEvent()).id as string;
 
       fireEvent.click(await screen.findByRole("button", { name: /^Recuperar: Gol de Marta/ }));
       await waitFor(() => expect(screen.getByRole("group", { name: "Marcador" })).toHaveTextContent("Benjamín A1–0Betis"));
-      expect(lastEvent()).toMatchObject({ type: "void", targetId: voidId });
-      expect(sentTypes()).toEqual(["void", "void"]);
+      expect((await lastEvent())).toMatchObject({ type: "void", targetId: voidId });
+      expect(await recordedTypes()).toEqual(["void", "void"]);
     });
 
     test("after the implicit end clock and live substitutions are off while goals, late forms and corrections stay (LM3.2)", async () => {
       const log: RecordedEvent[] = [...FULL_TIME, { id: "g1", at: T0 + 30 * MIN, type: "goal-scored", scorer: "a", sequence: 6 }];
-      fakeServer(log);
       renderConsole(log, T0 + 46 * MIN);
       expect(screen.getByText("Partido terminado")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Reanudar el reloj" })).toBeDisabled();
@@ -507,18 +574,17 @@ describe("LiveConsole", () => {
       expect(screen.getByRole("button", { name: "Añadir gol olvidado" })).toBeEnabled();
 
       fireEvent.click(screen.getByRole("button", { name: /^Anular: Gol de Marta/ }));
-      await waitFor(() => expect(sentTypes()).toEqual(["void"]));
+      await waitFor(async () => expect(await recordedTypes()).toEqual(["void"]));
     });
 
     test("a late goal after the end records without any clock warning (MG7.1)", async () => {
-      fakeServer(FULL_TIME);
       renderConsole(FULL_TIME, T0 + 46 * MIN);
       fireEvent.click(screen.getByRole("button", { name: "Añadir gol olvidado" }));
       fireEvent.click(within(screen.getByRole("group", { name: "Añadir gol olvidado" })).getByRole("button", { name: "10 · Marta" }));
       fireEvent.change(screen.getByLabelText("Minuto"), { target: { value: "12" } });
       expect(within(screen.getByRole("group", { name: "Confirmar el gol" })).queryByRole("status")).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Añadir gol" }));
-      await waitFor(() => expect(sentTypes()).toEqual(["goal-scored"]));
+      await waitFor(async () => expect(await recordedTypes()).toEqual(["goal-scored"]));
       expect(screen.queryByRole("region", { name: "Avisos" })).not.toBeInTheDocument();
       expect(screen.getByRole("group", { name: "Marcador" })).toHaveTextContent("Benjamín A1–0Betis");
     });
@@ -565,7 +631,6 @@ describe("LiveConsole", () => {
     });
 
     test("a correction after the end generates the report again with the new score (S2.12c)", async () => {
-      fakeServer(FULL_TIME);
       renderConsole(FULL_TIME, T0 + 46 * MIN);
       await screen.findByRole("button", { name: "Descargar PDF" });
 
@@ -578,7 +643,6 @@ describe("LiveConsole", () => {
 
     test("the report button goes away if a correction reopens the match", async () => {
       const log: RecordedEvent[] = [...FULL_TIME];
-      fakeServer(log);
       renderConsole(log, T0 + 46 * MIN);
       await screen.findByRole("button", { name: "Descargar PDF" });
 
@@ -622,7 +686,7 @@ describe("LiveConsole", () => {
       expect(magnet("Jugador8")).toHaveAccessibleName(/en el banquillo/);
     });
 
-    test("the pitch is read-only: a tap selects nothing and shows no bar (S36)", () => {
+    test("the pitch is read-only: a tap selects nothing and shows no bar (S36)", async () => {
       renderF7([WITH_FORMATION]);
       fireEvent.click(magnet("Jugador2"));
       fireEvent.click(magnet("Jugador8"));
@@ -630,7 +694,7 @@ describe("LiveConsole", () => {
       expect(magnet("Jugador8")).toHaveAttribute("aria-pressed", "false");
       expect(screen.queryByRole("group", { name: "Confirmar el cambio" })).not.toBeInTheDocument();
       expect(document.querySelectorAll("[data-free-slot]")).toHaveLength(0);
-      expect(recordLiveEventAction).not.toHaveBeenCalled();
+      await expectNothingRecorded();
     });
 
     const dragOnto = (source: HTMLElement, over: Element) => {
@@ -642,13 +706,13 @@ describe("LiveConsole", () => {
       document.elementFromPoint = original;
     };
 
-    test("the pre-kickoff drag of 1.8 still works: a bench magnet dropped on a pitch magnet prepares the substitution (S36)", () => {
+    test("the pre-kickoff drag of 1.8 still works: a bench magnet dropped on a pitch magnet prepares the substitution (S36)", async () => {
       renderF7([WITH_FORMATION]);
       dragOnto(magnet("Jugador8"), magnet("Jugador2"));
       const bar = screen.getByRole("group", { name: "Confirmar el cambio" });
       expect(bar).toHaveTextContent("Sale Jugador2");
       expect(bar).toHaveTextContent("Entra Jugador8");
-      expect(recordLiveEventAction).not.toHaveBeenCalled();
+      await expectNothingRecorded();
     });
 
     test("and the reverse: a pitch magnet dropped on a bench magnet prepares the same substitution; pitch onto pitch drafts nothing", () => {
@@ -661,15 +725,14 @@ describe("LiveConsole", () => {
       expect(bar).toHaveTextContent("Entra Jugador9");
     });
 
-    test("a legacy lineup before kickoff shows the derived pitch, read-only and without any event (S28)", () => {
+    test("a legacy lineup before kickoff shows the derived pitch, read-only and without any event (S28)", async () => {
       renderF7([LEGACY_F7]);
       expect(screen.getByRole("list", { name: "Alineación en el campo" })).toBeInTheDocument();
       expect(magnet("Jugador1").closest("li")?.getAttribute("data-slot")).toBe("gk");
-      expect(recordLiveEventAction).not.toHaveBeenCalled();
+      await expectNothingRecorded();
     });
 
     test("after kickoff the pitch keeps the slots and the two-tap substitution bench-to-pitch still works (S33)", () => {
-      fakeServer([WITH_FORMATION]);
       renderF7([WITH_FORMATION, { id: "s7", at: T0, type: "period-started", sequence: 2 }], T0 + 5 * MIN);
       expect(screen.getByRole("list", { name: "Alineación en el campo" })).toBeInTheDocument();
       fireEvent.click(magnet("Jugador2"));
