@@ -1391,7 +1391,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
-## [ ] 4.2 · Almacén local de eventos
+## [x] 4.2 · Almacén local de eventos
 
 **Objetivo.** Adaptador de IndexedDB para el puerto de eventos del paso 1.3.
 
@@ -1427,6 +1427,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - Huecos aceptados hasta el 4.3: el informe, los invitados y la carga de `/directo` leen el servidor y no ven los eventos solo locales; no se purgan los eventos sin sincronizar; se supone una sola pestaña; las secuencias locales son solo un orden local (el 4.3 las reasigna en el servidor); la alineación y los invitados siguen siendo en línea.
 - Pruebas (2026-12-21): `pnpm lint` y `pnpm typecheck` limpios (los dos avisos de `rfaf-refresh.test.ts` ya existían); `pnpm test` 3971 en verde (299 archivos); `pnpm test:e2e` 173 de 173 en verde (2 nuevas en `pwa-offline.spec.ts`: partido completo sin conexión con recarga, y el servidor solo con la alineación). Las pruebas e2e de `live-match`, `live-tactics` y `match-corrections` se adaptaron al almacén local (ver el registro de desviaciones).
 - Pendiente a mano, en un dispositivo real: registrar un partido completo en modo avión, cerrar la app y reabrirla sin conexión (lo de «Revisar»). Se hará en la campaña final con la app real, como en el 4.1.
+- Cierre (2026-12-21): cambio SDD `local-event-store` archivado (Engram: `sdd/local-event-store/archive-report`), con 36 de 36 tareas. Veredicto de verificación: PASS WITH WARNINGS, sin críticos (`sdd/local-event-store/verify-report`). Especificaciones principales: `sdd/specs/local-event-store` (nueva) y `sdd/specs/live-match-console` (con R4.17 enmendado y LC3, LC5, LC6 y LC8 según la decisión PD1). Pruebas: 3971 unitarias en verde (299 archivos) y 173 e2e en verde; lint sin errores (2 avisos previos) y typecheck limpio. Avisos heredados: el e2e se escribió después del comportamiento (registro de desviaciones) y se quitó de `live-match` la comprobación de que la alineación redirige a `directo` tras el final, que el paso 4.3 debe restaurar. Quedan para la campaña final en dispositivos reales el aviso permanente del dispositivo (sin revisión visual, al no haber MCP de Playwright) y la prueba de «Revisar».
 
 ---
 
@@ -1456,11 +1457,13 @@ Objetivo: subir a Supabase los eventos pendientes al volver la red (D-12).
 Entregables: cola de envío idempotente (reintentar no duplica eventos); un único dispositivo
 registra cada partido, así que no hay fusiones; estado de sincronización visible para el
 entrenador. Plantéame cómo se asigna y se libera el dispositivo de un partido.
+Heredado de 4.2 (D-49): restaurar en `live-match.spec` la comprobación de redirección de la alineación tras el final, y resolver los huecos aceptados de 4.2 (lectores del servidor, reasignación de secuencias y regla de purga).
 Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
 ```
 
 **Notas:**
+- Obligaciones heredadas de 4.2 (2026-12-21, D-49): (1) restaurar en `tests/e2e/live-match.spec.ts` la comprobación de que la alineación de un partido empezado redirige a `directo` tras el final, que se quitó en 4.2 porque el servidor todavía no conoce el partido; (2) resolver los huecos aceptados de 4.2: que los lectores del servidor (informe de partido, invitados y carga de `/directo`) vean los eventos solo locales, reasignar en el servidor las secuencias locales en orden local al subir, y fijar la regla de purga de los eventos sin sincronizar.
 
 ---
 
