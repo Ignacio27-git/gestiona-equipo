@@ -477,6 +477,32 @@ Defectos encontrados y corregidos (`fix(directo)`, `fix(sync)`, `fix(pwa)`):
 4. El aviso de huérfanos de `/entrar` decía «Se eliminan … 1 evento»: ahora va en singular.
 5. El aviso de subida pendiente decía «Se subirán» con un evento: ahora «Se subirá».
 
+## Interfaz del paso 5.1 · Enlace de familias
+
+Página del entrenador `/equipos/[teamId]/familias`, botón en la página del equipo y página pública `/familias/[token]` (cambio SDD `family-link`, un PR de fase con `size:exception`). Decisión: D-51. Aquí solo se anota lo visual.
+
+**Sin componentes nuevos en `src/app/_components/`.** Reutiliza `ActionButton`, `LinkButton` y `FormMessage`. `FamilyLinkPanel` y `FamilyCalendar` viven junto a sus páginas. `kickoffLabel` pasa a `src/app/_lib/` para que la fecha y la hora se lean igual en el calendario del entrenador y en el de familias. Sin tokens nuevos.
+
+- **Botón del equipo.** «Enlace para familias» (`LinkButton` con contorno) en la navegación de la página del equipo, después de «Plantilla» y «Partidos» y antes de «Formato y reglas».
+- **Página del entrenador.** Título «Enlace para familias» (`type-headline`), el nombre del equipo debajo (`text-ink-2`) y «Volver» al final.
+  - **Sin enlace.** «Este equipo aún no tiene enlace.» y la explicación de lo que verán las familias (fecha, hora, rival, local o visitante, jornada y competición, desde el móvil y sin usuario ni contraseña), con «Crear enlace» como acción principal. Tras desactivar: «Este equipo no tiene enlace activo.» con el aviso «Enlace desactivado. Las familias que lo tenían ya no pueden verlo.».
+  - **Enlace recién creado o regenerado.** Bloque «Enlace nuevo» con borde `ink`: campo de solo lectura «Enlace para compartir» (56 px, se selecciona entero al recibir el foco), «Cópialo ahora: por seguridad no se volverá a mostrar. Si lo pierdes, tendrás que regenerarlo.», «Copiar enlace» (principal) y, al copiar, «Enlace copiado.». Recargar la página lo hace desaparecer.
+  - **Enlace activo.** «Enlace activo» (`type-title`), «Creado el …» y, si procede, «· Regenerado el …», la nota de que el enlace no se vuelve a mostrar y dos acciones con contorno: «Regenerar» y «Desactivar enlace».
+  - **Confirmaciones.** En el propio panel, sin modal y sin cambiar la URL, con el patrón de aviso (`border-l-4 border-magnet` sobre `bg-board-2`): «¿Regenerar el enlace? El anterior dejará de funcionar de inmediato y tendrás que compartir el nuevo.» o «¿Desactivar el enlace? Las familias que lo tengan dejarán de ver el calendario de inmediato.», con «Sí, regenerar» o «Sí, desactivar» (`magnet`) y «Cancelar» (contorno) en dos columnas.
+- **Página pública.** Sin nada de la app ni de la sesión, columna de 560 px como máximo: nombre del equipo (`type-headline`), «Calendario de partidos» y las secciones «Próximos» y «Jugados» (`type-title`). Cada partido es una tarjeta con borde `ink`: fecha y hora (o «Hora por confirmar»), el rival en `type-team` y una fila de etiquetas con «Local» o «Visitante», «Jornada N» y la competición. Estados vacíos: «No hay partidos próximos.» y «Todavía no se ha jugado ningún partido.». Sin jugadores, resultados, equipación ni campo.
+- **404.** «Enlace no disponible» y «Este enlace no existe o ya no está activo. Pide uno nuevo al entrenador del equipo.», centrado y sin decir por qué; es el mismo para un enlace mal formado, desconocido, regenerado o desactivado.
+- **Reglas aplicadas.** Una sola acción principal por bloque; los textos largos (nombre del equipo, rival y competición) parten palabras en lugar de desbordar; objetivos de al menos 44 px.
+
+**Comprobaciones automáticas.** Pruebas de componente de `FamilyLinkPanel` (enlace solo desde el estado de la acción, confirmaciones, aviso de copiado reiniciado con un enlace nuevo) y de `FamilyCalendar`, pruebas de las dos páginas y el e2e `family-link` (con un contexto de navegador sin cookies).
+
+**Revisión visual con el MCP de Playwright (regla 14): hecha el 2026-12-21** con `pnpm start` contra la pila local y un equipo desechable. Ocho estados (botón del equipo; página del entrenador sin enlace; enlace recién creado con «Copiar enlace»; confirmación de regenerar; confirmación de desactivar; página pública con próximos y jugados, incluida «Hora por confirmar»; página pública vacía; 404 «Enlace no disponible») a 360 y 414 px, en tema claro y oscuro: 32 capturas. Sin desplazamiento horizontal, con objetivos de 44 px y contraste AA medidos. La página pública no muestra jugadores, resultados, equipación ni partidos archivados, y sin cookies responde 200 sin crear ninguna.
+
+Defectos encontrados y corregidos (`138afa3`, con prueba en rojo y luego en verde):
+
+1. «Enlace copiado.» seguía visible tras regenerar y se refería al enlace que ya no funciona: el bloque del enlace va ahora con el token como clave y empieza sin el aviso.
+2. Tras desactivar, el panel decía «Este equipo aún no tiene enlace», como si nunca hubiera tenido uno: ahora dice «Este equipo no tiene enlace activo.».
+3. La explicación de «Crear enlace» no enumeraba todo lo que se muestra: ahora nombra fecha, hora, rival, local o visitante, jornada y competición.
+
 ---
 
 # Registro de desviaciones
@@ -536,3 +562,4 @@ Defectos encontrados y corregidos (`fix(directo)`, `fix(sync)`, `fix(pwa)`):
 | 2026-12-18 | 4.1 | La revisión visual se hizo con Chromium de Playwright y lectura de las imágenes generadas, no con el MCP de Playwright (no disponible para el agente de implementación). Los márgenes de zona segura no son emulables en escritorio: queda la prueba manual en dispositivo. | Herramienta no disponible; el orquestador puede repetir el pase visual. |
 | 2026-12-18 | 4.1 | El muestrario pasa de `min-h-dvh` a `flex-1` para no desbordar con el `body` ya relleno de las zonas seguras. | Evita un doble desplazamiento; sin cambio visible. |
 | 2026-12-21 | 4.3 | Componentes de pantalla nuevos fuera de la lista de D.2: `ClaimGate`, `TakeoverDialog`, `SyncChip` y `OrphanedEvents` en la consola, más `PurgeOnMount` (avisos), `LogoutButton` (aviso) y `PendingUploadNotice`. El diálogo de relevo es una sección en línea, no un modal. La revisión con el MCP de Playwright se hizo después del cierre y corrigió cinco defectos (sección del paso 4.3). | Los pedía la sincronización (D-50). Reutilizan el patrón de aviso existente (`border-l-4` sobre `bg-board-2`) y los tokens de la consola, sin tokens nuevos; en línea, el diálogo no tapa el marcador ni los minutos. |
+| 2026-12-21 | 5.1 | Pantallas nuevas sin componentes nuevos en `src/app/_components/`: `FamilyLinkPanel` (página del entrenador) y `FamilyCalendar` (página pública) viven junto a sus páginas, y `kickoffLabel` pasa a `src/app/_lib/`. Las confirmaciones de regenerar y desactivar van en el propio panel, no en un modal ni en la URL. La revisión con el MCP de Playwright corrigió tres defectos de texto y estado (sección del paso 5.1). | La confirmación en la URL desmontaría el panel y perdería el enlace recién mostrado (D-51). Reutilizan `ActionButton`, `LinkButton`, `FormMessage` y el patrón de aviso existente, sin tokens nuevos. |
