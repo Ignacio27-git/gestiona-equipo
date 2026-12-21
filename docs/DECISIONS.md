@@ -16,7 +16,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 | D-04 | Núcleo de gestión transversal y adaptadores de importación | Tomada | 2026-12-03 |
 | D-05 | Multiequipo y roles desde el primer día | Tomada | 2026-12-03 |
 | D-06 | Importador automático de la RFAF | Tomada | 2026-12-03 |
-| D-07 | Acceso de las familias con enlace secreto | Tomada | 2026-12-03 |
+| D-07 | Acceso de las familias con enlace secreto | Tomada | 2026-12-03 (ampliada por D-51, 2026-12-21) |
 | D-08 | Jugadores: dorsal por equipación, posición opcional, invitados | Tomada | 2026-12-03 (enmendada 2026-12-10) |
 | D-09 | Formato de partido configurable | Tomada | 2026-12-03 |
 | D-10 | Reglas de cambios configurables | Tomada | 2026-12-03 |
@@ -60,6 +60,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 | D-48 | PWA instalable y caché del service worker (paso 4.1) | Tomada | 2026-12-18 (enmendada 2026-12-21) |
 | D-49 | Almacén local de eventos (paso 4.2) | Tomada | 2026-12-21 (huecos cerrados por D-50) |
 | D-50 | Reserva del dispositivo registrador y sincronización de eventos (paso 4.3) | Tomada | 2026-12-21 |
+| D-51 | Enlace secreto de familias: token con hash, campos visibles y no indexación (paso 5.1) | Tomada | 2026-12-21 |
 
 ---
 
@@ -123,6 +124,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 - **Decisión.** Enlace secreto de solo lectura por equipo con un token largo y aleatorio (p. ej., `/familias/<token>`), regenerable por el entrenador o el administrador. Sin login. Ven el calendario y las estadísticas del equipo (alcance exacto en D-16).
 - **Alternativas descartadas.** Usuario y contraseña compartidos («12345»): adivinables, datos de menores y no revocables.
 - **Consecuencias.** Regenerar el token revoca el acceso al instante; las páginas de familias no se indexan.
+- **Ampliación (2026-12-21, paso 5.1, D-51).** Solo se guarda el hash SHA-256 del token y el enlace se muestra una única vez; se crea bajo demanda y también se puede desactivar. En el 5.1 las familias ven solo el calendario con campos básicos; las estadísticas siguen pendientes del 5.2 (D-16).
 
 ### D-08 · Jugadores: dorsal por equipación, posición opcional, invitados
 
@@ -675,6 +677,24 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
   - **Datos de menores (regla 11; D-17 sigue abierta).** La regla de purga cierra la condición de D-49: los eventos con identificadores de jugadores ya no se acumulan sin límite en el dispositivo, salvo los pendientes y los huérfanos, que se conservan hasta subirse o hasta la purga de `/entrar`, siempre con aviso previo.
 - **Alternativas descartadas.** Liberar al terminar cada ciclo de subida de un partido terminado (la primera regla, sustituida por PD-8); liberar con una Server Action al salir; reserva por tiempo o con latido; fusión de eventos de dos dispositivos o re-subida de los huérfanos tras recuperar la reserva; el servidor aceptando escrituras sin token en un partido reservado; Background Sync; un indicador en cada pantalla; borrar los pendientes al cerrar sesión; comprobar la reserva fuera del bloqueo de fila del `append`.
 - **Consecuencias.** Un partido registrado sin red llega entero al servidor, en el orden del dispositivo, y sin duplicados aunque se corte la conexión a mitad del envío. En un partido terminado, la consola abierta conserva la reserva y varias correcciones seguidas no piden reabrir (PD-8); la reserva se libera al salir de la consola, y si esa liberación se pierde (por ejemplo, cerrar la pestaña sin red), el dispositivo sigue siendo el titular hasta que vuelva a abrir el partido y salga de nuevo, o hasta que otro entrenador tome el relevo. Si se sale de `/directo` antes de que llegue la respuesta de la reserva, el editor de alineación puede rechazar el guardado hasta volver a abrir `/directo`. Se sigue suponiendo una sola pestaña por dispositivo. Un cambio del esquema de IndexedDB exige una versión nueva de Dexie.
+
+### D-51 · Enlace secreto de familias: token con hash, campos visibles y no indexación (paso 5.1)
+
+- **Contexto.** Primer paso de la Fase 5. D-07 fija un enlace secreto de solo lectura por equipo, regenerable y sin login, pero no cómo se guarda el token, qué se muestra ni quién lo gestiona. Decisiones confirmadas por el usuario el 2026-12-21 (cambio `family-link`): ocho antes de la propuesta y una después del diseño.
+- **Decisión.** Amplía D-07.
+  - **Solo el hash (1).** El servidor genera el token (32 bytes de `randomBytes` en base64url, 43 caracteres) y guarda solo su SHA-256 en hexadecimal (`src/infrastructure/crypto/family-tokens.ts`). El enlace se muestra una única vez, al crearlo o al regenerarlo: viaja solo en la respuesta de la Server Action (`useActionState`) y el navegador compone la URL con su propio origen. El HTML del servidor nunca lo contiene, recargar lo pierde y volver a copiarlo exige regenerarlo. Ningún cliente puede leer la columna `token_hash`: es la llave del RPC.
+  - **Campos (2, 3).** Solo los básicos: fecha, hora (o «Hora por confirmar»), rival, local o visitante, jornada y competición. Sin campo, equipación, resultados, nombres de jugadores ni partidos archivados. Los resultados y las estadísticas quedan para el 5.2 (D-16).
+  - **Bajo demanda (4).** Ningún equipo tiene enlace público hasta que alguien lo crea con «Crear enlace».
+  - **Quién (5).** Cualquier entrenador del equipo y el administrador del club crean, regeneran y desactivan el enlace (lo decide RLS; el administrador también en un equipo sin miembros). Un equipo que quien llama no ve responde como inexistente.
+  - **Desactivar (6) y confirmar (7).** Además de «Regenerar», existe «Desactivar enlace» (borra la fila). Las dos acciones piden una confirmación explícita en el propio panel, sin cambiar la URL para no perder un enlace recién mostrado, y el servidor exige `confirmed=yes`. El enlace anterior deja de funcionar en la petición siguiente.
+  - **Página de familias (8).** Nombre del equipo y secciones «Próximos» y «Jugados». Se pinta en cada petición (`connection()`), sin sesión y con un cliente `anon` sin cookies. Un token mal formado, desconocido, regenerado o borrado da el mismo 404 neutro, «Enlace no disponible»; una caída de la base llega al límite de error, no al 404.
+  - **No indexación (8).** Cabecera `X-Robots-Tag: noindex, nofollow` y meta `robots` `noindex, nofollow`, más `Referrer-Policy: no-referrer` y `Cache-Control: no-store` en `/familias/:path*` (también en el 404). Sin entrada en `robots.txt`: anunciaría la ruta.
+  - **Sin service worker en `/familias` (después del diseño).** `PwaRegistrar` no registra el worker en esas páginas: las familias no instalan nada ni descargan la app del entrenador. Además, el worker nunca guarda la página del entrenador `/equipos/[teamId]/familias` (puede mostrar el enlace de una sola vez) ni `/familias/**` (amplía las exclusiones de D-48).
+  - **Base de datos.** Tabla `team_family_links` (`team_id` clave primaria y externa con borrado en cascada, `token_hash` único con comprobación de 64 caracteres hexadecimales, `created_at`, `rotated_at`), RLS para miembros y administrador y concesiones por columna que dejan `token_hash` escribible pero no legible. Lectura pública por un único RPC, `public.family_calendar(p_token_hash text) returns jsonb`, `security definer` con `search_path` vacío y ejecutable solo por `anon`: es la primera función que puede llamar `anon`, y por eso la página de familias no necesita la clave secreta. Devuelve nulo para cualquier hash que no corresponde a un enlace activo.
+  - **Fuera del alcance (aceptado con la propuesta).** Limitar las peticiones de la ruta pública. Un token de 256 bits no se puede adivinar por fuerza bruta.
+  - **Despliegue.** La migración `20261221120000_family_links.sql` es aditiva; se revierte con una compensatoria hacia delante que elimina el RPC y la tabla (D-25). Hay que aplicarla en la base remota en el despliegue de la Fase 5.
+- **Alternativas descartadas.** Guardar el token en claro o poder volver a mostrarlo; llevar el enlace en la URL de una redirección (`?aviso=`) o en una cookie de un solo uso (quedaría en el historial, los registros y las claves del service worker); confirmar con `?confirmar=` en la URL (desmonta el panel y pierde el enlace mostrado); un RPC que devuelva filas (no distingue un equipo sin partidos de un token no válido) o que lance un error; conceder el RPC también a `authenticated`; leer la tabla con la clave secreta; generar o calcular el hash en el dominio (D-04); mostrar el campo o la equipación (añadiría columnas) y los resultados (D-16); crear un enlace para cada equipo de oficio; `robots.txt`; registrar el service worker también en `/familias`.
+- **Consecuencias.** Quien tenga el enlace ve el calendario del equipo hasta que se regenere o se desactive; quien lo pierda tiene que pedir uno nuevo, porque el entrenador tampoco lo puede volver a ver. Las familias no tienen copia sin conexión. La lectura pública depende solo del RPC y de la clave publicable; añadir un campo visible exige cambiar el RPC y la lista de claves que fija pgTAP. Datos de menores (regla 11; D-17 sigue abierta): la página pública no muestra nombres de jugadores.
 
 ---
 
