@@ -1431,7 +1431,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
-## [ ] 4.3 · Sincronización
+## [x] 4.3 · Sincronización
 
 **Objetivo.** Subir los eventos pendientes al volver la red, con un único dispositivo por
 partido.
@@ -1458,7 +1458,7 @@ Paso 4.3 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de
 Objetivo: subir a Supabase los eventos pendientes al volver la red (D-12).
 Entregables: cola de envío idempotente (reintentar no duplica eventos); un único dispositivo
 registra cada partido, así que no hay fusiones; estado de sincronización visible para el
-entrenador. Plantéame cómo se asigna y se libera el dispositivo de un partido.
+entrenador. La asignación y la liberación del dispositivo de un partido se decidieron en D-50 (reserva con época, relevo confirmado y liberación al salir con el partido terminado, PD-8).
 Heredado de 4.2 (D-49): restaurar en `live-match.spec` la comprobación de redirección de la alineación tras el final, y resolver los huecos aceptados de 4.2 (lectores del servidor, reasignación de secuencias y regla de purga).
 Pregunta antes de decidir cualquier cosa abierta.
 Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
@@ -1466,7 +1466,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 **Notas:**
 - Obligaciones heredadas de 4.2 (2026-12-21, D-49), cumplidas: (1) restaurada en `tests/e2e/live-match.spec.ts` la comprobación de que la alineación de un partido empezado redirige a `directo` una vez subido (S72), con el caso contrario (S73: mientras hay filas pendientes se muestra el aviso y no hay redirección); (2) cerrados los huecos aceptados de 4.2: los lectores del servidor ven lo subido y avisan de lo pendiente, el servidor reasigna las secuencias al subir (`markSynced`) y la regla de purga está fijada (D-50).
-- 2026-12-21 · Implementado en la rama `feature-4-offline-pwa` (cambio SDD `event-sync`, once unidades de trabajo, la última (WU11) por PD-8, con un commit por unidad, sin subir); decisión D-50, que enmienda D-12 y D-49. El paso **sigue en `[ ]`**: pasa a `[x]` cuando el cambio esté archivado.
+- 2026-12-21 · Implementado en la rama `feature-4-offline-pwa` (cambio SDD `event-sync`, once unidades de trabajo, la última (WU11) por PD-8, con un commit por unidad, sin subir); decisión D-50, que enmienda D-12 y D-49. El paso se marcó `[x]` al archivar el cambio (ver el cierre).
 - Qué hace: el dispositivo reserva el partido en el servidor al abrir `/directo` con conexión (reserva con época, `claim_match_recording`), registra sin red y sube los eventos pendientes en lotes de hasta 50 con una cola serie (reintento con espera de 2, 4, 8… hasta 60 s). El servidor acepta solo al titular de la reserva (`append_match_event` de cuatro argumentos, con la comprobación dentro del bloqueo de fila), asigna las secuencias y devuelve el registro. Otro entrenador del equipo puede tomar el relevo tras confirmar un aviso con la última subida del dispositivo anterior; lo que ese dispositivo no subió pasa a eventos «huérfanos»: no se vuelven a subir, se ven en solo lectura y solo se borran al volver a entrar. Con el partido terminado y todo subido, la reserva se libera al salir de la consola (PD-8): con la consola abierta se conserva y varias correcciones seguidas no piden reabrir. Chip de estado en la consola (Sincronizado, N eventos sin subir, Sin conexión, errores), aviso de subida pendiente en alineación e informe, y aviso al cerrar sesión con eventos sin subir.
 - Decisiones del usuario antes de la propuesta (once, resumidas en D-50) y después del diseño, PD-1 a PD-7: reapertura silenciosa tras la liberación, consola de solo lectura sin reserva y sin conexión, comprobación dentro de `append_match_event`, el servidor rechaza escrituras sin token en un partido reservado, «Descartar este evento» solo para el rechazado y nunca subido, purga de `/entrar` por partido sin pendientes, y huérfanos solo borrables en esa purga.
 - PD-8 (2026-12-21, tras la implementación): el usuario cambió la regla de liberación porque el e2e mostró una reapertura por cada corrección. Ahora se libera al salir de `/directo` (desmontar o `pagehide`) con el partido terminado y sin pendientes, de mejor esfuerzo; la liberación va por un Route Handler (`directo/release`) con `sendBeacon` y `fetch` con `keepalive`, no por Server Action (D-50). Pruebas tras PD-8: `pnpm test` 4458 en verde (328 archivos), `pnpm test:e2e` 178 de 178, `pnpm typecheck` y `pnpm lint` limpios, `pnpm build` correcto. Tamaño del paso: unas 9.800 líneas añadidas y 470 borradas en unos 110 archivos fuera de la documentación (PD-8 añadió 1.095 y quitó 265 en 28 archivos).
@@ -1474,6 +1474,10 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - Comprobado por primera vez de extremo a extremo (hasta entonces solo con dobles): `router.refresh()` tras una reserva adopta el registro del servidor (el segundo dispositivo ve el partido ya empezado tras el relevo), una subida cortada a mitad se reintenta sin duplicar eventos, y un partido registrado sin red llega entero al servidor con las secuencias asignadas por este.
 - Pendiente a mano: la revisión visual con el MCP de Playwright (no conectó, `CONNECT_TIMEOUT`; regla 14) y la prueba en dos dispositivos reales de «Revisar». Ver el registro de desviaciones.
 - Al aplicar la migración `20261221090000_match_recording_claim.sql` en la base remota (cierre de la Fase 4), recordar que elimina `append_match_event` de dos argumentos; la reversión es una migración compensatoria hacia delante (D-25).
+- Cierre (2026-12-21): cambio SDD `event-sync` archivado (Engram: `sdd/event-sync/archive-report`), con las 11 fases de tareas completas (1.1 a 11.6). Veredicto de verificación: PASS WITH WARNINGS, sin críticos (`sdd/event-sync/verify-report`; 37 de 37 requisitos y 135 de 135 escenarios, en HEAD `a97dda6`). Especificaciones principales: `sdd/specs/event-sync` y `sdd/specs/match-recording-claim` (nuevas); `sdd/specs/local-event-store` (LES-4 y LES-6 enmendados; LES-8 a LES-11 añadidos) y `sdd/specs/live-match-console` (R4.17 enmendado; LC3 y LC5 según ES-8; LC9 a LC11 añadidos; huecos aceptados de 4.2 cerrados). Decisión: D-50, con PD-8.
+- Corrección tras la verificación: la ruta que libera la reserva (`directo/release`) aceptaba peticiones sin cabecera `Origin`; ahora las rechaza (sugerencia 1 del informe). Corregido en `3a6313c` (prueba en rojo y luego en verde, 11 de 11) y D-50 actualizado en `a5a35c9`. Los navegadores envían `Origin` en `sendBeacon` y en `fetch` con `keepalive`: los e2e `match-corrections` y `pwa-offline` pasan (27 de 27), y `typecheck` y `lint` quedan limpios.
+- Avisos aceptados, pendientes a la fecha del cierre: (1) la revisión visual con el MCP de Playwright no se ha hecho (no conectó en esta sesión), y la prueba en dos dispositivos reales de «Revisar» queda para la campaña final; (2) la liberación al salir es de mejor esfuerzo en `pagehide`: si no llega, la reserva se queda en ese dispositivo hasta que reabra `/directo` y salga de nuevo, o hasta un relevo; (3) una prueba unitaria intermitente, no identificada, falló dos veces durante la implementación; la última ejecución completa fue limpia.
+- Sigue pendiente, como se indica arriba, aplicar la migración `20261221090000_match_recording_claim.sql` en la base remota junto con el código en el cierre de la Fase 4 (sugerencia 2 del informe).
 
 ---
 
