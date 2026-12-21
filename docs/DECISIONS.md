@@ -31,7 +31,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 | D-19 | Solicitar permiso a la RFAF | Tomada | 2026-12-09 |
 | D-20 | Versionar `AGENTS.md` | Tomada | 2026-12-03 |
 | D-21 | Herramientas del esqueleto (paso 0.2) | Tomada | 2026-12-03 |
-| D-22 | Cache Components de Next.js | Abierta | Fase de familias |
+| D-22 | Cache Components de Next.js | Abierta | Paso 5.2 |
 | D-23 | Raíz de composición de la aplicación | Tomada | 2026-12-10 |
 | D-24 | Interfaz limitada a tipos del dominio | Tomada | 2026-12-10 |
 | D-25 | Supabase local y migraciones (paso 0.3) | Tomada | 2026-12-03 |
@@ -695,6 +695,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
   - **Despliegue.** La migración `20261221120000_family_links.sql` es aditiva; se revierte con una compensatoria hacia delante que elimina el RPC y la tabla (D-25). Hay que aplicarla en la base remota en el despliegue de la Fase 5.
 - **Alternativas descartadas.** Guardar el token en claro o poder volver a mostrarlo; llevar el enlace en la URL de una redirección (`?aviso=`) o en una cookie de un solo uso (quedaría en el historial, los registros y las claves del service worker); confirmar con `?confirmar=` en la URL (desmonta el panel y pierde el enlace mostrado); un RPC que devuelva filas (no distingue un equipo sin partidos de un token no válido) o que lance un error; conceder el RPC también a `authenticated`; leer la tabla con la clave secreta; generar o calcular el hash en el dominio (D-04); mostrar el campo o la equipación (añadiría columnas) y los resultados (D-16); crear un enlace para cada equipo de oficio; `robots.txt`; registrar el service worker también en `/familias`.
 - **Consecuencias.** Quien tenga el enlace ve el calendario del equipo hasta que se regenere o se desactive; quien lo pierda tiene que pedir uno nuevo, porque el entrenador tampoco lo puede volver a ver. Las familias no tienen copia sin conexión. La lectura pública depende solo del RPC y de la clave publicable; añadir un campo visible exige cambiar el RPC y la lista de claves que fija pgTAP. Datos de menores (regla 11; D-17 sigue abierta): la página pública no muestra nombres de jugadores.
+- **Respuesta del 404 (verificación, 2026-12-21).** Los cuatro casos de «enlace no disponible» (mal formado, desconocido, regenerado o desactivado) tienen el mismo estado y las mismas cabeceras; el cuerpo solo difiere en el token pedido, que Next repite en la carga RSC de la respuesta. El token repetido es la entrada del propio visitante y no revela si el enlace existe.
 
 ---
 
@@ -706,4 +707,4 @@ Sin resultado decidido. Cada una se cierra en el paso indicado. No se adelanta e
 |---|---|---|---|---|
 | D-16 | Estadísticas para las familias | Qué ven exactamente (minutos por jugador, goles, resultados) | Abierta | Paso 5.2 |
 | D-17 | Foto de la ficha federativa | Datos de menores: consentimiento de los padres para menores de 14 (LOPDGDD, art. 7), alojamiento en la UE, quién la ve y cuánto se conserva | Abierta | Candidatas |
-| D-22 | Cache Components de Next.js | El esqueleto los deja desactivados (no hay datos que cachear). Revisar si compensan cuando haya páginas de lectura, como el enlace de las familias | Abierta | Fase de familias |
+| D-22 | Cache Components de Next.js | El esqueleto los deja desactivados (no hay datos que cachear). Revisar si compensan cuando haya páginas de lectura, como el enlace de las familias. Nota (paso 5.1, 2026-12-21): el 5.1 no los necesitó, porque la página de familias se pinta por petición con `connection()` y `Cache-Control: no-store`; por decisión del usuario del 2026-12-21 sigue abierta hasta el paso 5.2 | Abierta | Paso 5.2 |
