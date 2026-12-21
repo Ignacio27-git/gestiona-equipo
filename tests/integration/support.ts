@@ -54,6 +54,26 @@ export async function createCoach(label: string): Promise<Coach> {
   return { userId: user.data.user.id, teamId, client: session as unknown as QueryClient };
 }
 
+/** A second coach of an existing team (`teamId`), signed in with the publishable key (RLS applies). */
+export async function createTeammate(teamId: string, label: string): Promise<Pick<Coach, "userId" | "client">> {
+  const email = `it-${label}-${RUN}@club.test`;
+  const user = await admin.auth.admin.createUser({ email, password: PASSWORD, email_confirm: true, user_metadata: { display_name: label } });
+  if (!user.data.user) throw new Error(`Could not create ${email}`);
+  created.users.push(user.data.user.id);
+  const membership = await admin.from("memberships").insert({ team_id: teamId, user_id: user.data.user.id });
+  if (membership.error) throw new Error(`Could not add the membership: ${membership.error.message}`);
+
+  const session = createClient(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, authOptions);
+  const signedIn = await session.auth.signInWithPassword({ email, password: PASSWORD });
+  if (signedIn.error) throw new Error(`Could not sign in ${email}`);
+  return { userId: user.data.user.id, client: session as unknown as QueryClient };
+}
+
+/** A client with the publishable key and no session: the `anon` role. */
+export function createAnonClient(): QueryClient {
+  return createClient(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, authOptions) as unknown as QueryClient;
+}
+
 /** A club admin signed in with the publishable key (RLS applies), made admin as the production bootstrap does. */
 export async function createClubAdmin(label: string): Promise<Pick<Coach, "userId" | "client">> {
   const email = `it-${label}-${RUN}@club.test`;
