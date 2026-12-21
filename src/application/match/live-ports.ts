@@ -28,11 +28,15 @@ export type LiveMatchDeps = MatchDeps & {
  * Every way a live-match action can fail. `match-started`: the lineup or a guest after kickoff. `event-not-allowed`:
  * an event type the console never records (bench changes). `undo-not-allowed`: a void that is not the undo
  * of the last period end, a void of an effective goal or substitution, or the restore of one (AD9). These are typed refusals, never D-10 warnings.
+ * `claim-lost`: the device no longer holds the match's recording claim (another device took over, or the match was
+ * released). `match-not-over`: a release was asked for a match that has not ended (MRC-7).
  */
 export type LiveFailure =
   | TeamFailure
   | { readonly kind: "match-started" }
   | { readonly kind: "event-not-allowed" }
-  | { readonly kind: "undo-not-allowed" };
+  | { readonly kind: "undo-not-allowed" }
+  | { readonly kind: "claim-lost" }
+  | { readonly kind: "match-not-over" };
 
 export type LiveResult<T> = Result<T, LiveFailure>;

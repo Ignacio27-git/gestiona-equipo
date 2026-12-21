@@ -51,6 +51,8 @@ const ERRORS = {
   "deshacer-no-permitido": "Ya no se puede deshacer el final de ese periodo.",
   "jugador-desconocido": "Ese jugador no está en la plantilla ni entre los invitados de este partido.",
   "evento-invalido": "El evento no es válido. Recarga la pantalla e inténtalo de nuevo.",
+  "partido-reservado": "Otro dispositivo está registrando este partido.",
+  "partido-no-terminado": "El partido todavía no ha terminado.",
 } as const satisfies Record<string, string>;
 
 export type ErrorCode = keyof typeof ERRORS;
@@ -135,6 +137,10 @@ export function failureCode(failure: LiveFailure, subject: Subject = "team"): Er
       return "evento-no-permitido";
     case "undo-not-allowed":
       return "deshacer-no-permitido";
+    case "claim-lost":
+      return "partido-reservado";
+    case "match-not-over":
+      return "partido-no-terminado";
   }
 }
 

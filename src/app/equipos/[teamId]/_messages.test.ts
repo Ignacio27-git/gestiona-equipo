@@ -111,6 +111,8 @@ describe("live match messages (5.5)", () => {
       [{ kind: "match-started" }, "partido-iniciado", "El partido ya ha empezado: la convocatoria y los invitados no se pueden cambiar."],
       [{ kind: "event-not-allowed" }, "evento-no-permitido", "Esa acción no se puede registrar en el partido en directo."],
       [{ kind: "undo-not-allowed" }, "deshacer-no-permitido", "Ya no se puede deshacer el final de ese periodo."],
+      [{ kind: "claim-lost" }, "partido-reservado", "Otro dispositivo está registrando este partido."],
+      [{ kind: "match-not-over" }, "partido-no-terminado", "El partido todavía no ha terminado."],
     ];
     for (const [failure, code, text] of cases) {
       expect(failureCode(failure)).toBe(code);
