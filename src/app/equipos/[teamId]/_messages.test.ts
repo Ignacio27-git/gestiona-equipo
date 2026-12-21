@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { errorForCode, failureCode, failureMessage, noticeForCode } from "@/app/equipos/[teamId]/_messages";
+import { errorForCode, failureCode, failureMessage, noticeForCode, pushReasonCode } from "@/app/equipos/[teamId]/_messages";
 import type { LiveFailure } from "@/application/match/live-ports";
 import type { TeamFailure } from "@/application/team/ports";
 
@@ -118,6 +118,23 @@ describe("live match messages (5.5)", () => {
       expect(failureCode(failure)).toBe(code);
       expect(errorForCode(code)).toBe(text);
       expect(failureMessage(failure)).toBe(text);
+    }
+  });
+
+  it("gives every permanent push reason a closed code and Spanish text (ES-14)", () => {
+    const cases = [
+      ["invalid", "evento-invalido"],
+      ["duplicate", "evento-invalido"],
+      ["event-not-allowed", "evento-no-permitido"],
+      ["undo-not-allowed", "deshacer-no-permitido"],
+      ["match-started", "partido-iniciado"],
+      ["not-found", "no-encontrado"],
+      ["forbidden", "sin-permiso"],
+      ["claim-lost", "partido-reservado"],
+    ] as const;
+    for (const [reason, code] of cases) {
+      expect(pushReasonCode(reason)).toBe(code);
+      expect(errorForCode(code)).toEqual(expect.any(String));
     }
   });
 

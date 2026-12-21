@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { RecordingClaimLostError } from "@/application/match/recording-claim";
 import type { MatchEvent } from "@/domain/match";
 import { fakeSupabase, type RecordedCall, type Reply } from "@/infrastructure/supabase/fake-client";
 import { createMatchEventStore } from "@/infrastructure/supabase/match-event-store";
@@ -67,6 +68,47 @@ describe("createMatchEventStore.append", () => {
     const { events } = store(() => ({ data, error: null }));
 
     await expect(events.append(MATCH, start)).rejects.toThrow("Malformed event row");
+  });
+});
+
+describe("createMatchEventStore with a recording fence (MRC-5)", () => {
+  const FENCE = { deviceId: "d0000000-0000-4000-8000-00000000000d", epoch: 3 };
+
+  function fenced(respond: (call: RecordedCall) => Reply) {
+    const fake = fakeSupabase(respond);
+    return { events: createMatchEventStore(fake.client, FENCE), calls: fake.calls };
+  }
+
+  it("sends the claim token to the append RPC so the server can check it under its lock", async () => {
+    const { events, calls } = fenced(() => stored(1, start));
+
+    expect(await events.append(MATCH, start)).toEqual({ ok: true, value: { ...start, sequence: 1 } });
+
+    expect(calls[0]?.root).toEqual([
+      "rpc",
+      "append_match_event",
+      { p_match_id: MATCH, p_event: start, p_device_id: FENCE.deviceId, p_epoch: FENCE.epoch },
+    ]);
+  });
+
+  it("maps the server's claim refusal (GE409) to RecordingClaimLostError", async () => {
+    const { events } = fenced(() => ({ data: null, error: { code: "GE409", message: "secret detail" } }));
+
+    await expect(events.append(MATCH, start)).rejects.toBeInstanceOf(RecordingClaimLostError);
+  });
+
+  it("maps GE409 without a fence too: a token-less write to a claimed match is refused", async () => {
+    const { events } = store(() => ({ data: null, error: { code: "GE409" } }));
+
+    await expect(events.append(MATCH, start)).rejects.toBeInstanceOf(RecordingClaimLostError);
+  });
+
+  it("keeps any other error a plain failure and still reads the log without a token", async () => {
+    const { events, calls } = fenced(() => ({ data: [{ sequence: 1, event: start }], error: null }));
+
+    expect(await events.list(MATCH)).toEqual([{ ...start, sequence: 1 }]);
+    expect(calls[0]?.root).toEqual(["from", "match_events"]);
+    await expect(fenced(() => ({ data: null, error: { code: "42501" } })).events.append(MATCH, start)).rejects.toThrow("Could not append the event");
   });
 });
 

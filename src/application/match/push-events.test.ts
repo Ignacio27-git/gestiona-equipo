@@ -198,6 +198,19 @@ describe("pushEvents", () => {
     expect(result.results[1]).toEqual({ eventId: "s1", status: "transient", reason: "unavailable" });
   });
 
+  it("answers transient when an accepted event cannot be read back with its server sequence", async () => {
+    const { s, match } = await withMatch("a", "b");
+    const blind: MatchEventStore = { list: async () => [], append: (matchId, event) => s.events.append(matchId, event) };
+
+    const result = await push(s, match, [lineup, start], COACH, { ...s.deps, events: blind });
+
+    expect(result.results).toEqual([
+      { eventId: "l1", status: "transient", reason: "unavailable" },
+      { eventId: "s1", status: "skipped" },
+    ]);
+    expect(result.log).toBeNull();
+  });
+
   it("enforces the batch limit: more than 50 events are all rejected and nothing is stored (S1.1)", async () => {
     const { s, match } = await withMatch("a", "b");
     const events = Array.from({ length: MAX_PUSH_BATCH + 1 }, (_, n) => ({ id: `p${n}`, at: 1_000 + n, type: "clock-paused" }));

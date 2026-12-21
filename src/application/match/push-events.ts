@@ -129,9 +129,15 @@ export async function pushEvents(
 
     const result: LiveResult<RecordedLog> | { ok: false; error: { kind: "thrown" } } = await recordOne(deps, viewer, input, event);
     if (result.ok) {
-      log = result.value.log;
       const record = result.value.log.find((candidate) => candidate.id === eventId);
-      results.push({ eventId, status: result.value.replayed ? "already-present" : "stored", sequence: record?.sequence ?? 0 });
+      if (record !== undefined) {
+        log = result.value.log;
+        results.push({ eventId, status: result.value.replayed ? "already-present" : "stored", sequence: record.sequence });
+        continue;
+      }
+      // Accepted but not readable back: without its server sequence the device cannot mark it synced, so it retries.
+      results.push(failed(eventId, { class: "transient", reason: "unavailable" }));
+      stopped = true;
       continue;
     }
 

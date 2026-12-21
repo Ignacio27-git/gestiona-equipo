@@ -1,5 +1,6 @@
 import type { FieldError } from "@/domain/shared/field-error";
 import type { LiveFailure } from "@/application/match/live-ports";
+import type { PermanentReason } from "@/application/match/push-events";
 import {
   COMPETITION_MAX_LENGTH,
   FORMAT_BOUNDS,
@@ -141,6 +142,27 @@ export function failureCode(failure: LiveFailure, subject: Subject = "team"): Er
       return "partido-reservado";
     case "match-not-over":
       return "partido-no-terminado";
+  }
+}
+
+/** The code a permanent push rejection is shown with (ES-14): the same closed copy as the matching live failure. */
+export function pushReasonCode(reason: PermanentReason): ErrorCode {
+  switch (reason) {
+    case "invalid":
+    case "duplicate":
+      return "evento-invalido";
+    case "event-not-allowed":
+      return "evento-no-permitido";
+    case "undo-not-allowed":
+      return "deshacer-no-permitido";
+    case "match-started":
+      return "partido-iniciado";
+    case "not-found":
+      return "no-encontrado";
+    case "forbidden":
+      return "sin-permiso";
+    case "claim-lost":
+      return "partido-reservado";
   }
 }
 

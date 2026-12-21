@@ -29,3 +29,6 @@ export function rowsOf(data: unknown): Record<string, unknown>[] {
 }
 
 export const UNIQUE_VIOLATION = "23505";
+
+/** SQLSTATE the claim functions and `append_match_event` raise when the caller's claim token is no longer current. */
+export const CLAIM_LOST = "GE409";
