@@ -27,6 +27,8 @@ interface Options {
   readonly initialLog: readonly RecordedEvent[];
   readonly newId?: () => string;
   readonly clock?: () => number;
+  /** Called after each event reaches the device log: the console triggers an upload here, never awaited (S12). */
+  readonly onRecorded?: () => void;
 }
 
 const UNSAVED: LiveFailure = { message: "No se ha podido guardar. Inténtalo de nuevo.", retryable: true };
@@ -44,17 +46,31 @@ const refusal = (failure: Parameters<typeof failureCode>[0]): LiveFailure => ({
  * refused event, or one the device could not write, is never dropped: it stays visible as pending with its failure
  * until the coach retries it or, when it was refused for good, discards it (R4.17).
  */
-export function useLiveLog({ matchId, format, initialLog, newId = () => crypto.randomUUID(), clock = Date.now }: Options) {
+export function useLiveLog({ matchId, format, initialLog, newId = () => crypto.randomUUID(), clock = Date.now, onRecorded }: Options) {
   const [confirmed, setConfirmed] = useState<readonly RecordedEvent[]>(initialLog);
   const [queue, setQueue] = useState<readonly MatchEvent[]>([]);
   const [failure, setFailure] = useState<LiveFailure | null>(null);
   const [durable, setDurable] = useState<boolean | null>(null);
   const [ready, setReady] = useState(false);
+  const [store, setStore] = useState<LocalEventLog | null>(null);
+  const onRecordedRef = useRef(onRecorded);
+  useEffect(() => {
+    onRecordedRef.current = onRecorded;
+  });
   const storeRef = useRef<LocalEventLog | null>(null);
   const queueRef = useRef<MatchEvent[]>([]);
   const busy = useRef(false);
   const failed = useRef(false);
   const initialRef = useRef(initialLog);
+
+  /** The sync trigger must never break recording: a throwing listener is ignored (R4.17). */
+  const notifyRecorded = (): void => {
+    try {
+      onRecordedRef.current?.();
+    } catch {
+      // The upload is best effort; the event is already stored on the device.
+    }
+  };
 
   const pump = useCallback(async () => {
     const store = storeRef.current;
@@ -73,6 +89,7 @@ export function useLiveLog({ matchId, format, initialLog, newId = () => crypto.r
           queueRef.current = queueRef.current.slice(1);
           setConfirmed(await store.list(matchId));
           setQueue(queueRef.current);
+          notifyRecorded();
         } catch {
           failed.current = true;
           setFailure(UNSAVED);
@@ -89,6 +106,7 @@ export function useLiveLog({ matchId, format, initialLog, newId = () => crypto.r
         .then(async (opened) => {
           const seeded = await opened.log.adopt(matchId, (local) => planSeed(local, initialRef.current));
           storeRef.current = opened.log;
+          setStore(opened.log);
           setDurable(opened.durable);
           setConfirmed(seeded);
           setReady(true);
@@ -123,6 +141,25 @@ export function useLiveLog({ matchId, format, initialLog, newId = () => crypto.r
     void (storeRef.current === null ? open() : pump());
   }, [open, pump]);
 
+  /** Re-reads the device log after something else changed it: a sync run rewrote rows, or rows became orphans. */
+  const refresh = useCallback(async () => {
+    const current = storeRef.current;
+    if (current !== null) setConfirmed(await current.list(matchId));
+  }, [matchId]);
+
+  /**
+   * Seeds from a newer server log with the same rule as opening (LES-11): rows still pending win; once none is, as
+   * after a new claim that orphaned them, the server's later events are adopted. Orphans are never part of the log.
+   */
+  const adoptServerLog = useCallback(
+    async (server: readonly RecordedEvent[]) => {
+      const current = storeRef.current;
+      if (current === null) return;
+      setConfirmed(await current.adopt(matchId, (local) => planSeed(local, server)));
+    },
+    [matchId],
+  );
+
   const discard = useCallback(() => {
     failed.current = false;
     queueRef.current = [];
@@ -137,5 +174,5 @@ export function useLiveLog({ matchId, format, initialLog, newId = () => crypto.r
     return optimistic.length === 0 ? confirmed : [...confirmed, ...optimistic];
   }, [confirmed, queue]);
 
-  return { log, pending: queue.length, failure, durable, ready, record, retry, discard };
+  return { log, pending: queue.length, failure, durable, ready, store, record, retry, discard, refresh, adoptServerLog };
 }

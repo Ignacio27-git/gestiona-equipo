@@ -28,10 +28,10 @@ beforeEach(() => {
   local.open.mockReset().mockImplementation(async () => ({ log: store, durable: true }));
 });
 
-function setup(initialLog: readonly RecordedEvent[] = base) {
+function setup(initialLog: readonly RecordedEvent[] = base, onRecorded?: () => void) {
   let n = 0;
   return renderHook(() =>
-    useLiveLog({ matchId: MATCH, format: FORMAT, initialLog, newId: () => `e${++n}`, clock: () => 1_000 * n }),
+    useLiveLog({ matchId: MATCH, format: FORMAT, initialLog, newId: () => `e${++n}`, clock: () => 1_000 * n, onRecorded }),
   );
 }
 
@@ -238,5 +238,76 @@ describe("useLiveLog failures (R4.17)", () => {
     await act(async () => result.current.record({ type: "clock-paused" }));
     expect(result.current.pending).toBe(1);
     expect(await store.list(MATCH)).toEqual(base);
+  });
+});
+
+describe("useLiveLog with the sync (ES-8, LES-11, MRC-5)", () => {
+  test("hands out the device log once it is open", async () => {
+    const { result } = setup();
+    expect(result.current.store).toBeNull();
+    await ready(result);
+    expect(result.current.store).toBe(store);
+  });
+
+  test("shows what a sync run changed in the device log after a refresh (S19)", async () => {
+    const { result } = setup();
+    await ready(result);
+    await store.append(MATCH, { id: "p", at: 9, type: "clock-paused" });
+    await store.markSynced(MATCH, [{ eventId: "p", sequence: 3 }], [{ id: "x", at: 5, type: "clock-resumed", sequence: 2 }, { id: "p", at: 9, type: "clock-paused", sequence: 3 }], 1);
+    await act(async () => result.current.refresh());
+    expect(result.current.log.map((event) => [event.id, event.sequence])).toEqual([
+      ["l", 1],
+      ["x", 2],
+      ["p", 3],
+    ]);
+  });
+
+  test("keeps orphaned rows out of the projected log (S45.1)", async () => {
+    const { result } = setup();
+    await ready(result);
+    await act(async () => result.current.record({ type: "clock-paused" }));
+    expect(result.current.log.map((event) => event.id)).toEqual(["l", "e1"]);
+    await store.orphanPending(MATCH, 1, 10);
+    await act(async () => result.current.refresh());
+    expect(result.current.log.map((event) => event.id)).toEqual(["l"]);
+    expect(await store.orphanCount(MATCH)).toBe(1);
+  });
+
+  test("adopts the server log normally once nothing is pending, as after a re-claim (S45.2, LES-11)", async () => {
+    const { result } = setup();
+    await ready(result);
+    await act(async () => result.current.record({ type: "clock-paused" }));
+    await store.orphanPending(MATCH, 1, 10);
+    const server: RecordedEvent[] = [...base, { id: "b1", at: 7, type: "clock-paused", sequence: 2 }];
+    await act(async () => result.current.adoptServerLog(server));
+    expect(result.current.log).toEqual(server);
+    expect((await store.listOrphans(MATCH)).map((orphan) => orphan.eventId)).toEqual(["e1"]);
+  });
+
+  test("does not adopt the server log over rows still pending (S65)", async () => {
+    const { result } = setup();
+    await ready(result);
+    await act(async () => result.current.record({ type: "clock-paused" }));
+    await act(async () => result.current.adoptServerLog([...base, { id: "b1", at: 7, type: "clock-paused", sequence: 2 }]));
+    expect(result.current.log.map((event) => event.id)).toEqual(["l", "e1"]);
+  });
+
+  test("tells the sync about every stored event without waiting for it (S12, S71)", async () => {
+    const onRecorded = vi.fn();
+    const { result } = setup(base, onRecorded);
+    await ready(result);
+    await act(async () => result.current.record({ type: "clock-paused" }));
+    await act(async () => result.current.record({ type: "clock-resumed" }));
+    expect(onRecorded).toHaveBeenCalledTimes(2);
+  });
+
+  test("a failing sync notification never fails the recording (R4.17)", async () => {
+    const { result } = setup(base, () => {
+      throw new Error("sync down");
+    });
+    await ready(result);
+    await act(async () => result.current.record({ type: "clock-paused" }));
+    expect(result.current.failure).toBeNull();
+    expect((await store.list(MATCH)).map((event) => event.id)).toEqual(["l", "e1"]);
   });
 });
