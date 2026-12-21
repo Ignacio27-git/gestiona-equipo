@@ -294,7 +294,7 @@ describe("LiveConsole sync chip (LC9, S66)", () => {
       ok: true,
       log: null,
       results: events.map((event, index) =>
-        index === 0 ? { eventId: event.id, status: "rejected", reason: "invalid", message: "El evento no es válido. Recarga la pantalla e inténtalo de nuevo." } : { eventId: event.id, status: "skipped" },
+        index === 0 ? { eventId: event.id, status: "rejected", reason: "invalid", message: "El servidor no acepta este evento. Reinténtalo o descártalo." } : { eventId: event.id, status: "skipped" },
       ),
     }));
     const view = renderConsole();

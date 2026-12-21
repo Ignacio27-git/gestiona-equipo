@@ -123,8 +123,8 @@ describe("live match messages (5.5)", () => {
 
   it("gives every permanent push reason a closed code and Spanish text (ES-14)", () => {
     const cases = [
-      ["invalid", "evento-invalido"],
-      ["duplicate", "evento-invalido"],
+      ["invalid", "evento-rechazado"],
+      ["duplicate", "evento-rechazado"],
       ["event-not-allowed", "evento-no-permitido"],
       ["undo-not-allowed", "deshacer-no-permitido"],
       ["match-started", "partido-iniciado"],
@@ -136,6 +136,11 @@ describe("live match messages (5.5)", () => {
       expect(pushReasonCode(reason)).toBe(code);
       expect(errorForCode(code)).toEqual(expect.any(String));
     }
+  });
+
+  it("words an invalid upload for the sync chip, not for a live save (the stall offers retry or discard)", () => {
+    expect(errorForCode(pushReasonCode("invalid"))).toBe("El servidor no acepta este evento. Reinténtalo o descártalo.");
+    expect(errorForCode("evento-invalido")).toBe("El evento no es válido. Recarga la pantalla e inténtalo de nuevo.");
   });
 
   it("keeps the team failures working for live callers", () => {

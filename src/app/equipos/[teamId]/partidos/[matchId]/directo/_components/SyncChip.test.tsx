@@ -5,7 +5,7 @@ import { SyncChip } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_com
 import type { SyncChip as Chip } from "@/app/equipos/[teamId]/partidos/[matchId]/directo/_lib/sync-chip";
 
 const props = { teamId: "t1", matchId: "m1", onRetry: vi.fn(), onDiscard: vi.fn() };
-const stalled: Chip = { kind: "error", cause: "stalled", eventId: "e3", message: "El evento no es válido. Recarga la pantalla e inténtalo de nuevo.", canRetry: true, canDiscard: true };
+const stalled: Chip = { kind: "error", cause: "stalled", eventId: "e3", message: "El servidor no acepta este evento. Reinténtalo o descártalo.", canRetry: true, canDiscard: true };
 
 describe("SyncChip texts (LC9, S66)", () => {
   test("synced says «Sincronizado» with text, not colour only", () => {
@@ -45,7 +45,7 @@ describe("SyncChip errors", () => {
     const onRetry = vi.fn();
     render(<SyncChip {...props} chip={stalled} onRetry={onRetry} />);
     expect(screen.getByRole("alert")).toHaveTextContent("Error al subir");
-    expect(screen.getByRole("alert")).toHaveTextContent("El evento no es válido.");
+    expect(screen.getByRole("alert")).toHaveTextContent("El servidor no acepta este evento. Reinténtalo o descártalo.");
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(onRetry).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "Descartar este evento" })).toBeInTheDocument();
