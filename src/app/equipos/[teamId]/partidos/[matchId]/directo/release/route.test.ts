@@ -10,7 +10,7 @@ const CONTEXT = { params: Promise.resolve({ teamId: "t1", matchId: "m1" }) };
 const request = (body: unknown, headers: Record<string, string> = {}) =>
   new Request("https://club.example/equipos/t1/partidos/m1/directo/release", {
     method: "POST",
-    headers: { "content-type": "application/json", ...headers },
+    headers: { "content-type": "application/json", origin: "https://club.example", ...headers },
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 
@@ -53,10 +53,20 @@ describe("POST /equipos/[teamId]/partidos/[matchId]/directo/release (MRC-7, PD-8
     expect(actions.releaseRecordingAction).not.toHaveBeenCalled();
   });
 
-  it("accepts the same origin and requests without an Origin header", async () => {
+  it("accepts a request from the same origin", async () => {
     actions.releaseRecordingAction.mockResolvedValue({ ok: true });
     expect((await POST(request({ deviceId: "d1", epoch: 4 }, { origin: "https://club.example" }), CONTEXT)).status).toBe(200);
-    expect((await POST(request({ deviceId: "d1", epoch: 4 }), CONTEXT)).status).toBe(200);
+  });
+
+  it("refuses a request without an Origin header, without reaching the use case", async () => {
+    const bare = new Request("https://club.example/equipos/t1/partidos/m1/directo/release", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ deviceId: "d1", epoch: 4 }),
+    });
+    const response = await POST(bare, CONTEXT);
+    expect(response.status).toBe(403);
+    expect(actions.releaseRecordingAction).not.toHaveBeenCalled();
   });
 
   it("answers 503 when the use case throws", async () => {
