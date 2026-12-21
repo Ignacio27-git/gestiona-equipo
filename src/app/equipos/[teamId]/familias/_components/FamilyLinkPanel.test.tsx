@@ -128,6 +128,42 @@ describe("FamilyLinkPanel", () => {
     expect(container.innerHTML).not.toContain("/familias/");
   });
 
+  it("forgets «Enlace copiado.» when a regeneration replaces the copied link", async () => {
+    const NEXT = "cXV4Zm9vYmFyYmF6cXV4Zm9vYmFyYmF6cXV4Zm9vYmFyYm";
+    action.mockResolvedValueOnce({ kind: "shown", token: TOKEN }).mockResolvedValueOnce({ kind: "shown", token: NEXT });
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    render(<FamilyLinkPanel teamId="t1" status={ACTIVE} action={action} />);
+    await press("Regenerar");
+    await press("Sí, regenerar");
+    await press("Copiar enlace");
+    expect(screen.getByText("Enlace copiado.")).toBeInTheDocument();
+
+    await press("Regenerar");
+    await press("Sí, regenerar");
+
+    expect(screen.getByLabelText("Enlace para compartir")).toHaveValue(`${window.location.origin}/familias/${NEXT}`);
+    expect(screen.queryByText("Enlace copiado.")).toBeNull();
+  });
+
+  it("does not say the team never had a link right after deactivating it", async () => {
+    action.mockResolvedValue({ kind: "deactivated" });
+    const { rerender } = render(<FamilyLinkPanel teamId="t1" status={ACTIVE} action={action} />);
+    await press("Desactivar enlace");
+    await press("Sí, desactivar");
+
+    rerender(<FamilyLinkPanel teamId="t1" status={NONE} action={action} />);
+
+    expect(screen.getByText(/Este equipo no tiene enlace activo\./)).toBeInTheDocument();
+    expect(screen.queryByText(/aún no tiene enlace/)).toBeNull();
+  });
+
+  it("lists every field the family page shows before creating the link", () => {
+    render(<FamilyLinkPanel teamId="t1" status={NONE} action={action} />);
+
+    expect(screen.getByText(/fecha, hora, rival, local o visitante, jornada y competición/)).toBeInTheDocument();
+  });
+
   it("announces a refusal as an alert", async () => {
     action.mockResolvedValue({ kind: "error", message: "No tienes permiso para gestionar el enlace de este equipo." });
     render(<FamilyLinkPanel teamId="t1" status={NONE} action={action} />);

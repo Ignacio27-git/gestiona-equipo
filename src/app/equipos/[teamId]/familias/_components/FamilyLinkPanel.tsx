@@ -99,7 +99,8 @@ export function FamilyLinkPanel({ teamId, status, action }: FamilyLinkPanelProps
 
   return (
     <div className="flex flex-col gap-4">
-      {state.kind === "shown" ? <SharedLink token={state.token} /> : null}
+      {/* Keyed by token: a regenerated link starts with no «Enlace copiado.», which referred to the dead one. */}
+      {state.kind === "shown" ? <SharedLink key={state.token} token={state.token} /> : null}
       <FormMessage error={state.kind === "error" ? state.message : null} notice={state.kind === "deactivated" ? "Enlace desactivado. Las familias que lo tenían ya no pueden verlo." : null} />
 
       {status.active ? (
@@ -123,7 +124,9 @@ export function FamilyLinkPanel({ teamId, status, action }: FamilyLinkPanelProps
       ) : (
         <form action={formAction} className="flex flex-col gap-3">
           <p className="type-body">
-            Este equipo aún no tiene enlace. Al crearlo, las familias podrán ver el calendario (fecha, hora, rival y jornada) desde el móvil, sin usuario ni contraseña.
+            {state.kind === "deactivated" ? "Este equipo no tiene enlace activo." : "Este equipo aún no tiene enlace."} Al crearlo, las
+            familias podrán ver el calendario (fecha, hora, rival, local o visitante, jornada y competición) desde el móvil, sin
+            usuario ni contraseña.
           </p>
           <input type="hidden" name="teamId" value={teamId} />
           <input type="hidden" name="intent" value="create" />
