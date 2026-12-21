@@ -11,9 +11,9 @@ export function createInMemoryLocalEventLog(): LocalEventLog {
   const matches = new Map<string, LocalRecord[]>();
   const rowsOf = (matchId: string): LocalRecord[] => matches.get(matchId) ?? [];
   const plain = (row: LocalRecord): RecordedEvent => {
-    const copy: Partial<LocalRecord> = structuredClone(row);
-    delete copy.syncState;
-    return copy as RecordedEvent;
+    const { syncState, ...event } = structuredClone(row);
+    void syncState;
+    return event;
   };
 
   return {
