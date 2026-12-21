@@ -1486,7 +1486,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 **Rama:** `feature-5-families-stats`
 
-## [ ] 5.1 · Enlace secreto de familias
+## [x] 5.1 · Enlace secreto de familias
 
 **Objetivo.** Vista de solo lectura por equipo con token regenerable (D-07).
 
@@ -1525,6 +1525,9 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - Revisión visual con el MCP de Playwright (regla 14), hecha el 2026-12-21 con `pnpm start` contra la pila local y un equipo desechable: ocho estados (botón del equipo; página del entrenador sin enlace; enlace recién creado con «Copiar enlace»; confirmaciones de regenerar y desactivar; página pública con próximos y jugados, incluida «Hora por confirmar»; página pública vacía; 404 «Enlace no disponible») a 360 y 414 px, en tema claro y oscuro. Sin desplazamiento horizontal, con objetivos de 44 px y contraste AA medidos en 32 capturas; la página pública no muestra jugadores, resultados, equipación ni partidos archivados, y sin cookies responde 200 sin crear ninguna. Encontró tres defectos, corregidos en `138afa3` con prueba en rojo y luego en verde: (1) «Enlace copiado.» seguía visible tras regenerar y se refería al enlace ya muerto (`SharedLink` va ahora con el token como clave); (2) tras desactivar, el panel decía «Este equipo aún no tiene enlace» y ahora dice «Este equipo no tiene enlace activo.»; (3) la explicación de «Crear enlace» enumera todos los campos que se muestran (fecha, hora, rival, local o visitante, jornada y competición). Detalle visual en `docs/DESIGN-ROADMAP.md`.
 - Pendiente: aplicar la migración `20261221120000_family_links.sql` en la base remota junto con el código en el despliegue de la Fase 5 (aditiva; se revierte con una migración compensatoria que elimina el RPC y la tabla, D-25). Queda también la comprobación de «Revisar» en un móvil real.
 - Documentos actualizados: `docs/ROADMAP.md` (esta nota y el registro de desviaciones), `docs/DECISIONS.md` (D-51 nueva, ampliación de D-07 e índice), `docs/ARCHITECTURE.md` y `docs/DESIGN-ROADMAP.md`.
+- Verificación final (2026-12-21, `sdd-verify`: PASS con avisos, sin críticos; 23 de 23 requisitos y 30 de 30 escenarios conformes): `pnpm test` 4607 pruebas en verde (342 archivos), `pnpm lint` y `pnpm typecheck` sin errores, `pnpm test:db` 518 aserciones pgTAP en verde y `pnpm test:integration` 80 en verde.
+- Avisos: las pruebas de la unidad 9 (integración y e2e) se escribieron después del código y se comprobaron con mutaciones que las hicieron fallar; se enmendaron S-FC-9 y S-FC-10 (RPC con `jsonb` nulo y conjunto de claves fijado, en lugar de cero filas); la e2e `family-link` no se volvió a ejecutar en la verificación (última ejecución: 5 de 5); los cuerpos del 404 solo difieren en el token que Next devuelve en la carga RSC.
+- Cambio SDD `family-link` archivado el 2026-12-21.
 
 ---
 
