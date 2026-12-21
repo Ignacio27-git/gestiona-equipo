@@ -48,6 +48,8 @@ Next.js 16 (App Router) + React 19 + TypeScript estricto + Tailwind 4 · pnpm ·
 | `pnpm test:smoke` | disponible (solo las pruebas `@smoke`; con `BASE_URL` apunta a una URL desplegada) |
 | `pnpm db:start` / `pnpm db:stop` | disponible (requiere Docker) |
 | `pnpm db:reset` / `pnpm db:status` | disponible (requiere Docker) |
+| `pnpm test:db` | disponible (pruebas pgTAP de la base; requiere Docker y una base recién reiniciada con `pnpm db:reset`; lo ejecuta la CI) |
+| `pnpm test:integration` | disponible (pruebas de integración contra el Supabase local; requiere Docker) |
 
 ## Registro obligatorio
 
