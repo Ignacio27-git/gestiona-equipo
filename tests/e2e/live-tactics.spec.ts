@@ -3,6 +3,7 @@ import { devices, expect, test, type Browser, type Locator, type Page } from "@p
 import { FORMAT_PRESETS } from "../../src/domain/team";
 import { adminClient, ensureCoach, localEnv, type Account } from "./support/accounts";
 import { resolveE2eTarget } from "./support/e2e-target";
+import { localEventRows } from "./support/local-store";
 
 // Needs the local Supabase stack (it creates its own team, matches and account); a deployed target skips it. Not
 // tagged @smoke: the smoke run has no database to write matches to.
@@ -72,11 +73,9 @@ test.describe.serial("a coach changes tactics during a live match", () => {
   let preMatchId = "";
   const playerIds = new Map<string, string>();
 
-  /** The console shows a new event before the store has it: wait until it is stored before a reload. */
+  /** The console shows a new event before the device has stored it: wait until it is in the browser's store before a reload (D-49). */
   const expectStored = (matchId: string, type: string) =>
-    expect
-      .poll(async () => (await adminClient(localEnv()).from("match_events").select("event_id").eq("match_id", matchId).eq("event->>type", type)).data?.length ?? 0)
-      .toBeGreaterThan(0);
+    expect.poll(async () => (await localEventRows(page, matchId)).filter((row) => row.event.type === type).length).toBeGreaterThan(0);
 
   const matchUrl = (matchId: string) => `/equipos/${teamId}/partidos/${matchId}/directo`;
 

@@ -5,6 +5,7 @@ import { devices, expect, test, type Browser, type Locator, type Page } from "@p
 import { FORMAT_PRESETS } from "../../src/domain/team";
 import { adminClient, ensureCoach, localEnv, type Account } from "./support/accounts";
 import { resolveE2eTarget } from "./support/e2e-target";
+import { localEventRows } from "./support/local-store";
 
 // Needs the local Supabase stack (it creates its own team, matches and account); a deployed target skips it. Not
 // tagged @smoke: the smoke run has no database to write matches to.
@@ -297,12 +298,9 @@ test.describe.serial("a coach corrects a match", () => {
   });
 
   test("a reload keeps every correction, rebuilt from the stored events (MC9)", async () => {
-    // The console updates at once and saves behind it: wait until all nine events (lineup, kickoff, four goals, one
-    // late substitution, a void and its restore) are stored, then reload.
-    const admin = adminClient(localEnv());
-    await expect
-      .poll(async () => (await admin.from("match_events").select("event_id", { count: "exact", head: true }).eq("match_id", liveMatchId)).count)
-      .toBe(9);
+    // The console updates at once and saves behind it, on the device (D-49): wait until all nine events (lineup, kickoff,
+    // four goals, one late substitution, a void and its restore) are in the browser's store, then reload.
+    await expect.poll(async () => (await localEventRows(page, liveMatchId)).length).toBe(9);
     await page.reload();
     await expect(scoreboard(page)).toContainText("3–1");
     await expect(list(page)).toContainText("Cambio añadido: sale Elena, entra Hugo");

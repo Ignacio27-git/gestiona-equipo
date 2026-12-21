@@ -141,6 +141,65 @@ test.describe.serial("the live console works offline after one online visit", ()
     await expect(page.getByRole("heading", { level: 1, name: `Alineación · Visitado ${stamp}` })).toBeVisible();
   });
 
+  test("offline, a whole match is recorded on the device and survives a reload (LC1, LC6, LC7)", async () => {
+    // The page clock lets the test play both periods in seconds; it moves the instants the console stores.
+    await page.clock.install({ time: new Date() });
+    await page.goto(matchUrl(matchId, "directo"));
+    await expect(page.getByLabel("Tiempo de juego")).toBeVisible();
+
+    const pitch = (name: string) => page.locator('button[data-place="pitch"]', { hasText: name });
+    const bench = (name: string) => page.locator('button[data-place="bench"]', { hasText: name });
+    const endPeriod = async () => {
+      await page.getByRole("button", { name: "Terminar periodo" }).click();
+      await page.getByRole("button", { name: "Sí, terminar" }).click();
+    };
+
+    await page.getByRole("button", { name: "Empezar partido" }).click();
+    await expect(page.getByRole("button", { name: "Pausar el reloj" })).toBeVisible();
+
+    await page.clock.fastForward("05:00");
+    await pitch("Mario").click();
+    await bench("Hugo").click();
+    await page.getByRole("button", { name: "Cambio", exact: true }).click();
+    await expect(pitch("Hugo")).toHaveCount(1);
+
+    await page.getByRole("button", { name: "Gol nuestro" }).click();
+    await page.getByRole("group", { name: "¿Quién ha marcado?" }).getByRole("button", { name: "Fran", exact: true }).click();
+    await page.getByRole("button", { name: "Gol del rival" }).click();
+    const score = page.getByRole("group", { name: "Marcador" });
+    await expect(score).toContainText("1–1");
+
+    await page.clock.fastForward("05:00");
+    await endPeriod();
+    await page.getByRole("button", { name: "Empezar periodo 2" }).click();
+    await page.clock.fastForward("10:00");
+    await endPeriod();
+    await expect(page.getByText("Partido terminado")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Descargar PDF" })).toBeEnabled();
+
+    const minutes = page.getByRole("table", { name: "Minutos de cada jugador" });
+    const minutesBefore = await minutes.innerText();
+    expect(minutesBefore).toContain("Hugo");
+
+    // Reload with no network: the page comes from the snapshot and the match from the device.
+    await page.reload();
+    await expect(page.getByText("Partido terminado")).toBeVisible();
+    await expect(score).toContainText("1–1");
+    await expect.poll(() => minutes.innerText()).toBe(minutesBefore);
+    await expect(page.getByRole("button", { name: "Descargar PDF" })).toBeEnabled();
+    // The device kept the match in IndexedDB: the console shows neither the "nothing is saved" warning nor a failed save.
+    await expect(page.getByText("Este dispositivo no guarda el partido")).toHaveCount(0);
+    await expect(page.getByText("No se ha podido guardar")).toHaveCount(0);
+  });
+
+  test("back online nothing of the match has reached the server: only the lineup is stored (4.3 will push)", async () => {
+    await page.context().setOffline(false);
+    const stored = await adminClient(localEnv()).from("match_events").select("event_id, event").eq("match_id", matchId);
+    expect(stored.error).toBeNull();
+    expect(stored.data?.map((row) => (row.event as { type: string }).type)).toEqual(["lineup-set"]);
+    await page.context().setOffline(true);
+  });
+
   test("offline, a page never opened shows the offline page", async () => {
     const response = await page.goto(matchUrl(otherMatchId, "directo"));
     expect(await response?.headerValue("x-ge-source")).toBe("offline");
