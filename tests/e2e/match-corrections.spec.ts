@@ -5,7 +5,7 @@ import { devices, expect, test, type Browser, type Locator, type Page } from "@p
 import { FORMAT_PRESETS } from "../../src/domain/team";
 import { adminClient, ensureCoach, localEnv, type Account } from "./support/accounts";
 import { resolveE2eTarget } from "./support/e2e-target";
-import { reopenAfterRelease, waitForClaim } from "./support/claim";
+import { expectClaimKept, serverClaim, syncedChip, waitForClaim } from "./support/claim";
 import { localEventRows } from "./support/local-store";
 
 // Needs the local Supabase stack (it creates its own team, matches and account); a deployed target skips it. Not
@@ -345,7 +345,7 @@ test.describe.serial("a coach corrects a match", () => {
     await expect(scoreboard(page)).toContainText("1–0");
     await expect(list(page)).toContainText("Gol de Fran · Periodo 1, minuto 7");
     await expect(avisos(page).filter({ hasText: "reloj parado" })).toHaveCount(0);
-    await reopenAfterRelease(page);
+    await expectClaimKept(page);
   });
 
   test("a late goal by a player who was on the bench at that minute warns but still counts, and a rival goal counts too (MG7.3)", async () => {
@@ -358,14 +358,14 @@ test.describe.serial("a coach corrects a match", () => {
     await bar.getByRole("button", { name: "Añadir gol" }).click();
     await expect(scoreboard(page)).toContainText("2–0");
     await expect(avisos(page).filter({ hasText: "El autor del gol no estaba en el campo." })).toHaveCount(1);
-    await reopenAfterRelease(page);
+    await expectClaimKept(page);
 
     await page.getByRole("button", { name: "Añadir gol olvidado" }).click();
     await form.getByRole("radio", { name: "Gol del rival" }).check();
     await fillWhen(form, "Periodo 2", "20");
     await form.getByRole("group", { name: "Confirmar el gol" }).getByRole("button", { name: "Añadir gol" }).click();
     await expect(scoreboard(page)).toContainText("2–1");
-    await reopenAfterRelease(page);
+    await expectClaimKept(page);
   });
 
   test("a forgotten substitution after the end recomputes the minutes (MC2.3)", async () => {
@@ -385,7 +385,7 @@ test.describe.serial("a coach corrects a match", () => {
     await expect.poll(() => hugoRow.innerText()).not.toBe(before);
     // Hugo was never on the field before: the late change credits him the 20 minutes left of the second period.
     await expect(hugoRow).toContainText("20");
-    await reopenAfterRelease(page);
+    await expectClaimKept(page);
   });
 
   test("a minute beyond the played time is clamped and warned, never blocked (MC3.1)", async () => {
@@ -398,22 +398,56 @@ test.describe.serial("a coach corrects a match", () => {
     await expect(bar.getByRole("status")).toContainText("es posterior al final de lo jugado");
     await bar.getByRole("button", { name: "Cambio" }).click();
     await expect(avisos(page).filter({ hasText: "es posterior al final de lo jugado" })).toHaveCount(1);
-    await reopenAfterRelease(page);
+    await expectClaimKept(page);
   });
 
   test("Anular and Recuperar work after the end too (LM3, MC6)", async () => {
     const sub = list(page).getByRole("listitem").filter({ hasText: "sale Mario, entra Hugo" });
     await sub.getByRole("button", { name: /^Anular/ }).click();
     await expect(sub).toContainText("Anulado");
-    await reopenAfterRelease(page);
+    await expectClaimKept(page);
     await sub.getByRole("button", { name: /^Recuperar/ }).click();
     await expect(sub).not.toContainText("Anulado");
-    await reopenAfterRelease(page);
+    await expectClaimKept(page);
 
     const goal = list(page).getByRole("listitem").filter({ hasText: "Gol de Hugo" });
     await goal.getByRole("button", { name: /^Anular/ }).click();
     await expect(scoreboard(page)).toContainText("1–1");
     await expect(avisos(page).filter({ hasText: "El autor del gol no estaba en el campo." })).toHaveCount(0);
+  });
+
+  test("several corrections in a row upload under the same claim, and leaving the console releases it (S49.2, S49.3, S53.4, S49)", async () => {
+    await page.goto(matchUrl(endedMatchId));
+    await waitForClaim(page);
+    await expect(page.getByText("Partido terminado")).toBeVisible();
+    const epoch = (await serverClaim(endedMatchId)).recording_epoch;
+    const storedCount = async (matchId: string) => {
+      const rows = await adminClient(localEnv()).from("match_events").select("event_id").eq("match_id", matchId);
+      expect(rows.error).toBeNull();
+      return rows.data?.length ?? 0;
+    };
+    // Earlier corrections of this match may still be uploading after the reload: start counting once nothing is pending.
+    await expect.poll(async () => (await localEventRows(page, endedMatchId)).filter((row) => row.syncState === "pending").length).toBe(0);
+    const before = await storedCount(endedMatchId);
+
+    for (const [index, minute] of ["3", "9", "14"].entries()) {
+      await page.getByRole("button", { name: "Añadir gol olvidado" }).click();
+      const form = goalForm(page);
+      await form.getByRole("radio", { name: "Gol del rival" }).check();
+      await fillWhen(form, "Periodo 1", minute);
+      await form.getByRole("group", { name: "Confirmar el gol" }).getByRole("button", { name: "Añadir gol" }).click();
+      await expect(syncedChip(page)).toBeVisible();
+      // No reopening between corrections: the claim is the same one, on the device and on the server.
+      await expectClaimKept(page);
+      expect(await serverClaim(endedMatchId)).toMatchObject({ recording_epoch: epoch });
+      expect((await serverClaim(endedMatchId)).recording_device_id).not.toBeNull();
+      await expect.poll(() => storedCount(endedMatchId)).toBe(before + index + 1);
+    }
+
+    // Leaving the console through the app (unmount) releases the claim: no holder, same epoch (MRC-7).
+    await page.getByRole("link", { name: "Volver a los partidos" }).click();
+    await expect(page).toHaveURL(/\/partidos$/);
+    await expect.poll(() => serverClaim(endedMatchId)).toEqual({ recording_device_id: null, recording_epoch: epoch });
   });
 
   for (const size of SIZES) {

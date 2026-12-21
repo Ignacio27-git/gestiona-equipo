@@ -2,7 +2,7 @@ import { devices, expect, test, type Browser, type Page } from "@playwright/test
 
 import { FORMAT_PRESETS } from "../../src/domain/team";
 import { adminClient, ensureCoach, localEnv, type Account } from "./support/accounts";
-import { claimGate, syncedChip, waitForClaim } from "./support/claim";
+import { claimGate, expectClaimKept, serverClaim, syncedChip, waitForClaim } from "./support/claim";
 import { resolveE2eTarget } from "./support/e2e-target";
 import { localEventRows } from "./support/local-store";
 
@@ -222,12 +222,34 @@ test.describe.serial("the live console works offline after one online visit", ()
     expect(stored.data?.map((row) => row.sequence)).toEqual(stored.data?.map((_, index) => index + 1));
     expect((await localEventRows(page, matchId)).every((row) => row.syncState === "synced")).toBe(true);
 
-    // The match is over and uploaded: the claim is released and the epoch kept (MRC-7).
-    const match = await adminClient(localEnv()).from("matches").select("recording_device_id, recording_epoch").eq("id", matchId).single();
-    expect(match.error).toBeNull();
-    expect(match.data).toEqual({ recording_device_id: null, recording_epoch: 1 });
-    await expect(claimGate(page)).toHaveAttribute("data-claim", "released");
-    await expect(page.getByRole("button", { name: "Volver a abrir para corregir" })).toBeVisible();
+    // The match is over and uploaded, but the console is still open: the claim is kept (PD-8, S49.3, S53.4).
+    const match = await serverClaim(matchId);
+    expect(match.recording_device_id).not.toBeNull();
+    expect(match.recording_epoch).toBe(1);
+    await expectClaimKept(page);
+    await expect(claimGate(page)).toHaveAttribute("data-claim", "held");
+  });
+
+  test("closing the page on a synced ended match attempts the release with a beacon and never blocks the navigation (S49.5, S71.1)", async () => {
+    await page.context().setOffline(false);
+    // The console works out whether leaving releases right after the last upload settles; give it a moment.
+    await page.waitForTimeout(500);
+    // Record what the page hands to sendBeacon (kept in sessionStorage, which survives the navigation) and still send it.
+    await page.evaluate(() => {
+      const original = navigator.sendBeacon.bind(navigator);
+      navigator.sendBeacon = (url, data) => {
+        sessionStorage.setItem("e2e-beacon", JSON.stringify({ url: String(url), type: data instanceof Blob ? data.type : null }));
+        return original(url, data);
+      };
+    });
+    const started = Date.now();
+    await page.goto(matchUrl(matchId));
+    expect(Date.now() - started).toBeLessThan(10_000);
+    const beacon = await page.evaluate(() => sessionStorage.getItem("e2e-beacon"));
+    expect(JSON.parse(beacon ?? "null")).toEqual({ url: `${matchUrl(matchId, "directo")}/release`, type: "application/json" });
+    // Whether the browser delivers a beacon after unload is up to it (S49.6: a lost release leaves the claim with this
+    // device until it reopens and leaves again, or by takeover); the delivery to the server is covered by the
+    // match-corrections e2e, which leaves through the app, and by the route handler tests.
     await page.context().setOffline(true);
   });
 

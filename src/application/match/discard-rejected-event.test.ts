@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import type { MatchEvent, MatchId } from "@/domain/match";
-import type { MatchFormat } from "@/domain/team";
 
 import { discardRejectedEvent } from "./discard-rejected-event";
 import type { LocalEventLog } from "./local-log";
@@ -9,7 +8,6 @@ import { syncPendingEvents, type SyncTransport, type WireOutcome } from "./sync-
 import { createVolatileLocalEventLog } from "./volatile-local-log";
 
 const MATCH = "match-1" as MatchId;
-const FORMAT: MatchFormat = { playersOnField: 2, periods: 1, periodMinutes: 10, substitutions: { reentry: true, maxSubstitutions: { kind: "unlimited" } } };
 const tap = (n: number): MatchEvent => ({ id: `e${n}`, at: n * 1_000, type: "clock-paused" });
 
 let log: LocalEventLog;
@@ -32,9 +30,8 @@ const transport: SyncTransport = {
     }
     return { ok: true, results, log: stored.map((id, index) => ({ ...tap(Number(id.slice(1))), sequence: index + 1 })) };
   },
-  release: async () => ({ ok: true }),
 };
-const sync = () => syncPendingEvents({ log, transport, now: () => 1, format: FORMAT }, MATCH);
+const sync = () => syncPendingEvents({ log, transport, now: () => 1 }, MATCH);
 
 beforeEach(async () => {
   log = createVolatileLocalEventLog();
@@ -51,7 +48,7 @@ describe("discardRejectedEvent (ES-4.1, S8.1-S8.4)", () => {
       ["e4", 3],
       ["e5", 4],
     ]);
-    expect(await sync()).toEqual({ kind: "synced", pushed: 2, released: false });
+    expect(await sync()).toEqual({ kind: "synced", pushed: 2 });
     expect(stored).toEqual(["e1", "e2", "e4", "e5"]);
   });
 

@@ -323,6 +323,29 @@ describe("losing the claim (MRC-5, MRC-6)", () => {
   });
 });
 
+describe("recheck after the page came back from the back-forward cache (PD-8)", () => {
+  test("asks the server again; a release sent on pagehide shows as a new claim at the next epoch", async () => {
+    await store.setClaim(held(2));
+    claim.mockResolvedValue(granted(2));
+    const { result, onChanged } = setup(true);
+    await waitFor(() => expect(claim).toHaveBeenCalledTimes(1));
+    claim.mockResolvedValue(granted(3));
+    act(() => result.current.recheck());
+    await waitFor(() => expect(claim).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(onChanged).toHaveBeenCalledWith("claimed"));
+    expect(result.current.state).toEqual({ kind: "held" });
+    expect(await store.getClaim(MATCH)).toMatchObject({ epoch: 3, status: "held" });
+  });
+
+  test("offline it asks nothing", async () => {
+    await store.setClaim(held(2));
+    const { result } = setup(false);
+    await waitFor(() => expect(result.current.state).toEqual({ kind: "held" }));
+    act(() => result.current.recheck());
+    expect(claim).not.toHaveBeenCalled();
+  });
+});
+
 describe("takeover with confirmation (MRC-4)", () => {
   async function heldElsewhere() {
     claim.mockResolvedValue(heldByOther(3));

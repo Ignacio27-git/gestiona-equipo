@@ -165,7 +165,10 @@ export type ClaimOutcome =
  * The orphan rule (MRC-5, design "Orphaned rows"). Pending rows belong to the claim they were recorded under:
  * - granted at the epoch held locally: nothing changes, pending rows stay in the queue;
  * - granted at a different epoch while the local claim is `held`: the old epoch's pending rows become orphans FIRST,
- *   then the new claim is stored (a later re-claim never uploads them);
+ *   then the new claim is stored (a later re-claim never uploads them). The exception is exactly the next epoch: every
+ *   change of holder adds one and a release adds none, so `epoch + 1` can only be this device claiming again after its
+ *   own release (PD-8: a leave-release that reached the server but not the device's own claim record). Nobody else
+ *   wrote in between, so the pending rows stay and upload under the new epoch;
  * - held by another device while the local claim is `held`: the claim is lost and its pending rows are orphaned;
  * - no local claim (rows left by step 4.2): nothing is orphaned, those rows upload under the first claim granted.
  */
@@ -180,7 +183,7 @@ export async function applyClaimResponse(
 
   if (response.status === "granted") {
     if (local !== null && local.status === "held" && local.epoch === response.epoch) return { kind: "held", claim: local };
-    if (local !== null && local.status === "held") await ledger.orphanPending(matchId, local.epoch, now);
+    if (local !== null && local.status === "held" && response.epoch !== local.epoch + 1) await ledger.orphanPending(matchId, local.epoch, now);
     const claim: LocalClaim = { matchId, deviceId, epoch: response.epoch, status: "held", claimedAt: now };
     await ledger.setClaim(claim);
     return { kind: "held", claim };

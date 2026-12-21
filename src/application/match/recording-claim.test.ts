@@ -206,6 +206,24 @@ describe("applyClaimResponse", () => {
     expect(l.claims.get("m1")).toMatchObject({ epoch: 3, status: "held" });
   });
 
+  it("keeps the pending rows when the next epoch is granted: only this device's own release can sit between the two (PD-8)", async () => {
+    const l = ledger(held(2));
+
+    const outcome = await applyClaimResponse(l.port, "m1", DEVICE_A, { status: "granted", epoch: 3 }, NOW);
+
+    expect(l.orphaned).toEqual([]);
+    expect(outcome).toEqual({ kind: "held", claim: { matchId: "m1", deviceId: DEVICE_A, epoch: 3, status: "held", claimedAt: NOW } });
+    expect(l.claims.get("m1")).toEqual({ matchId: "m1", deviceId: DEVICE_A, epoch: 3, status: "held", claimedAt: NOW });
+  });
+
+  it("still orphans when two or more epochs went by: another device held the match in between", async () => {
+    const l = ledger(held(2));
+
+    await applyClaimResponse(l.port, "m1", DEVICE_A, { status: "granted", epoch: 4 }, NOW);
+
+    expect(l.orphaned).toEqual([{ matchId: "m1", epoch: 2, at: NOW }]);
+  });
+
   it("does not orphan again when the earlier claim was already lost, and stores the new epoch", async () => {
     const l = ledger({ ...held(1), status: "lost" });
 

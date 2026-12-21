@@ -16,7 +16,7 @@ const { local, actions, router } = vi.hoisted(() => ({
   router: { refresh: vi.fn() },
 }));
 vi.mock("@/app/_local-store/local-event-log", () => ({ openLocalEventLog: async () => ({ log: local.log!, durable: true }) }));
-vi.mock("@/infrastructure/pdf", () => ({ renderMinutesReportPdf: vi.fn() }));
+vi.mock("@/infrastructure/pdf", () => ({ renderMinutesReportPdf: vi.fn(async () => new Blob(["pdf"])) }));
 vi.mock("@/app/_pwa/OfflineWarmup", () => ({ OfflineWarmup: () => null }));
 vi.mock("@/app/equipos/[teamId]/partidos/[matchId]/directo/actions", () => actions);
 vi.mock("next/navigation", async (importOriginal) => ({ ...(await importOriginal<typeof import("next/navigation")>()), useRouter: () => router }));
@@ -191,6 +191,64 @@ describe("LiveConsole claim gate (LC10, MRC-2 to MRC-8)", () => {
     const view = renderConsole();
     await waitFor(() => expect(claimState(view)).toBe("held"));
     expect(await local.log!.getClaim(MATCH_ID)).toMatchObject({ epoch: 3, status: "held" });
+  });
+});
+
+const ENDED: RecordedEvent[] = [
+  LINEUP,
+  START,
+  { id: "p1", at: T0 + 20 * MIN, type: "period-ended", sequence: 3 },
+  { id: "p2", at: T0 + 25 * MIN, type: "period-started", sequence: 4 },
+  { id: "p3", at: T0 + 45 * MIN, type: "period-ended", sequence: 5 },
+];
+
+describe("LiveConsole on an ended match: release on leaving (MRC-7, MRC-8, PD-8)", () => {
+  const fetcher = vi.fn();
+  beforeEach(() => {
+    fetcher.mockReset().mockResolvedValue(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    vi.stubGlobal("fetch", fetcher);
+    actions.claimRecordingAction.mockResolvedValue(granted(2));
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  test("with the console open the claim is kept and «Volver a abrir para corregir» never shows (S49.3, S53.4, S70.3)", async () => {
+    await local.log!.setClaim(held(2));
+    const view = renderConsole(ENDED);
+    await waitFor(() => expect(claimState(view)).toBe("held"));
+    expect(await screen.findByText("Sincronizado")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Volver a abrir para corregir" })).not.toBeInTheDocument();
+    expect(rivalGoal()).toBeEnabled();
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(actions.releaseRecordingAction).not.toHaveBeenCalled();
+  });
+
+  test("leaving the console sends the release to the route handler with keepalive and never touches a Server Action (S49, S71.1)", async () => {
+    await local.log!.setClaim(held(2));
+    const view = renderConsole(ENDED);
+    await waitFor(() => expect(claimState(view)).toBe("held"));
+    expect(await screen.findByText("Sincronizado")).toBeInTheDocument();
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    view.unmount();
+    await waitFor(() => expect(fetcher).toHaveBeenCalledOnce());
+    const [url, init] = fetcher.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("/equipos/t1/partidos/m1/directo/release");
+    expect(init).toMatchObject({ method: "POST", keepalive: true });
+    expect(JSON.parse(init.body as string)).toEqual({ deviceId: "dev", epoch: 2 });
+    expect(actions.releaseRecordingAction).not.toHaveBeenCalled();
+    await waitFor(async () => expect((await local.log!.getClaim(MATCH_ID))?.status).toBe("released"));
+  });
+
+  test("a match that has not ended is not released when leaving (S49.7)", async () => {
+    await local.log!.setClaim(held(2));
+    const view = renderConsole();
+    await waitFor(() => expect(claimState(view)).toBe("held"));
+    expect(await screen.findByText("Sincronizado")).toBeInTheDocument();
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    view.unmount();
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(fetcher).not.toHaveBeenCalled();
   });
 });
 

@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const actions = vi.hoisted(() => ({
   pushEventsAction: vi.fn(),
-  releaseRecordingAction: vi.fn(),
 }));
 vi.mock("@/app/equipos/[teamId]/partidos/[matchId]/directo/actions", () => actions);
 
@@ -13,7 +12,6 @@ const EVENT = { id: "e1", at: 1, type: "clock-paused" } as const;
 
 beforeEach(() => {
   actions.pushEventsAction.mockReset();
-  actions.releaseRecordingAction.mockReset();
 });
 
 describe("createActionTransport.push", () => {
@@ -40,23 +38,5 @@ describe("createActionTransport.push", () => {
   it("lets a network error reach the cycle, which treats it as transient", async () => {
     actions.pushEventsAction.mockRejectedValue(new Error("offline"));
     await expect(createActionTransport("t1").push("m1", [EVENT], FENCE)).rejects.toThrow("offline");
-  });
-});
-
-describe("createActionTransport.release", () => {
-  it("releases with the device and epoch", async () => {
-    actions.releaseRecordingAction.mockResolvedValue({ ok: true });
-    expect(await createActionTransport("t1").release("m1", FENCE)).toEqual({ ok: true });
-    expect(actions.releaseRecordingAction).toHaveBeenCalledWith({ teamId: "t1", matchId: "m1", deviceId: "d1", epoch: 4 });
-  });
-
-  it.each([
-    ["partido-reservado", "claim-lost"],
-    ["partido-no-terminado", "not-over"],
-    ["sin-sesion", "session-expired"],
-    ["no-disponible", "unavailable"],
-  ] as const)("maps the refusal %s to %s", async (code, reason) => {
-    actions.releaseRecordingAction.mockResolvedValue({ ok: false, code, message: "", retryable: false });
-    expect(await createActionTransport("t1").release("m1", FENCE)).toEqual({ ok: false, reason });
   });
 });

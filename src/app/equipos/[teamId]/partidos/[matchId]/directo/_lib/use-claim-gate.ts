@@ -18,7 +18,8 @@ export const CLAIM_TIMEOUT_MS = 8_000;
  * - `claiming`: online, claim in flight; short (8 s at most).
  * - `read-only`: no held claim and the claim could not be taken (offline, timeout, refusal): log, score, minutes and PDF stay.
  * - `held-by-other`: another device holds it, or this one lost it; `holder` is what the server told, null until asked.
- * - `released`: the match ended and was uploaded; only «Volver a abrir para corregir» claims again.
+ * - `released`: the console saw its own claim released (another tab of this device left the ended match); only
+ *   «Volver a abrir para corregir» claims again. An ended match with the console open stays `held` (PD-8).
  */
 export type ClaimGateState =
   | { readonly kind: "opening" }
@@ -69,6 +70,8 @@ export interface ClaimGate {
   openTakeover(): void;
   confirmTakeover(): Promise<void>;
   cancelTakeover(): void;
+  /** Asks the server again in the background (a page restored from the back-forward cache): a release sent when it left shows as a new claim. */
+  recheck(): void;
   /** Re-reads the device's own claim after an upload cycle: a release or a loss found by a push changes the gate. */
   resync(): Promise<void>;
 }
@@ -243,6 +246,10 @@ export function useClaimGate({ teamId, matchId, store, online, transport, now = 
     }
   }, [matchId, claimNow, setState]);
 
+  const recheck = useCallback(() => {
+    if (latest.current.online && stateRef.current.kind === "held") void claimNow(null);
+  }, [claimNow]);
+
   const openTakeover = useCallback(() => {
     if (!latest.current.online) {
       setNotice(OFFLINE_TAKEOVER);
@@ -311,5 +318,5 @@ export function useClaimGate({ teamId, matchId, store, online, transport, now = 
     }
   }, [matchId, apply, setState, setTakeover, wire]);
 
-  return { state, canRecord: state.kind === "held", notice, takeover, retry, reopen, openTakeover, confirmTakeover, cancelTakeover, resync };
+  return { state, canRecord: state.kind === "held", notice, takeover, retry, reopen, openTakeover, confirmTakeover, cancelTakeover, resync, recheck };
 }

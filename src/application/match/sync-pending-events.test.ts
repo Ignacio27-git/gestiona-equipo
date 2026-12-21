@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MatchEvent, MatchId, RecordedEvent } from "@/domain/match";
-import type { MatchFormat } from "@/domain/team";
 
 import type { LocalEventLog } from "./local-log";
 import { createVolatileLocalEventLog } from "./volatile-local-log";
@@ -11,7 +10,6 @@ import {
   MAX_SYNC_BATCH,
   syncPendingEvents,
   type PushTransportResult,
-  type ReleaseTransportResult,
   type SyncTransport,
   type WireOutcome,
 } from "./sync-pending-events";
@@ -19,12 +17,6 @@ import {
 const MATCH = "match-1" as MatchId;
 const DEVICE = "device-1";
 const NOW = 50_000;
-const SHORT: MatchFormat = {
-  playersOnField: 2,
-  periods: 1,
-  periodMinutes: 10,
-  substitutions: { reentry: true, maxSubstitutions: { kind: "unlimited" } },
-};
 
 const tap = (n: number): MatchEvent => ({ id: `e${n}`, at: n * 1_000, type: "clock-paused" });
 const served = (n: number, sequence: number): RecordedEvent => ({ ...tap(n), sequence });
@@ -39,7 +31,7 @@ const final: MatchEvent = { id: "f", at: 10 * MIN, type: "period-ended" };
  * the batch use case.
  */
 function fakeServer(options: { epoch?: number; initial?: RecordedEvent[]; reject?: Record<string, PermanentReason> } = {}) {
-  const state = { epoch: options.epoch ?? 1, log: [...(options.initial ?? [])], reject: options.reject ?? {}, released: false };
+  const state = { epoch: options.epoch ?? 1, log: [...(options.initial ?? [])], reject: options.reject ?? {} };
   const push = vi.fn(async (_matchId: string, events: readonly MatchEvent[], fence: RecordingFence): Promise<PushTransportResult> => {
     const results: WireOutcome[] = [];
     let halted = false;
@@ -70,11 +62,7 @@ function fakeServer(options: { epoch?: number; initial?: RecordedEvent[]; reject
     }
     return { ok: true, results, log: [...state.log] };
   });
-  const release = vi.fn(async (): Promise<ReleaseTransportResult> => {
-    state.released = true;
-    return { ok: true };
-  });
-  return { state, push, release, transport: { push, release } satisfies SyncTransport };
+  return { state, push, transport: { push } satisfies SyncTransport };
 }
 
 let log: LocalEventLog;
@@ -87,8 +75,7 @@ async function record(...events: MatchEvent[]) {
   for (const event of events) await log.append(MATCH, event);
 }
 
-const sync = (transport: SyncTransport, options?: { releaseOwed?: boolean }) =>
-  syncPendingEvents({ log, transport, now: () => NOW, format: SHORT }, MATCH, options);
+const sync = (transport: SyncTransport) => syncPendingEvents({ log, transport, now: () => NOW }, MATCH);
 
 beforeEach(() => {
   log = createVolatileLocalEventLog();
@@ -102,7 +89,7 @@ describe("syncPendingEvents: batches and order (S1, S1.1, S6)", () => {
     const result = await sync(server.transport);
     expect(server.push).toHaveBeenCalledTimes(1);
     expect(server.push).toHaveBeenCalledWith(MATCH, [tap(1), tap(2), tap(3)], { deviceId: DEVICE, epoch: 3 });
-    expect(result).toEqual({ kind: "synced", pushed: 3, released: false });
+    expect(result).toEqual({ kind: "synced", pushed: 3 });
     expect(await log.pendingCount(MATCH)).toBe(0);
     expect((await log.list(MATCH)).map((event) => [event.id, event.sequence])).toEqual([
       ["e1", 1],
@@ -119,7 +106,7 @@ describe("syncPendingEvents: batches and order (S1, S1.1, S6)", () => {
     expect(MAX_SYNC_BATCH).toBe(50);
     expect(server.push.mock.calls.map(([, events]) => events.length)).toEqual([50, 50, 20]);
     expect(server.state.log.map((event) => event.id)).toEqual(Array.from({ length: 120 }, (_, i) => `e${i + 1}`));
-    expect(result).toEqual({ kind: "synced", pushed: 120, released: false });
+    expect(result).toEqual({ kind: "synced", pushed: 120 });
     expect(await log.pendingCount(MATCH)).toBe(0);
   });
 });
@@ -190,8 +177,8 @@ describe("syncPendingEvents: transient failures never stall (S9, S9.3)", () => {
   it("keeps every row pending when the call fails and says why", async () => {
     await hold();
     await record(tap(1), tap(2));
-    const result = await sync({ push: async () => ({ ok: false, reason: "unavailable" }), release: vi.fn() });
-    expect(result).toEqual({ kind: "transient", reason: "unavailable", releaseOwed: false });
+    const result = await sync({ push: async () => ({ ok: false, reason: "unavailable" }) });
+    expect(result).toEqual({ kind: "transient", reason: "unavailable" });
     expect(await log.pendingCount(MATCH)).toBe(2);
   });
 
@@ -202,9 +189,8 @@ describe("syncPendingEvents: transient failures never stall (S9, S9.3)", () => {
       push: async () => {
         throw new Error("offline");
       },
-      release: vi.fn(),
     });
-    expect(result).toEqual({ kind: "transient", reason: "unavailable", releaseOwed: false });
+    expect(result).toEqual({ kind: "transient", reason: "unavailable" });
     expect(await log.pendingCount(MATCH)).toBe(1);
   });
 
@@ -221,9 +207,8 @@ describe("syncPendingEvents: transient failures never stall (S9, S9.3)", () => {
         ],
         log: [served(1, 1)],
       }),
-      release: vi.fn(),
     });
-    expect(result).toEqual({ kind: "transient", reason: "unavailable", releaseOwed: false });
+    expect(result).toEqual({ kind: "transient", reason: "unavailable" });
     expect((await log.pendingRecords(MATCH)).map((event) => [event.id, event.sequence])).toEqual([
       ["e2", 2],
       ["e3", 3],
@@ -242,9 +227,8 @@ describe("syncPendingEvents: transient failures never stall (S9, S9.3)", () => {
         ],
         log: null,
       }),
-      release: vi.fn(),
     });
-    expect(result).toEqual({ kind: "transient", reason: "session-expired", releaseOwed: false });
+    expect(result).toEqual({ kind: "transient", reason: "session-expired" });
     expect(await log.pendingCount(MATCH)).toBe(2);
     expect(await log.orphanCount()).toBe(0);
   });
@@ -253,8 +237,8 @@ describe("syncPendingEvents: transient failures never stall (S9, S9.3)", () => {
     await hold();
     await record(tap(1));
     const push = vi.fn(async (): Promise<PushTransportResult> => ({ ok: true, results: [], log: null }));
-    const result = await sync({ push, release: vi.fn() });
-    expect(result).toEqual({ kind: "transient", reason: "unavailable", releaseOwed: false });
+    const result = await sync({ push });
+    expect(result).toEqual({ kind: "transient", reason: "unavailable" });
     expect(push).toHaveBeenCalledTimes(1);
   });
 
@@ -265,9 +249,8 @@ describe("syncPendingEvents: transient failures never stall (S9, S9.3)", () => {
     const before = await log.list(MATCH);
     const result = await sync({
       push: async () => ({ ok: true, results: [{ eventId: "e1", status: "stored", sequence: 1 }], log: null }),
-      release: vi.fn(),
     });
-    expect(result).toEqual({ kind: "transient", reason: "unavailable", releaseOwed: false });
+    expect(result).toEqual({ kind: "transient", reason: "unavailable" });
     expect(await log.list(MATCH)).toEqual(before);
     expect(await log.pendingCount(MATCH)).toBe(1);
   });
@@ -302,7 +285,6 @@ describe("syncPendingEvents: claim lost (S44, S45, S48)", () => {
         ],
         log: [served(1, 1)],
       }),
-      release: vi.fn(),
     });
     expect(result).toEqual({ kind: "claim-lost", orphaned: true });
     expect((await log.list(MATCH)).map((event) => event.id)).toEqual(["e1"]);
@@ -350,80 +332,35 @@ describe("syncPendingEvents: nothing to do (S14, MRC-9)", () => {
   });
 });
 
-describe("syncPendingEvents: release (S49, S51, S51.1)", () => {
-  it("releases the claim once the last pending event of an ended match is synced", async () => {
+describe("syncPendingEvents never releases the claim (PD-8, S49.2, S49.3)", () => {
+  it("keeps the claim when the last pending event of an ended match is synced (S49.3)", async () => {
     await hold(2);
     await record(lineup, kickoff, final);
     const server = fakeServer({ epoch: 2 });
     const result = await sync(server.transport);
-    expect(server.release).toHaveBeenCalledWith(MATCH, { deviceId: DEVICE, epoch: 2 });
-    expect(result).toEqual({ kind: "synced", pushed: 3, released: true });
-    expect(await log.getClaim(MATCH)).toEqual({ matchId: MATCH, deviceId: DEVICE, epoch: 2, status: "released", claimedAt: 1 });
+    expect(result).toEqual({ kind: "synced", pushed: 3 });
+    expect(await log.getClaim(MATCH)).toEqual({ matchId: MATCH, deviceId: DEVICE, epoch: 2, status: "held", claimedAt: 1 });
   });
 
-  it("does not release a match that is not over (S51.1)", async () => {
-    await hold(2);
-    await record(lineup, kickoff);
-    const server = fakeServer({ epoch: 2 });
-    const result = await sync(server.transport);
-    expect(server.release).not.toHaveBeenCalled();
-    expect(result).toEqual({ kind: "synced", pushed: 2, released: false });
-    expect((await log.getClaim(MATCH))?.status).toBe("held");
-  });
-
-  it("does not release while a row is still pending (S51)", async () => {
-    await hold(2);
-    await record(lineup, kickoff, final);
-    const server = fakeServer({ epoch: 2, reject: { f: "invalid" } });
-    const result = await sync(server.transport);
-    expect(result).toMatchObject({ kind: "stalled", eventId: "f" });
-    expect(server.release).not.toHaveBeenCalled();
-    expect((await log.getClaim(MATCH))?.status).toBe("held");
-  });
-
-  it("does not release when this run uploaded nothing, so a reopened match stays claimed (PD-1)", async () => {
-    await hold(2);
-    await log.adopt(MATCH, () => [{ ...lineup, sequence: 1 }, { ...kickoff, sequence: 2 }, { ...final, sequence: 3 }]);
-    const server = fakeServer({ epoch: 2 });
-    expect(await sync(server.transport)).toEqual({ kind: "idle" });
-    expect(server.release).not.toHaveBeenCalled();
-  });
-
-  it("releases an owed release without pushing anything when told it is owed", async () => {
-    await hold(2);
-    await log.adopt(MATCH, () => [{ ...lineup, sequence: 1 }, { ...kickoff, sequence: 2 }, { ...final, sequence: 3 }]);
-    const server = fakeServer({ epoch: 2 });
-    const result = await sync(server.transport, { releaseOwed: true });
-    expect(server.push).not.toHaveBeenCalled();
-    expect(result).toEqual({ kind: "synced", pushed: 0, released: true });
-    expect((await log.getClaim(MATCH))?.status).toBe("released");
-  });
-
-  it("keeps the release owed when the release call fails transiently", async () => {
+  it("uploads several corrections in a row under the same claim (S49.2)", async () => {
     await hold(2);
     await record(lineup, kickoff, final);
     const server = fakeServer({ epoch: 2 });
-    const result = await sync({ push: server.push, release: async () => ({ ok: false, reason: "unavailable" }) });
-    expect(result).toEqual({ kind: "transient", reason: "unavailable", releaseOwed: true });
-    expect(await log.pendingCount(MATCH)).toBe(0);
-    expect((await log.getClaim(MATCH))?.status).toBe("held");
+    await sync(server.transport);
+    for (const n of [1, 2, 3]) {
+      await record(tap(n));
+      expect(await sync(server.transport)).toEqual({ kind: "synced", pushed: 1 });
+      expect((await log.getClaim(MATCH))?.status).toBe("held");
+    }
+    expect(server.state.log).toHaveLength(6);
   });
 
-  it("treats a release refused as claim-lost as a lost claim", async () => {
+  it("does not ask the transport for a release when a cycle ends on an ended match", async () => {
     await hold(2);
     await record(lineup, kickoff, final);
     const server = fakeServer({ epoch: 2 });
-    const result = await sync({ push: server.push, release: async () => ({ ok: false, reason: "claim-lost" }) });
-    expect(result).toEqual({ kind: "claim-lost", orphaned: true });
-    expect((await log.getClaim(MATCH))?.status).toBe("lost");
-  });
-
-  it("ignores a release the server says is premature and keeps the claim", async () => {
-    await hold(2);
-    await record(lineup, kickoff, final);
-    const server = fakeServer({ epoch: 2 });
-    const result = await sync({ push: server.push, release: async () => ({ ok: false, reason: "not-over" }) });
-    expect(result).toEqual({ kind: "synced", pushed: 3, released: false });
-    expect((await log.getClaim(MATCH))?.status).toBe("held");
+    const spy = { push: server.push, release: vi.fn() };
+    await sync(spy as unknown as SyncTransport);
+    expect(spy.release).not.toHaveBeenCalled();
   });
 });

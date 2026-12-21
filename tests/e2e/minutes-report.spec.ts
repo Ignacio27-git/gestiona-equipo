@@ -293,8 +293,10 @@ test.describe.serial("a coach shares the minutes report of a finished match", ()
 
     const download = plain.getByRole("button", { name: "Descargar PDF" });
     await expect(download).toBeEnabled();
-    const file = await readDownload(plain, () => download.click());
-    expect(file.text).toContain(`${TEAM} 0 \u0096 1 ${opponent("Terminado")}`);
+    // The scoreboard shows the tap before the report is rebuilt from the stored log: ask again until the pdf carries it.
+    await expect
+      .poll(async () => (await readDownload(plain, () => download.click())).text.includes(`${TEAM} 0 \u0096 1 ${opponent("Terminado")}`))
+      .toBe(true);
     await plain.close();
   });
 

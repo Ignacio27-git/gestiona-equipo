@@ -10,7 +10,6 @@ import type { MatchEvent, MatchId } from "@/domain/match";
 import { useEventSync } from "./use-event-sync";
 
 const MATCH = "m1" as MatchId;
-const FORMAT = { playersOnField: 2, periods: 1, periodMinutes: 10, substitutions: { reentry: false, maxSubstitutions: { kind: "unlimited" as const } } };
 const tap = (n: number): MatchEvent => ({ id: `e${n}`, at: n * 1_000, type: "clock-paused" });
 
 let store: LocalEventLog;
@@ -46,12 +45,12 @@ const push = vi.fn(async (_matchId: string, events: readonly MatchEvent[], fence
   }
   return { ok: true, results, log: stored.map((id, index) => ({ ...tap(Number(id.slice(1))), sequence: index + 1 })) };
 });
-const transport: SyncTransport = { push, release: async () => ({ ok: true }) };
+const transport: SyncTransport = { push };
 
 function setup(initialStore: LocalEventLog | null = store) {
   const onLogChanged = vi.fn();
   const hook = renderHook(
-    ({ log }: { log: LocalEventLog | null }) => useEventSync({ teamId: "t1", matchId: MATCH, format: FORMAT, store: log, transport, now: () => 5, timers, onLogChanged }),
+    ({ log }: { log: LocalEventLog | null }) => useEventSync({ teamId: "t1", matchId: MATCH, store: log, transport, now: () => 5, timers, onLogChanged }),
     { initialProps: { log: initialStore } },
   );
   return { ...hook, onLogChanged };

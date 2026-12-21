@@ -12,6 +12,8 @@ import type { MatchFormat } from "@/domain/team";
 import type { ClaimTransport } from "./claim-transport";
 import { useClaimGate, type ClaimChange } from "./use-claim-gate";
 import { useEventSync } from "./use-event-sync";
+import type { LeaveReleaseSender } from "./leave-release-transport";
+import { useLeaveRelease } from "./use-leave-release";
 import type { SyncChip } from "./sync-chip";
 import { useLiveLog, type EventDraft } from "./use-live-log";
 
@@ -20,6 +22,7 @@ const CLAIM_LOST_CHIP: SyncChip = { kind: "error", cause: "claim-lost", canRetry
 /** Test seams: the fake servers and clocks of the two network-facing hooks. */
 export interface RecordingSessionOverrides {
   readonly sync?: { readonly transport?: SyncTransport; readonly timers?: SyncTimers; readonly now?: () => number };
+  readonly leave?: { readonly sender?: LeaveReleaseSender };
   readonly claims?: { readonly transport?: ClaimTransport; readonly timers?: SyncTimers; readonly now?: () => number; readonly claimTimeoutMs?: number };
 }
 
@@ -40,12 +43,22 @@ interface Options {
  */
 export function useRecordingSession({ teamId, matchId, format, initialLog, overrides }: Options) {
   const router = useRouter();
-  const live = useLiveLog({ matchId, format, initialLog, onRecorded: () => notifyRef.current() });
+  const live = useLiveLog({
+    matchId,
+    format,
+    initialLog,
+    onRecorded: () => {
+      invalidateRef.current();
+      notifyRef.current();
+    },
+  });
   const { store, refresh } = live;
   const [orphans, setOrphans] = useState<readonly OrphanRecord[]>([]);
 
   const notifyRef = useRef<() => void>(() => undefined);
   const resyncRef = useRef<() => Promise<void>>(async () => undefined);
+  const invalidateRef = useRef<() => void>(() => undefined);
+  const recheckRef = useRef<() => void>(() => undefined);
 
   const reloadOrphans = useCallback(async () => {
     if (store !== null) setOrphans(await store.listOrphans(matchId as Parameters<typeof store.listOrphans>[0]));
@@ -64,7 +77,6 @@ export function useRecordingSession({ teamId, matchId, format, initialLog, overr
   const sync = useEventSync({
     teamId,
     matchId,
-    format,
     store,
     ...overrides?.sync,
     onLogChanged: () => {
@@ -89,18 +101,34 @@ export function useRecordingSession({ teamId, matchId, format, initialLog, overr
     },
   });
 
+  // Leaving an ended, synced match releases the claim (MRC-7, PD-8); the plan follows the log, the queue and the gate.
+  const leave = useLeaveRelease({
+    teamId,
+    matchId,
+    format,
+    store,
+    replanKey: `${live.log.length}:${sync.pending}:${gate.state.kind}:${sync.state.kind}`,
+    hold: live.pending > 0,
+    onRestored: () => recheckRef.current(),
+    ...overrides?.leave,
+  });
+
   useEffect(() => {
     notifyRef.current = sync.notifyRecorded;
     resyncRef.current = gate.resync;
+    invalidateRef.current = leave.invalidate;
+    recheckRef.current = gate.recheck;
   });
 
   const { record: recordLive } = live;
   const { canRecord } = gate;
   const record = useCallback(
     (draft: EventDraft) => {
-      if (canRecord) recordLive(draft);
+      if (!canRecord) return;
+      leave.invalidate();
+      recordLive(draft);
     },
-    [canRecord, recordLive],
+    [canRecord, recordLive, leave],
   );
 
   // A lost claim with rows orphaned is an error even while a slow push has not answered yet (MRC-5, S45).

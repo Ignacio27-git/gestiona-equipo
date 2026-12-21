@@ -1,5 +1,5 @@
 import type { PermanentReason } from "./push-events";
-import type { SyncOptions, SyncResult } from "./sync-pending-events";
+import type { SyncResult } from "./sync-pending-events";
 
 /** First wait after a transient failure (ES-6); each further failure doubles it. */
 export const BACKOFF_BASE_MS = 2_000;
@@ -32,7 +32,7 @@ export interface SyncTimers {
 
 export interface SyncEngineOptions {
   /** One upload cycle of the match (`syncPendingEvents` with its dependencies bound). */
-  readonly run: (options: Required<SyncOptions>) => Promise<SyncResult>;
+  readonly run: () => Promise<SyncResult>;
   readonly isOnline: () => boolean;
   readonly timers: SyncTimers;
   /** Called after every finished run, before the engine decides what comes next: the console refreshes its log here. */
@@ -58,7 +58,7 @@ export interface SyncEngine {
 }
 
 const IDLE: SyncEngineState = { kind: "idle" };
-const TRANSIENT_FAILURE: SyncResult = { kind: "transient", reason: "unavailable", releaseOwed: false };
+const TRANSIENT_FAILURE: SyncResult = { kind: "transient", reason: "unavailable" };
 
 /**
  * The serial pump of one match's upload queue (ES-5, ES-6, ES-9). Runs never overlap: a trigger during a run sets a
@@ -69,7 +69,6 @@ const TRANSIENT_FAILURE: SyncResult = { kind: "transient", reason: "unavailable"
 export function createSyncEngine({ run, isOnline, timers, onSettled }: SyncEngineOptions): SyncEngine {
   let state: SyncEngineState = IDLE;
   let attempt = 0;
-  let releaseOwed = false;
   let dirty = false;
   let disposed = false;
   let busy = false;
@@ -94,22 +93,18 @@ export function createSyncEngine({ run, isOnline, timers, onSettled }: SyncEngin
       case "no-claim":
       case "synced":
         attempt = 0;
-        releaseOwed = false;
         set(IDLE);
         return true;
       case "stalled":
         attempt = 0;
-        releaseOwed = false;
         set({ kind: "stalled", eventId: result.eventId, reason: result.reason, message: result.message });
         return false;
       case "claim-lost":
         attempt = 0;
-        releaseOwed = false;
         set({ kind: "claim-lost" });
         return false;
       case "transient": {
         attempt += 1;
-        releaseOwed = result.releaseOwed;
         set(result.reason === "session-expired" ? { kind: "session-expired", attempt } : { kind: "backoff", attempt });
         timer = timers.set(() => {
           timer = null;
@@ -132,7 +127,7 @@ export function createSyncEngine({ run, isOnline, timers, onSettled }: SyncEngin
         set({ kind: "pushing" });
         let result: SyncResult;
         try {
-          result = await run({ releaseOwed });
+          result = await run();
         } catch {
           result = TRANSIENT_FAILURE;
         }
@@ -181,7 +176,6 @@ export function createSyncEngine({ run, isOnline, timers, onSettled }: SyncEngin
       if (disposed) return;
       clearTimer();
       attempt = 0;
-      releaseOwed = false;
       if (waitsForCoach()) set(IDLE);
       start();
     },

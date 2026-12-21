@@ -37,20 +37,20 @@ function fakeTimers() {
   };
 }
 
-const SYNCED: SyncResult = { kind: "synced", pushed: 1, released: false };
-const TRANSIENT: SyncResult = { kind: "transient", reason: "unavailable", releaseOwed: false };
+const SYNCED: SyncResult = { kind: "synced", pushed: 1 };
+const TRANSIENT: SyncResult = { kind: "transient", reason: "unavailable" };
 const STALLED: SyncResult = { kind: "stalled", eventId: "e3", reason: "invalid", message: "No se puede subir" };
 
 let clock: ReturnType<typeof fakeTimers>;
 let online: boolean;
 let results: SyncResult[];
-let run: ReturnType<typeof vi.fn<(options: { releaseOwed: boolean }) => Promise<SyncResult>>>;
+let run: ReturnType<typeof vi.fn<() => Promise<SyncResult>>>;
 let engine: SyncEngine;
 let seen: SyncEngineState[];
 
 function build(): SyncEngine {
   const created = createSyncEngine({
-    run: (options) => run(options),
+    run: (...args) => run(...args),
     isOnline: () => online,
     timers: clock.timers,
   });
@@ -80,7 +80,7 @@ describe("serial runs with a dirty flag (ES-5, S10-S14)", () => {
     expect(engine.state()).toEqual({ kind: "pushing" });
     await engine.whenIdle();
     expect(run).toHaveBeenCalledTimes(1);
-    expect(run).toHaveBeenCalledWith({ releaseOwed: false });
+    expect(run).toHaveBeenCalledWith();
     expect(engine.state()).toEqual({ kind: "idle" });
     expect(seen.map((state) => state.kind)).toEqual(["pushing", "idle"]);
   });
@@ -136,7 +136,7 @@ describe("serial runs with a dirty flag (ES-5, S10-S14)", () => {
 
   it("reports every finished run to the listener with its result", async () => {
     const settled: SyncResult[] = [];
-    const listening = createSyncEngine({ run: (options) => run(options), isOnline: () => true, timers: clock.timers, onSettled: (result) => settled.push(result) });
+    const listening = createSyncEngine({ run: (...args) => run(...args), isOnline: () => true, timers: clock.timers, onSettled: (result) => settled.push(result) });
     results.push(SYNCED, TRANSIENT);
     listening.kick();
     await listening.whenIdle();
@@ -219,23 +219,11 @@ describe("backoff (ES-6, S15, S16)", () => {
     expect(engine.state()).toEqual({ kind: "backoff", attempt: 1 });
     expect(clock.delays()).toEqual([2_000]);
   });
-
-  it("carries an owed release into the next run until it succeeds", async () => {
-    results.push({ kind: "transient", reason: "unavailable", releaseOwed: true }, SYNCED, SYNCED);
-    engine.kick();
-    await engine.whenIdle();
-    clock.fire();
-    await engine.whenIdle();
-    expect(run.mock.calls.map(([options]) => options.releaseOwed)).toEqual([false, true]);
-    engine.kick();
-    await engine.whenIdle();
-    expect(run.mock.calls.map(([options]) => options.releaseOwed)).toEqual([false, true, false]);
-  });
 });
 
 describe("session expired (S9.3)", () => {
   it("shows session-expired, keeps retrying on the backoff and recovers on success", async () => {
-    results.push({ kind: "transient", reason: "session-expired", releaseOwed: false }, SYNCED);
+    results.push({ kind: "transient", reason: "session-expired" }, SYNCED);
     engine.kick();
     await engine.whenIdle();
     expect(engine.state()).toEqual({ kind: "session-expired", attempt: 1 });

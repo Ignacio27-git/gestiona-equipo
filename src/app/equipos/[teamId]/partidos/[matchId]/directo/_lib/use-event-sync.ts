@@ -7,7 +7,6 @@ import type { LocalEventLog } from "@/application/match/local-log";
 import { createSyncEngine, type SyncEngine, type SyncEngineState, type SyncTimers } from "@/application/match/sync-engine";
 import { syncPendingEvents, type SyncResult, type SyncTransport } from "@/application/match/sync-pending-events";
 import type { MatchId } from "@/domain/match";
-import type { MatchFormat } from "@/domain/team";
 
 import { syncChip, type SyncChip } from "./sync-chip";
 import { createActionTransport } from "./sync-transport";
@@ -15,8 +14,6 @@ import { createActionTransport } from "./sync-transport";
 interface Options {
   readonly teamId: string;
   readonly matchId: string;
-  /** The match's frozen format: the cycle needs it to know when the match is over. */
-  readonly format: MatchFormat;
   /** The device log, once it is open; the hook does nothing before. */
   readonly store: LocalEventLog | null;
   /** Defaults to the Server Actions; tests inject a fake server. */
@@ -66,15 +63,15 @@ const windowTimers: SyncTimers = {
  * serial, backs off on transient failures and ignores automatic triggers while stalled or after the claim was lost.
  * Nothing here is awaited by recording (R4.17): a failure only changes the chip.
  */
-export function useEventSync({ teamId, matchId, format, store, transport, now = Date.now, timers = windowTimers, onLogChanged }: Options): EventSync {
+export function useEventSync({ teamId, matchId, store, transport, now = Date.now, timers = windowTimers, onLogChanged }: Options): EventSync {
   const [state, setState] = useState<SyncEngineState>({ kind: "idle" });
   const [pending, setPending] = useState(0);
   const online = useSyncExternalStore(subscribeConnectivity, isBrowserOnline, serverOnline);
   const engineRef = useRef<SyncEngine | null>(null);
   const stateRef = useRef<SyncEngineState>(state);
-  const latest = useRef({ format, transport, now, timers, onLogChanged });
+  const latest = useRef({ transport, now, timers, onLogChanged });
   useEffect(() => {
-    latest.current = { format, transport, now, timers, onLogChanged };
+    latest.current = { transport, now, timers, onLogChanged };
   });
 
   const recount = useCallback(async (): Promise<void> => {
@@ -85,7 +82,7 @@ export function useEventSync({ teamId, matchId, format, store, transport, now = 
     if (store === null) return;
     const wire = latest.current.transport ?? createActionTransport(teamId);
     const engine = createSyncEngine({
-      run: (options) => syncPendingEvents({ log: store, transport: wire, now: latest.current.now, format: latest.current.format }, matchId, options),
+      run: () => syncPendingEvents({ log: store, transport: wire, now: latest.current.now }, matchId),
       isOnline: () => navigator.onLine,
       timers: { set: (fn, ms) => latest.current.timers.set(fn, ms), clear: (handle) => latest.current.timers.clear(handle) },
       onSettled: (result) => {
