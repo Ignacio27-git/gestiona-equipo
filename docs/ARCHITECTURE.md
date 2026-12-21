@@ -551,6 +551,6 @@ Nada de esto está decidido. No se adelanta en ningún documento.
 | Tema | Se decide en |
 |---|---|
 | Librería de PDF | Paso 1.10 |
-| Cache Components de Next.js (D-22, desactivado de momento) | Fase de familias |
+| Cache Components de Next.js (D-22, desactivado de momento; el paso 5.1 no lo necesitó y sigue abierta hasta el 5.2) | Paso 5.2 |
 
 Ver también `docs/DECISIONS.md`.
