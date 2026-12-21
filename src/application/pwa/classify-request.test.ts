@@ -75,6 +75,32 @@ describe("classifyRequest", () => {
     expect(classifyRequest(facts({ path: "/admin/rfaf" }))).toEqual({ kind: "navigation-fallback" });
   });
 
+  test.each(["/equipos/abc/familias", "/equipos/abc/familias?x=1", "/equipos/abc/familias/"])(
+    "the coach family page %s is never page-cached (it can show a one-time link)",
+    (path) => {
+      expect(classifyRequest(facts({ path }))).toEqual(PASSTHROUGH);
+    },
+  );
+
+  test("other team pages stay page-cached next to the family page", () => {
+    expect(classifyRequest(facts({ path: "/equipos/abc" }))).toEqual({ kind: "page", key: `${ORIGIN}/equipos/abc` });
+    expect(classifyRequest(facts({ path: "/equipos/abc/partidos" }))).toEqual({
+      kind: "page",
+      key: `${ORIGIN}/equipos/abc/partidos`,
+    });
+    expect(classifyRequest(facts({ path: "/equipos/abc/familiasx" }))).toEqual({
+      kind: "page",
+      key: `${ORIGIN}/equipos/abc/familiasx`,
+    });
+  });
+
+  test("the public family page is pinned to the navigation fallback (network only, never stored)", () => {
+    expect(classifyRequest(facts({ path: "/familias/Zm9vYmFyYmF6cXV4Zm9vYmFyYmF6cXV4Zm9vYmFyYmF6cXV4" }))).toEqual({
+      kind: "navigation-fallback",
+    });
+    expect(classifyRequest(facts({ path: "/familias/abc/" }))).toEqual({ kind: "navigation-fallback" });
+  });
+
   test("a malformed URL is passed through", () => {
     expect(classifyRequest(facts({ path: "/", url: "not a url" }))).toEqual(PASSTHROUGH);
   });

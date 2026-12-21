@@ -31,6 +31,9 @@ describe("isCacheable", () => {
     ["/entrar subpath", { url: "https://app.example.test/entrar/otro" }],
     ["/admin", { url: "https://app.example.test/admin" }],
     ["/admin subpath", { url: "https://app.example.test/admin/rfaf" }],
+    ["coach family page", { url: "https://app.example.test/equipos/t1/familias" }],
+    ["coach family page subpath", { url: "https://app.example.test/equipos/t1/familias/x" }],
+    ["public family page", { url: "https://app.example.test/familias/abc" }],
     ["invalid URL", { url: "nope" }],
   ])("rejects %s", (_name, override) => {
     expect(isCacheable({ ...base, ...override })).toBe(false);
@@ -38,6 +41,11 @@ describe("isCacheable", () => {
 
   test("a harmless query string is cacheable", () => {
     expect(isCacheable({ ...base, url: "https://app.example.test/equipos/t1?tab=2" })).toBe(true);
+  });
+
+  test("a team page whose name merely starts with familias is still cacheable", () => {
+    expect(isCacheable({ ...base, url: "https://app.example.test/equipos/t1/familiasx" })).toBe(true);
+    expect(isCacheable({ ...base, url: "https://app.example.test/equipos/t1/partidos" })).toBe(true);
   });
 
   test("/administrador is not /admin", () => {
