@@ -538,7 +538,9 @@ Página del entrenador `/equipos/[teamId]/estadisticas`, botón en la página de
 
 La segunda pasada confirmó todas las correcciones y encontró un hallazgo leve: a 414 px nada indicaba que la tabla se desplaza en horizontal, porque los móviles ocultan la barra. Se corrigió en `832e6ff` con el degradado del borde derecho.
 
-<!-- FADE-VISUAL-CHECK -->
+El degradado se revisó dos veces más el mismo día, a 360 y 414 px en claro y oscuro y a 1280 px. La primera vez cumplía como pista (visible mientras quedan columnas a la derecha, oculto al final del desplazamiento, también con posiciones fraccionarias, y ausente cuando la tabla cabe), pero al ordenar tapaba la columna recién ordenada y dejaba su flecha y sus cifras casi ilegibles. Se corrigió en `ce65118`: al traer a la vista la cabecera ordenada se reserva el ancho medido del degradado siempre que haya columnas detrás de ella. La última pasada midió, en cada orden y en los dos temas, que ni la flecha ni las cifras de la columna ordenada quedan bajo el degradado visible.
+
+**Limitación conocida, aceptada.** Con algunas posiciones de desplazamiento fraccionarias (por ejemplo, tras ordenar por «Goles» a 360 px) asoma una franja de 1 px del contenido desplazado justo a la izquierda de la columna fija del nombre. Es un efecto de subpíxel, apenas visible a tamaño normal.
 
 ---
 
