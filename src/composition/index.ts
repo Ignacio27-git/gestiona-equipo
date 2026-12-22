@@ -80,6 +80,7 @@ export {
   restoreMatchOf,
   saveMatchAs,
   takeOverRecordingAs,
+  teamSeasonStatsFor,
 } from "./match";
 export {
   createFamilyLinkAs,
@@ -97,5 +98,6 @@ export type { ClaimResponse } from "@/application/match/recording-claim";
 export type { MinutesReport, MinutesReportResult } from "@/application/match/minutes-report";
 export type { CalendarView } from "@/application/match/list-calendar";
 export type { MatchView } from "@/application/match/get-match";
+export type { TeamSeasonStatsView } from "@/application/stats/team-season-stats";
 export type { Squad, NumberClash, SavedPlayer } from "@/application/team/squad";
 export type { TeamDetails, TeamFailure, TeamResult } from "@/application/team/ports";
