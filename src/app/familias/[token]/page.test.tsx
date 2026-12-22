@@ -28,7 +28,7 @@ beforeEach(() => {
 
 describe("public family page", () => {
   it("opts out of static rendering first, then shows the calendar of the token (S-FC-1, S-FC-12)", async () => {
-    mocks.familyCalendarFor.mockResolvedValue({ teamName: "Benjamín A", upcoming: [], played: [] });
+    mocks.familyCalendarFor.mockResolvedValue({ teamName: "Benjamín A", upcoming: [], played: [], goals: [] });
 
     await renderPage();
 
