@@ -29,7 +29,7 @@ describe("my teams page", () => {
   });
 
   it("lists the teams of the signed-in user and offers to sign out", async () => {
-    myTeams.mockResolvedValue({ ok: true, value: [{ id: "t1", name: "Benjamín A", format: F7 }] });
+    myTeams.mockResolvedValue({ ok: true, value: { teams: [{ id: "t1", name: "Benjamín A", format: F7 }], isClubAdmin: false } });
 
     render(await MyTeamsPage());
 
@@ -39,7 +39,7 @@ describe("my teams page", () => {
   });
 
   it("shows the empty state when the user has no teams (S-CA-13)", async () => {
-    myTeams.mockResolvedValue({ ok: true, value: [] });
+    myTeams.mockResolvedValue({ ok: true, value: { teams: [], isClubAdmin: false } });
 
     render(await MyTeamsPage());
 
@@ -50,5 +50,37 @@ describe("my teams page", () => {
     myTeams.mockResolvedValue({ ok: false, error: "unauthenticated" });
 
     await expect(MyTeamsPage()).rejects.toThrow("NEXT_REDIRECT:/entrar?sesion=caducada");
+  });
+
+  it("shows the admin entry link to the club admin (S8)", async () => {
+    myTeams.mockResolvedValue({ ok: true, value: { teams: [], isClubAdmin: true } });
+
+    render(await MyTeamsPage());
+
+    expect(screen.getByRole("link", { name: "Administración" })).toHaveAttribute("href", "/admin/equipos");
+  });
+
+  it("does not render the admin entry link for a coach who is not admin (S9)", async () => {
+    myTeams.mockResolvedValue({
+      ok: true,
+      value: { teams: [{ id: "t1", name: "Benjamín A", format: F7 }], isClubAdmin: false },
+    });
+
+    render(await MyTeamsPage());
+
+    expect(screen.getByText("Benjamín A")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Administración" })).toBeNull();
+  });
+
+  it("shows both the teams and the admin entry link to an admin who also coaches (S10)", async () => {
+    myTeams.mockResolvedValue({
+      ok: true,
+      value: { teams: [{ id: "t1", name: "Benjamín A", format: F7 }], isClubAdmin: true },
+    });
+
+    render(await MyTeamsPage());
+
+    expect(screen.getByText("Benjamín A")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Administración" })).toHaveAttribute("href", "/admin/equipos");
   });
 });

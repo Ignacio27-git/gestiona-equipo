@@ -8,11 +8,17 @@ export interface ListMyTeamsDeps {
   readonly directory: TeamDirectory;
 }
 
-/** "My teams" for any user, admin or not: the teams where they hold a membership (TA-4). */
+export interface MyTeams {
+  readonly teams: TeamSummary[];
+  /** Only decides whether the entry link shows; admin routes still guard themselves (CA-1). */
+  readonly isClubAdmin: boolean;
+}
+
+/** "My teams" for any user, admin or not: the teams where they hold a membership (TA-4), plus the admin flag. */
 export async function listMyTeams(
   deps: ListMyTeamsDeps,
   viewer: Viewer | null,
-): Promise<Result<TeamSummary[], "unauthenticated">> {
+): Promise<Result<MyTeams, "unauthenticated">> {
   if (viewer === null) return err("unauthenticated");
-  return ok(await deps.directory.listMine(viewer.userId));
+  return ok({ teams: await deps.directory.listMine(viewer.userId), isClubAdmin: viewer.isClubAdmin });
 }

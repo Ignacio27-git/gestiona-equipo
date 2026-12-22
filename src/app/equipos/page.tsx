@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
+import { LinkButton } from "@/app/_components/link-button/LinkButton";
 import { SESSION_EXPIRED_LOGIN } from "@/application/access/route-guard";
 import { logoutAction } from "@/app/entrar/actions";
 import { LogoutButton } from "@/app/equipos/_components/LogoutButton";
@@ -17,7 +18,8 @@ export default async function MyTeamsPage() {
   return (
     <main className="mx-auto flex w-full max-w-[560px] flex-1 flex-col gap-6 px-4 py-8">
       <h1 className="type-headline">Mis equipos</h1>
-      <TeamList teams={result.value} />
+      <TeamList teams={result.value.teams} />
+      {result.value.isClubAdmin && <LinkButton href="/admin/equipos" tone="outline" label="Administración" />}
       <LogoutButton action={logoutAction} />
     </main>
   );
