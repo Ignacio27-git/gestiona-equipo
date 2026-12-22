@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 /**
  * The horizontal scroll region of the season table. A sort tap reloads the page and the browser starts the region at
@@ -23,9 +23,34 @@ export function ScrollRegion({ label, sortKey, children }: { label: string; sort
     else if (right > element.scrollLeft + element.clientWidth) element.scrollLeft = right - element.clientWidth;
   }, [sortKey]);
 
+  // Phones use overlay scrollbars, so a soft fade on the right edge hints that more columns are off screen.
+  const [moreToRight, setMoreToRight] = useState(false);
+  useEffect(() => {
+    const element = region.current;
+    if (element === null) return;
+    const update = () => setMoreToRight(element.scrollWidth - element.clientWidth - element.scrollLeft > 1);
+    update();
+    element.addEventListener("scroll", update, { passive: true });
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    observer?.observe(element);
+    if (element.firstElementChild !== null) observer?.observe(element.firstElementChild);
+    return () => {
+      element.removeEventListener("scroll", update);
+      observer?.disconnect();
+    };
+  }, []);
+
   return (
-    <div ref={region} role="region" aria-label={label} tabIndex={0} className="overflow-x-auto">
-      {children}
+    <div className="relative">
+      <div ref={region} role="region" aria-label={label} tabIndex={0} className="overflow-x-auto">
+        {children}
+      </div>
+      <div
+        aria-hidden="true"
+        data-scroll-fade=""
+        data-visible={moreToRight}
+        className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-r from-transparent to-board opacity-0 transition-opacity data-[visible=true]:opacity-100 motion-reduce:transition-none"
+      />
     </div>
   );
 }

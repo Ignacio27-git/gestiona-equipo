@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ScrollRegion } from "@/app/equipos/[teamId]/estadisticas/_components/ScrollRegion";
@@ -60,6 +60,72 @@ describe("ScrollRegion", () => {
     renderRegion("Partidos");
 
     expect(screen.getByRole("region").scrollLeft).toBe(0);
+  });
+
+  describe("right-edge fade", () => {
+    function geometry(scrollWidth: number, clientWidth: number) {
+      vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(scrollWidth);
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(clientWidth);
+    }
+    const fade = (container: HTMLElement) => container.querySelector("[data-scroll-fade]") as HTMLElement;
+
+    it("is decorative and does not intercept touches", () => {
+      geometry(600, 300);
+      const { container } = renderRegion(null);
+
+      expect(fade(container)).toHaveAttribute("aria-hidden", "true");
+      expect(fade(container)).toHaveClass("pointer-events-none");
+    });
+
+    it("shows while there is more content to the right", () => {
+      geometry(600, 300);
+      const { container } = renderRegion(null);
+
+      expect(fade(container)).toHaveAttribute("data-visible", "true");
+    });
+
+    it("hides when the table fits without scrolling", () => {
+      geometry(300, 300);
+      const { container } = renderRegion(null);
+
+      expect(fade(container)).toHaveAttribute("data-visible", "false");
+    });
+
+    it("hides at the end of the scroll, tolerating a fractional position", () => {
+      geometry(600, 300);
+      const { container } = renderRegion(null);
+      const region = screen.getByRole("region");
+
+      region.scrollLeft = 299.5;
+      fireEvent.scroll(region);
+      expect(fade(container)).toHaveAttribute("data-visible", "false");
+
+      region.scrollLeft = 100;
+      fireEvent.scroll(region);
+      expect(fade(container)).toHaveAttribute("data-visible", "true");
+    });
+
+    it("updates when the region is resized", () => {
+      let notify: () => void = () => {};
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          constructor(callback: () => void) {
+            notify = callback;
+          }
+          observe() {}
+          disconnect() {}
+        },
+      );
+      geometry(300, 300);
+      const { container } = renderRegion(null);
+      expect(fade(container)).toHaveAttribute("data-visible", "false");
+
+      geometry(600, 300);
+      act(() => notify());
+      expect(fade(container)).toHaveAttribute("data-visible", "true");
+      vi.unstubAllGlobals();
+    });
   });
 
   it("does nothing without a sorted column (manual order)", () => {
