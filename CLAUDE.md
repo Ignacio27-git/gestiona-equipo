@@ -72,3 +72,4 @@ Lo que el agente hizo mal sin darse cuenta lo anotan las personas tras la revisi
 - [`docs/DECISIONS.md`](docs/DECISIONS.md): decisiones tomadas y abiertas.
 - [`docs/DESIGN-ROADMAP.md`](docs/DESIGN-ROADMAP.md): plan de diseño (pasos `D.n`).
 - [`docs/PROMPTS.md`](docs/PROMPTS.md): opcional, solo lecciones aprendidas de prompts.
+- [`docs/PRUEBAS-MANUALES.md`](docs/PRUEBAS-MANUALES.md): pruebas manuales con la app real, con su estado y comentarios.
