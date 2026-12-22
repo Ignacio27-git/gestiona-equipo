@@ -13,6 +13,8 @@ const TEAM = `E2E Familias ${stamp}`;
 const COACH: Account = { email: `familias-${stamp}@club.test`, displayName: `E2E Familias ${stamp}`, password: "family-password-1" };
 const FUTURE_RIVAL = `Futuro ${stamp}`;
 const PAST_RIVAL = `Pasado ${stamp}`;
+const FINISHED_RIVAL = `Terminado ${stamp}`;
+const MINUTE = 60_000;
 
 function dayFromToday(days: number): string {
   const day = new Date();
@@ -45,11 +47,45 @@ test.describe.serial("a coach shares the calendar with the families", () => {
     teamId = team.data?.id as string;
     const membership = await admin.from("memberships").insert({ team_id: teamId, user_id: coachId });
     expect(membership.error).toBeNull();
-    const matches = await admin.from("matches").insert([
-      { team_id: teamId, opponent: FUTURE_RIVAL, is_home: true, match_date: dayFromToday(30), kickoff_at: new Date(Date.now() + 30 * 86_400_000).toISOString(), round: 7, competition: "4a Andaluza", format: FORMAT_PRESETS.F7 },
-      { team_id: teamId, opponent: PAST_RIVAL, is_home: false, match_date: dayFromToday(-30), format: FORMAT_PRESETS.F7 },
-    ]);
+    const matches = await admin
+      .from("matches")
+      .insert([
+        { team_id: teamId, opponent: FUTURE_RIVAL, is_home: true, match_date: dayFromToday(30), kickoff_at: new Date(Date.now() + 30 * 86_400_000).toISOString(), round: 7, competition: "4a Andaluza", format: FORMAT_PRESETS.F7 },
+        { team_id: teamId, opponent: PAST_RIVAL, is_home: false, match_date: dayFromToday(-30), format: FORMAT_PRESETS.F7 },
+        { team_id: teamId, opponent: FINISHED_RIVAL, is_home: true, match_date: dayFromToday(-10), kickoff_at: new Date(Date.now() - 10 * 86_400_000).toISOString(), format: FORMAT_PRESETS.F7 },
+      ])
+      .select("id, opponent");
     expect(matches.error).toBeNull();
+
+    // Squad (one kit, one number), a guest and one finished match: Lucía scores twice, the rival once.
+    const kit = await admin.from("kits").insert({ team_id: teamId, name: "Home" }).select("id").single();
+    expect(kit.error).toBeNull();
+    const players = await admin
+      .from("players")
+      .insert([
+        { team_id: teamId, name: "Lucía Pérez", sort_order: 0 },
+        { team_id: teamId, name: "Marta Gil", sort_order: 1 },
+      ])
+      .select("id, name");
+    expect(players.error).toBeNull();
+    const luciaId = players.data?.find((row) => row.name === "Lucía Pérez")?.id as string;
+    expect((await admin.from("player_kit_numbers").insert({ team_id: teamId, player_id: luciaId, kit_id: kit.data?.id as string, number: 7 })).error).toBeNull();
+    const finishedId = matches.data?.find((row) => row.opponent === FINISHED_RIVAL)?.id as string;
+    expect((await admin.from("match_guests").insert({ team_id: teamId, match_id: finishedId, name: "Leo" })).error).toBeNull();
+    const start = Date.now() - 24 * 60 * MINUTE;
+    const half = FORMAT_PRESETS.F7.periodMinutes * MINUTE;
+    const events = [
+      { id: "f-lineup", at: start - MINUTE, type: "lineup-set", starters: [luciaId], bench: [] },
+      { id: "f-s1", at: start, type: "period-started" },
+      { id: "f-g1", at: start + 3 * MINUTE, type: "goal-scored", scorer: luciaId },
+      { id: "f-g2", at: start + 6 * MINUTE, type: "goal-scored", scorer: luciaId },
+      { id: "f-opp", at: start + 9 * MINUTE, type: "opponent-goal-scored" },
+      { id: "f-e1", at: start + half, type: "period-ended" },
+      { id: "f-s2", at: start + half + 5 * MINUTE, type: "period-started" },
+      { id: "f-e2", at: start + 2 * half + 5 * MINUTE, type: "period-ended" },
+    ];
+    const rows = events.map((event, index) => ({ match_id: finishedId, team_id: teamId, event_id: event.id, sequence: index + 1, at: event.at, event }));
+    expect((await admin.from("match_events").insert(rows)).error).toBeNull();
 
     coachContext = await familyContext(browser, baseURL);
     coach = await coachContext.newPage();
@@ -117,6 +153,35 @@ test.describe.serial("a coach shares the calendar with the families", () => {
 
     const robots = await family.request.get("/robots.txt");
     expect(await robots.text()).not.toContain("/familias");
+    await family.close();
+  });
+
+  test("a family sees the result of the finished match, the pending one and the season goals, and never minutes or the report", async ({ browser }, testInfo) => {
+    const family = await familyContext(browser, testInfo.project.use.baseURL as string);
+    const page = await family.newPage();
+    await page.goto(familyUrl);
+
+    const played = page.getByRole("region", { name: "Jugados" });
+    await expect(played.getByText(`${TEAM} 2 – 1 ${FINISHED_RIVAL}`)).toBeVisible();
+    await expect(played.getByRole("listitem").filter({ hasText: PAST_RIVAL })).toContainText("Resultado pendiente");
+    const goals = page.getByRole("region", { name: "Goles de la temporada" });
+    const lucia = goals.getByRole("listitem").filter({ hasText: "Lucía Pérez" });
+    await expect(lucia).toContainText("7");
+    await expect(lucia).toContainText("2 goles");
+    await expect(goals.getByRole("listitem").filter({ hasText: "Marta Gil" })).toContainText("0 goles");
+    await expect(goals.getByRole("listitem").filter({ hasText: "Leo" })).toContainText("Invitado");
+    await expect(page.getByRole("link")).toHaveCount(0);
+    await expect(page.getByText(/minut|informe/i)).toHaveCount(0);
+
+    // The server HTML and the RSC payload carry no playing time, no lineup and no route to the report.
+    const html = await (await family.request.get(familyUrl)).text();
+    const rsc = await (await family.request.get(familyUrl, { headers: { RSC: "1" } })).text();
+    // The only "minutos" in the document is the app-wide meta description, which is not about this team.
+    const withoutAppDescription = (body: string) => body.replace(/control de minutos, marcador y goles[^"\\]*/gi, "");
+    for (const body of [html, rsc]) {
+      expect(body).toContain("Lucía Pérez");
+      expect(withoutAppDescription(body).toLowerCase()).not.toMatch(/minut|informe|lineup|starters|\/equipos\//);
+    }
     await family.close();
   });
 
