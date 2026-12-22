@@ -1432,6 +1432,9 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 ```
 
 **Notas:**
+- 2026-12-22 · Implementado en `feature-3-rfaf-importer-closeout-2` (cambio SDD `rfaf-session-retry`, cinco unidades de trabajo, un commit cada una). Construido: la repetición única en `run()` de `src/infrastructure/rfaf/client.ts`, el campo opcional `repeat?: true` del evento `hop` en `trace.ts` y pruebas del cliente, del adaptador y de la línea `rfaf-import`. Ver D-54. El paso sigue sin marcar hasta comprobar en producción.
+- Comprobaciones: `pnpm lint` sin errores (dos avisos previos en `tests/integration/rfaf-refresh.test.ts`), `pnpm typecheck` correcto y `pnpm test` en verde (354 archivos, 4874 pruebas). Nada en `rfaf.es` se prueba desde las pruebas automáticas.
+- Revisar (a mano, tras desplegar): ver «Revisar». La hipótesis de que la primera petición solo calienta la sesión sigue sin probarse.
 
 ---
 
