@@ -24,7 +24,14 @@ export default async function SeasonStatsPage({ params, searchParams }: PageProp
   const [{ teamId }, { orden }] = await Promise.all([params, searchParams]);
   const sort = await readStatsSortPreference(orden);
   const loaded = exitIfRefused(await teamSeasonStatsFor({ teamId, sort }));
-  if (!loaded.ok) return <FormMessage error={failureMessage(loaded.error)} />;
+  if (!loaded.ok) {
+    return (
+      <>
+        <FormMessage error={failureMessage(loaded.error)} />
+        <LinkButton href={`/equipos/${teamId}`} tone="outline" label="Volver al equipo" />
+      </>
+    );
+  }
   const { team, rows, countedMatches, skippedMatches } = loaded.value;
 
   return (

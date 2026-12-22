@@ -111,13 +111,14 @@ describe("season stats page", () => {
     expect(screen.getByRole("status")).toHaveTextContent("3 partidos no se han podido contar.");
   });
 
-  it("shows the empty state when no match was counted, with the squad at zero", async () => {
+  it("shows only the empty message when no match was counted, with the way back", async () => {
     teamSeasonStatsFor.mockResolvedValue(stats({ countedMatches: 0, rows: [row("Marta")] }));
 
     await renderPage();
 
     expect(screen.getByText(/Todavía no hay partidos terminados/)).toBeInTheDocument();
-    expect(screen.getByRole("rowheader", { name: "Marta" })).toBeInTheDocument();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.getByRole("link", { name: "Volver al equipo" })).toHaveAttribute("href", "/equipos/t1");
   });
 
   it("answers 404 for a team the viewer cannot see and sends a visitor without session to login", async () => {
@@ -135,5 +136,6 @@ describe("season stats page", () => {
 
     expect(screen.getByRole("alert")).toHaveTextContent("No se ha podido completar la operación. Inténtalo de nuevo.");
     expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.getByRole("link", { name: "Volver al equipo" })).toHaveAttribute("href", "/equipos/t1");
   });
 });

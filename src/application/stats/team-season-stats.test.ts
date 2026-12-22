@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { saveMatch } from "@/application/match/save-match";
 import { archiveMatch } from "@/application/match/archive-match";
+import { MalformedEventLogError } from "@/application/match/event-store";
 import type { LiveMatchDeps } from "@/application/match/live-ports";
 import type { Match, MatchEvent, RecordedEvent } from "@/domain/match";
 import { COACH, liveSetup } from "@/infrastructure/memory/match-fixture";
@@ -251,6 +252,44 @@ describe("getTeamSeasonStats", () => {
     expect(result.value.countedMatches).toBe(1);
     expect(result.value.skippedMatches).toBe(1);
     expect(byName(result.value.rows, "A")).toMatchObject({ matchesPlayed: 1, seconds: 3000 });
+  });
+
+  it("skips a match whose stored log is malformed (the store says so), counts it, and keeps the page ok (TS-11)", async () => {
+    const s = await liveSetup();
+    await addPlayers(s, ["a"]);
+    const good = await newMatch(s, "Good");
+    await append(s, good, twoPeriods({ starters: ["a"], bench: [] }));
+    const bad = await newMatch(s, "Bad");
+    const corrupted: LiveMatchDeps = {
+      ...s.deps,
+      events: {
+        ...s.events,
+        list: async (matchId) => {
+          if (matchId === bad.id) throw new MalformedEventLogError();
+          return s.events.list(matchId);
+        },
+      },
+    };
+    const result = await getTeamSeasonStats(corrupted, COACH, { teamId: s.teamId });
+    if (!result.ok) throw new Error("the page must stay ok");
+    expect(result.value.countedMatches).toBe(1);
+    expect(result.value.skippedMatches).toBe(1);
+    expect(byName(result.value.rows, "A")).toMatchObject({ matchesPlayed: 1, seconds: 3000 });
+  });
+
+  it("still reports unavailable on any other read error: an outage is not a skipped match", async () => {
+    const s = await liveSetup();
+    await newMatch(s, "Any");
+    const down: LiveMatchDeps = {
+      ...s.deps,
+      events: {
+        ...s.events,
+        list: async () => {
+          throw new Error("Could not load the events");
+        },
+      },
+    };
+    expect(await getTeamSeasonStats(down, COACH, { teamId: s.teamId })).toEqual({ ok: false, error: { kind: "unavailable" } });
   });
 
   it("joins the shirt numbers of the active kits as numbers and leaves the rest empty (S-TS-9)", async () => {

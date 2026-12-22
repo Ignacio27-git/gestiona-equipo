@@ -18,3 +18,14 @@ export interface MatchEventStore {
   /** Copies of the match's events in sequence order; an unknown match has none. */
   list(matchId: MatchId): Promise<readonly RecordedEvent[]>;
 }
+
+/**
+ * A stored event row that cannot be read back (wrong shape or a fractional instant). It is distinct from a failed read
+ * so that a consumer that only derives figures may skip that one match instead of failing the whole page.
+ */
+export class MalformedEventLogError extends Error {
+  constructor() {
+    super("Malformed event row");
+    this.name = "MalformedEventLogError";
+  }
+}

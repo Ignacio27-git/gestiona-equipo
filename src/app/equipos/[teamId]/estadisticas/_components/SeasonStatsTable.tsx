@@ -1,3 +1,4 @@
+import { ScrollRegion } from "@/app/equipos/[teamId]/estadisticas/_components/ScrollRegion";
 import { setStatsSortAction } from "@/app/equipos/[teamId]/estadisticas/actions";
 import { nextStatsSort } from "@/app/equipos/[teamId]/estadisticas/_lib/sort-preference";
 import {
@@ -40,13 +41,14 @@ function SortHeader({ column, label, align, sort }: (typeof SORTABLE)[number] & 
     <th
       scope="col"
       aria-sort={ariaSort(sort, column)}
-      className={`${isName ? "sticky left-0 z-10 bg-board text-left" : align === "right" ? "text-right" : "text-left"} border-b-2 border-ink font-bold`}
+      data-sticky={isName ? "" : undefined}
+      className={`${isName ? "sticky left-0 z-10 border-r border-line-strong bg-board text-left" : align === "right" ? "text-right" : "text-left"} border-b-2 border-ink font-bold`}
     >
       <button
         type="submit"
         name="orden"
         value={statsSortCode(nextStatsSort(sort, column))}
-        className={`type-label inline-flex min-h-11 min-w-11 items-center gap-1 px-2 font-bold ${align === "right" ? "justify-end" : "justify-start"} ${direction === null ? "" : "underline"}`}
+        className={`type-label inline-flex min-h-11 min-w-11 items-center gap-1 px-2 font-bold focus-visible:-outline-offset-3 ${align === "right" ? "justify-end" : "justify-start"} ${direction === null ? "" : "underline"}`}
       >
         <span>{label}</span>
         {direction === null ? null : <span aria-hidden="true">{direction === "asc" ? "▲" : "▼"}</span>}
@@ -55,19 +57,21 @@ function SortHeader({ column, label, align, sort }: (typeof SORTABLE)[number] & 
   );
 }
 
+const CELL = "border-b border-line px-2 py-2";
+
 function StatsRow({ row }: { row: SeasonStatsRow }) {
   return (
-    <tr className="border-b border-line">
-      <th scope="row" className="sticky left-0 z-10 bg-board px-2 py-2 text-left font-normal">
+    <tr>
+      <th scope="row" data-sticky="" className="sticky left-0 z-10 border-r border-b border-r-line-strong border-b-line bg-board px-2 py-2 text-left font-normal">
         <span className="type-body block min-w-28 break-words">{row.name}</span>
         {row.kind === "guest" ? <span className="type-label text-ink-2">Invitado</span> : null}
         {row.kind === "archived" ? <span className="type-label text-ink-2">Archivado</span> : null}
       </th>
-      <td className="type-body whitespace-nowrap px-2 py-2">{formatNumbers(row.numbers)}</td>
-      <td className="type-body px-2 py-2 text-right tabular-nums">{row.matchesPlayed}</td>
-      <td className="type-body px-2 py-2 text-right tabular-nums">{totalMinutes(row.seconds)}</td>
-      <td className="type-body px-2 py-2 text-right tabular-nums">{formatAverageMinutes(row)}</td>
-      <td className="type-body px-2 py-2 text-right font-bold tabular-nums">{row.goals}</td>
+      <td className={`type-body ${CELL} text-right tabular-nums`}>{row.matchesPlayed}</td>
+      <td className={`type-body ${CELL} text-right tabular-nums`}>{totalMinutes(row.seconds)}</td>
+      <td className={`type-body ${CELL} text-right tabular-nums`}>{formatAverageMinutes(row)}</td>
+      <td className={`type-body ${CELL} text-right font-bold tabular-nums`}>{row.goals}</td>
+      <td className={`type-body ${CELL} whitespace-nowrap`}>{formatNumbers(row.numbers) || "—"}</td>
     </tr>
   );
 }
@@ -78,35 +82,30 @@ function StatsRow({ row }: { row: SeasonStatsRow }) {
  * players and guests always come last (TS-9). On a narrow screen the table scrolls sideways and the name stays in view.
  */
 export function SeasonStatsTable({ teamId, rows, sort, empty }: SeasonStatsTableProps) {
-  const [name, ...others] = SORTABLE;
+  if (empty) return <p className="type-body text-ink-2">{EMPTY_MESSAGE}</p>;
+  if (rows.length === 0) return null;
   return (
-    <div className="flex flex-col gap-3">
-      {empty ? <p className="type-body text-ink-2">{EMPTY_MESSAGE}</p> : null}
-      {rows.length === 0 ? null : (
-        <form action={setStatsSortAction}>
-          <input type="hidden" name="teamId" value={teamId} />
-          <div role="region" aria-label="Estadísticas de la temporada" tabIndex={0} className="overflow-x-auto">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr>
-                  <SortHeader {...name!} sort={sort} />
-                  <th scope="col" className="type-label border-b-2 border-ink px-2 text-left font-bold">
-                    Números
-                  </th>
-                  {others.map((header) => (
-                    <SortHeader key={header.column} {...header} sort={sort} />
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <StatsRow key={`${row.kind}:${row.key}`} row={row} />
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </form>
-      )}
-    </div>
+    <form action={setStatsSortAction}>
+      <input type="hidden" name="teamId" value={teamId} />
+      <ScrollRegion label="Estadísticas de la temporada" sortKey={statsSortCode(sort)}>
+        <table className="w-full border-separate border-spacing-0">
+          <thead>
+            <tr>
+              {SORTABLE.map((header) => (
+                <SortHeader key={header.column} {...header} sort={sort} />
+              ))}
+              <th scope="col" className="type-label border-b-2 border-ink px-2 text-left font-bold">
+                Números
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <StatsRow key={`${row.kind}:${row.key}`} row={row} />
+            ))}
+          </tbody>
+        </table>
+      </ScrollRegion>
+    </form>
   );
 }

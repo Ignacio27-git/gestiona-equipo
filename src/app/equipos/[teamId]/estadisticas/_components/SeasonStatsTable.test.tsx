@@ -35,18 +35,18 @@ describe("SeasonStatsTable", () => {
     renderTable([LUCIA, MARTA]);
 
     const headers = screen.getAllByRole("columnheader").map((header) => header.textContent);
-    expect(headers).toEqual(["Nombre", "Números", "Partidos", "Minutos", "Media", "Goles"]);
+    expect(headers).toEqual(["Nombre", "Partidos", "Minutos", "Media", "Goles", "Números"]);
     const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
     expect(rows).toHaveLength(2);
     const lucia = cellsOf(rows[0]!);
-    expect(lucia).toEqual(["Lucía", "7 / 10", "2", "35", "17", "3"]);
+    expect(lucia).toEqual(["Lucía", "2", "35", "17", "3", "7 / 10"]);
   });
 
-  it("shows a dash as the average, and no number, for a player without matches", () => {
+  it("shows a dash as the average and as the numbers for a player without matches or shirt numbers", () => {
     renderTable([MARTA]);
 
     const cells = cellsOf(screen.getAllByRole("row")[1]!);
-    expect(cells).toEqual(["Marta", "", "0", "0", "—", "0"]);
+    expect(cells).toEqual(["Marta", "0", "0", "—", "0", "—"]);
   });
 
   it("marks guests and archived players in the name cell", () => {
@@ -100,11 +100,25 @@ describe("SeasonStatsTable", () => {
     expect(screen.getByRole("rowheader", { name: "Lucía" })).toHaveClass("sticky");
   });
 
-  it("explains that there is nothing to count yet and still lists the squad", () => {
+  it("shows only the message, not a table of zeros, when no match has finished yet", () => {
     renderTable([MARTA], { column: "manual" }, true);
 
     expect(screen.getByText("Todavía no hay partidos terminados. Las estadísticas aparecen cuando termina el primero.")).toBeInTheDocument();
-    expect(screen.getByRole("rowheader", { name: "Marta" })).toBeInTheDocument();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("gives the sticky name cells an edge so the scrolled columns do not run into them", () => {
+    renderTable([LUCIA]);
+
+    expect(screen.getByRole("columnheader", { name: "Nombre" })).toHaveClass("border-r");
+    expect(screen.getByRole("rowheader", { name: "Lucía" })).toHaveClass("border-r");
+  });
+
+  it("keeps the focus ring of a header button inside the scroll region", () => {
+    renderTable([LUCIA]);
+
+    expect(screen.getByRole("button", { name: "Goles" })).toHaveClass("focus-visible:-outline-offset-3");
   });
 
   it("shows no empty-state message when matches were counted", () => {

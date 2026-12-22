@@ -27,6 +27,22 @@ const GOALS_ASC = ["Marta", "Paula", "Lucía"];
 const bodyNames = (page: Page) => page.locator("tbody tr th").evaluateAll((cells) => cells.map((cell) => cell.firstElementChild?.textContent ?? ""));
 const header = (page: Page, name: string) => page.getByRole("columnheader", { name });
 
+/** The header lies inside the scroll region and not under the sticky name column (the page reloads at scroll 0). */
+async function expectHeaderInView(page: Page, name: string) {
+  await expect
+    .poll(() =>
+      page.evaluate((label) => {
+        const region = document.querySelector('[role="region"]') as HTMLElement;
+        const sticky = region.querySelector("th[data-sticky]") as HTMLElement;
+        const target = Array.from(region.querySelectorAll("th")).find((cell) => cell.textContent?.trim().startsWith(label)) as HTMLElement;
+        const box = target.getBoundingClientRect();
+        const area = region.getBoundingClientRect();
+        return box.left >= sticky.getBoundingClientRect().right - 1 && box.right <= area.right + 1;
+      }, name),
+    )
+    .toBe(true);
+}
+
 test.describe.serial("a coach reads the season stats of the team", () => {
   let page: Page;
   let coachId = "";
@@ -52,7 +68,7 @@ test.describe.serial("a coach reads the season stats of the team", () => {
 
     const matches = await admin
       .from("matches")
-      .insert(["Uno", "Dos"].map((key) => ({ team_id: teamId, opponent: `${key} ${stamp}`, is_home: true, match_date: DAY, format: FORMAT })))
+      .insert(["Uno", "Dos", "Roto"].map((key) => ({ team_id: teamId, opponent: `${key} ${stamp}`, is_home: true, match_date: DAY, format: FORMAT })))
       .select("id, opponent");
     expect(matches.error).toBeNull();
 
@@ -73,6 +89,10 @@ test.describe.serial("a coach reads the season stats of the team", () => {
     };
     await seed("Uno", ["Lucía", "Paula"]);
     await seed("Dos", ["Lucía"]);
+    // A stored event with a fractional instant (the append RPC cannot produce one): that match is skipped, not fatal.
+    const brokenId = matches.data?.find((row) => row.opponent === `Roto ${stamp}`)?.id as string;
+    const broken = { id: "roto-s1", at: 1000.5, type: "period-started" };
+    expect((await admin.from("match_events").insert({ match_id: brokenId, team_id: teamId, event_id: "roto-s1", sequence: 1, at: 1000, event: broken })).error).toBeNull();
 
     const context = await browser.newContext({ ...devices["Pixel 7"], baseURL });
     page = await context.newPage();
@@ -99,15 +119,18 @@ test.describe.serial("a coach reads the season stats of the team", () => {
 
     await expect(page.getByRole("heading", { level: 1, name: "Estadísticas" })).toBeVisible();
     await expect(page.getByText("Partidos terminados: 2")).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "1 partido no se ha podido contar." })).toBeVisible();
     expect(await bodyNames(page)).toEqual(MANUAL);
     const lucia = page.getByRole("row", { name: /Lucía/ });
-    await expect(lucia.getByRole("cell").nth(1)).toHaveText("2");
-    await expect(lucia.getByRole("cell").nth(2)).toHaveText(String(2 * MATCH_MINUTES));
-    await expect(lucia.getByRole("cell").nth(3)).toHaveText(String(MATCH_MINUTES));
-    await expect(lucia.getByRole("cell").nth(4)).toHaveText("2");
+    await expect(lucia.getByRole("cell").nth(0)).toHaveText("2");
+    await expect(lucia.getByRole("cell").nth(1)).toHaveText(String(2 * MATCH_MINUTES));
+    await expect(lucia.getByRole("cell").nth(2)).toHaveText(String(MATCH_MINUTES));
+    await expect(lucia.getByRole("cell").nth(3)).toHaveText("2");
     const marta = page.getByRole("row", { name: /Marta/ });
-    await expect(marta.getByRole("cell").nth(1)).toHaveText("0");
-    await expect(marta.getByRole("cell").nth(3)).toHaveText("—");
+    await expect(marta.getByRole("cell").nth(0)).toHaveText("0");
+    await expect(marta.getByRole("cell").nth(2)).toHaveText("—");
+    // No shirt numbers were seeded: the last column says so with a dash too.
+    await expect(marta.getByRole("cell").nth(4)).toHaveText("—");
   });
 
   test("the table fits a 360 px screen, with tap targets of at least 44 px", async () => {
@@ -122,14 +145,16 @@ test.describe.serial("a coach reads the season stats of the team", () => {
     }
   });
 
-  test("tapping Goles sorts from most to least, a second tap reverses it", async () => {
+  test("tapping Goles sorts from most to least, a second tap reverses it, and the sorted header stays in view", async () => {
     await header(page, "Goles").getByRole("button").click();
     await expect(page).toHaveURL(/\?orden=goles-desc$/);
     expect(await bodyNames(page)).toEqual(GOALS_DESC);
     await expect(header(page, "Goles")).toHaveAttribute("aria-sort", "descending");
+    await expectHeaderInView(page, "Goles");
 
     await header(page, "Goles").getByRole("button").click();
     await expect(page).toHaveURL(/\?orden=goles-asc$/);
+    await expectHeaderInView(page, "Goles");
     expect(await bodyNames(page)).toEqual(GOALS_ASC);
     await expect(header(page, "Goles")).toHaveAttribute("aria-sort", "ascending");
   });
