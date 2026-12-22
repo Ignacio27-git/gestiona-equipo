@@ -14,6 +14,7 @@ const COACH: Account = { email: `familias-${stamp}@club.test`, displayName: `E2E
 const FUTURE_RIVAL = `Futuro ${stamp}`;
 const PAST_RIVAL = `Pasado ${stamp}`;
 const FINISHED_RIVAL = `Terminado ${stamp}`;
+const BROKEN_RIVAL = `Roto ${stamp}`;
 const MINUTE = 60_000;
 
 function dayFromToday(days: number): string {
@@ -53,6 +54,7 @@ test.describe.serial("a coach shares the calendar with the families", () => {
         { team_id: teamId, opponent: FUTURE_RIVAL, is_home: true, match_date: dayFromToday(30), kickoff_at: new Date(Date.now() + 30 * 86_400_000).toISOString(), round: 7, competition: "4a Andaluza", format: FORMAT_PRESETS.F7 },
         { team_id: teamId, opponent: PAST_RIVAL, is_home: false, match_date: dayFromToday(-30), format: FORMAT_PRESETS.F7 },
         { team_id: teamId, opponent: FINISHED_RIVAL, is_home: true, match_date: dayFromToday(-10), kickoff_at: new Date(Date.now() - 10 * 86_400_000).toISOString(), format: FORMAT_PRESETS.F7 },
+        { team_id: teamId, opponent: BROKEN_RIVAL, is_home: true, match_date: dayFromToday(-20), kickoff_at: new Date(Date.now() - 20 * 86_400_000).toISOString(), format: FORMAT_PRESETS.F7 },
       ])
       .select("id, opponent");
     expect(matches.error).toBeNull();
@@ -86,6 +88,11 @@ test.describe.serial("a coach shares the calendar with the families", () => {
     ];
     const rows = events.map((event, index) => ({ match_id: finishedId, team_id: teamId, event_id: event.id, sequence: index + 1, at: event.at, event }));
     expect((await admin.from("match_events").insert(rows)).error).toBeNull();
+
+    // A stored event with a fractional instant (the append RPC cannot produce one): that match must not hide the page.
+    const brokenId = matches.data?.find((row) => row.opponent === BROKEN_RIVAL)?.id as string;
+    const broken = { id: "b-s1", at: 1000.5, type: "period-started" };
+    expect((await admin.from("match_events").insert({ match_id: brokenId, team_id: teamId, event_id: "b-s1", sequence: 1, at: 1000, event: broken })).error).toBeNull();
 
     coachContext = await familyContext(browser, baseURL);
     coach = await coachContext.newPage();
@@ -162,7 +169,8 @@ test.describe.serial("a coach shares the calendar with the families", () => {
     await page.goto(familyUrl);
 
     const played = page.getByRole("region", { name: "Jugados" });
-    await expect(played.getByText(`${TEAM} 2 – 1 ${FINISHED_RIVAL}`)).toBeVisible();
+    await expect(played.getByRole("listitem").filter({ hasText: FINISHED_RIVAL })).toContainText(`Resultado: ${TEAM} 2, ${FINISHED_RIVAL} 1`);
+    await expect(played.getByRole("listitem").filter({ hasText: BROKEN_RIVAL })).toContainText("Resultado pendiente");
     await expect(played.getByRole("listitem").filter({ hasText: PAST_RIVAL })).toContainText("Resultado pendiente");
     const goals = page.getByRole("region", { name: "Goles de la temporada" });
     const lucia = goals.getByRole("listitem").filter({ hasText: "Lucía Pérez" });

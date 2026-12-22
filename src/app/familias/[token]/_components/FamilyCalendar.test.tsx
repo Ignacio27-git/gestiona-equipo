@@ -116,9 +116,31 @@ describe("FamilyCalendar", () => {
     );
 
     const [home, away] = within(section("Jugados")).getAllByRole("listitem");
-    expect(home).toHaveTextContent("Benjamín A 3 – 1 Rival CF");
-    expect(away).toHaveTextContent("Otro FC 2 – 0 Benjamín A");
+    expect(home).toHaveTextContent("Resultado: Benjamín A 3, Rival CF 1");
+    expect(away).toHaveTextContent("Resultado: Otro FC 2, Benjamín A 0");
     expect(home).not.toHaveTextContent("Resultado pendiente");
+  });
+
+  it("draws the score as a two-row scoreboard, home on top, name on the left and goals on the right (S-FG-1)", () => {
+    render(
+      <FamilyCalendar
+        view={{
+          teamName: "Benjamín A",
+          upcoming: [],
+          played: [match({ id: "1", opponent: "Rival CF", isHome: false, result: { kind: "score", home: 2, away: 1 } })],
+          goals: [],
+        }}
+      />,
+    );
+
+    const item = within(section("Jugados")).getByRole("listitem");
+    const rows = Array.from(item.querySelectorAll("[data-side]"));
+    expect(rows.map((row) => row.getAttribute("data-side"))).toEqual(["home", "away"]);
+    expect(rows.map((row) => row.children[0]?.textContent)).toEqual(["Rival CF", "Benjamín A"]);
+    expect(rows.map((row) => row.children[1]?.textContent)).toEqual(["2", "1"]);
+    // The visual board is hidden from assistive technology: the sentence above reads the result in order, once.
+    expect(item.querySelector("[data-side]")?.closest("[aria-hidden='true']")).not.toBeNull();
+    expect(screen.getAllByText("Resultado: Rival CF 2, Benjamín A 1")).toHaveLength(1);
   });
 
   it("says «Resultado pendiente», with no score, for a played match whose result is not known (S-FG-2)", () => {
@@ -135,8 +157,8 @@ describe("FamilyCalendar", () => {
 
     const [pending, scored] = within(section("Jugados")).getAllByRole("listitem");
     expect(pending).toHaveTextContent("Resultado pendiente");
-    expect(pending).not.toHaveTextContent("–");
-    expect(scored).toHaveTextContent("Benjamín A 0 – 0 Con marcador");
+    expect(pending?.querySelector("[data-side]")).toBeNull();
+    expect(scored).toHaveTextContent("Resultado: Benjamín A 0, Con marcador 0");
     expect(scored).not.toHaveTextContent("Resultado pendiente");
   });
 
@@ -145,7 +167,7 @@ describe("FamilyCalendar", () => {
 
     const row = within(section("Próximos")).getByRole("listitem");
     expect(row).not.toHaveTextContent("Resultado pendiente");
-    expect(row).not.toHaveTextContent("–");
+    expect(row.querySelector("[data-side]")).toBeNull();
   });
 
   it("lists the season goals in the order given: squad with zeros, archived scorer without marker, guest marked (S-FG-7..10)", () => {
@@ -168,7 +190,8 @@ describe("FamilyCalendar", () => {
     const goals = within(section("Goles de la temporada")).getAllByRole("listitem");
     expect(goals).toHaveLength(4);
     expect(goals[0]).toHaveTextContent("Lucía Pérez");
-    expect(goals[0]).toHaveTextContent("7 / 10");
+    expect(goals[0]).toHaveTextContent("Dorsales 7 / 10");
+    expect(goals[2]).toHaveTextContent("Dorsal 4");
     expect(goals[0]).toHaveTextContent("3 goles");
     expect(goals[1]).toHaveTextContent("Marta Gil");
     expect(goals[1]).toHaveTextContent("0 goles");

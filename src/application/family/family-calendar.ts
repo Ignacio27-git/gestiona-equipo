@@ -43,6 +43,7 @@ interface Folded {
 
 /** Folds the score-only view of a log; null when the log cannot be projected (the match is then skipped). */
 function fold(match: FamilyMatchData, now: number): Folded | null {
+  if (match.format === null || match.events === null) return null;
   const projected = projectMatch(scoreEvents(match.events), match.format, now);
   if (!projected.ok) return null;
   const { clock, score, goals } = projected.value;

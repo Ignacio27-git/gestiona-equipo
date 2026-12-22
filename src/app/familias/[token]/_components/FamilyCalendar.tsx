@@ -2,16 +2,36 @@ import { kickoffLabel } from "@/app/_lib/kickoff-label";
 import type { FamilyCalendarMatch, FamilyCalendarView, FamilyGoalRow, FamilyResult } from "@/application/family/family-calendar";
 import { formatNumbers } from "@/application/stats/presentation";
 
-/** The result line of a played match: the score with the home team first, or that it is not known yet. */
-function ResultLine({ match, teamName }: { match: FamilyCalendarMatch; teamName: string }) {
+/** One row of the scoreboard: the team name on the left (it may wrap) and its goals, large, on the right. */
+function ScoreRow({ side, name, goals }: { side: "home" | "away"; name: string; goals: number }) {
+  return (
+    <div data-side={side} className="flex items-center justify-between gap-3 px-3 py-2">
+      <span className="type-team min-w-0 break-words">{name}</span>
+      <span className="type-headline shrink-0 text-right tabular-nums">{goals}</span>
+    </div>
+  );
+}
+
+/**
+ * The result of a played match as a two-row scoreboard, home team on top. The drawn board is hidden from assistive
+ * technology and replaced by one sentence that reads the result in the same order. A past match without a known result
+ * says so instead.
+ */
+function ResultBoard({ match, teamName }: { match: FamilyCalendarMatch; teamName: string }) {
   const result: FamilyResult = match.result;
   if (result === null) return null;
   if (result.kind === "pending") return <span className="type-label text-ink-2">Resultado pendiente</span>;
   const [homeName, awayName] = match.isHome ? [teamName, match.opponent] : [match.opponent, teamName];
   return (
-    <span className="type-title break-words">
-      {homeName} {result.home} – {result.away} {awayName}
-    </span>
+    <div>
+      <p className="sr-only">
+        Resultado: {homeName} {result.home}, {awayName} {result.away}
+      </p>
+      <div aria-hidden="true" className="flex flex-col divide-y divide-line rounded-md border border-line">
+        <ScoreRow side="home" name={homeName} goals={result.home} />
+        <ScoreRow side="away" name={awayName} goals={result.away} />
+      </div>
+    </div>
   );
 }
 
@@ -19,8 +39,8 @@ function MatchItem({ match, teamName }: { match: FamilyCalendarMatch; teamName: 
   return (
     <li className="flex flex-col gap-1 rounded-lg border-2 border-ink bg-board p-3">
       <span className="type-body">{kickoffLabel(match)}</span>
-      <span className="type-team break-words">{match.opponent}</span>
-      <ResultLine match={match} teamName={teamName} />
+      {match.result?.kind === "score" ? null : <span className="type-team break-words">{match.opponent}</span>}
+      <ResultBoard match={match} teamName={teamName} />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="type-label">{match.isHome ? "Local" : "Visitante"}</span>
         {match.round === null ? null : <span className="type-label text-ink-2">Jornada {match.round}</span>}
@@ -55,9 +75,13 @@ function GoalItem({ row }: { row: FamilyGoalRow }) {
       <div className="flex min-w-0 flex-col gap-1">
         <span className="type-body break-words">{row.name}</span>
         {row.guest ? <span className="type-label text-ink-2">Invitado</span> : null}
-        {row.numbers.length === 0 ? null : <span className="type-label text-ink-2">{formatNumbers(row.numbers)}</span>}
+        {row.numbers.length === 0 ? null : (
+          <span className="type-label text-ink-2">
+            {row.numbers.length === 1 ? "Dorsal" : "Dorsales"} {formatNumbers(row.numbers)}
+          </span>
+        )}
       </div>
-      <span className="type-title shrink-0 tabular-nums">
+      <span className="type-headline shrink-0 tabular-nums">
         {row.goals}
         <span className="sr-only">{row.goals === 1 ? " gol" : " goles"}</span>
       </span>

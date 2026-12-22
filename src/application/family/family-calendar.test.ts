@@ -216,6 +216,26 @@ describe("familyCalendar results", () => {
     expect(view.goals).toEqual([{ name: "Ana", numbers: [], goals: 1, guest: false }]);
   });
 
+  it("shows a match the source could not read as pending and leaves its goals out (FG-11)", async () => {
+    const s = setup(
+      [
+        match("0", "2026-12-10", "Unreadable", { format: null, events: null }),
+        match("1", "2026-12-09", "Fine", { events: finished(goal("g", "p1")) }),
+        match("2", "2026-12-28", "Unreadable ahead", { format: null, events: null }),
+      ],
+      { players: [member("p1", "Ana")] },
+    );
+
+    const view = await viewOf(s);
+
+    expect(view.played.map((m) => [m.opponent, m.result])).toEqual([
+      ["Unreadable", { kind: "pending" }],
+      ["Fine", { kind: "score", home: 1, away: 0 }],
+    ]);
+    expect(view.upcoming.map((m) => [m.opponent, m.result])).toEqual([["Unreadable ahead", null]]);
+    expect(view.goals).toEqual([{ name: "Ana", numbers: [], goals: 1, guest: false }]);
+  });
+
   it("folds a log with no lineup, bench or substitution at all (S-FG-17) and with them present alike", async () => {
     const bare = finished(goal("g1", "p1"), rival("r1"));
     const noisy = recorded([

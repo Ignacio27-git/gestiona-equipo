@@ -113,6 +113,19 @@ function toMember(raw: unknown): FamilySquadMember {
   return { id: text(row.id), name: text(row.name), numbers: list(row.numbers).map(integer) };
 }
 
+/** The log part of a match: its format, whitelisted events and guests. Any fault makes the whole part unreadable. */
+function toLog(row: Record<string, unknown>): Pick<FamilyMatchData, "format" | "events" | "guests"> {
+  try {
+    return { format: parseFormat(row.format), events: list(row.events).map(toEvent), guests: list(row.guests).map(toGuest) };
+  } catch {
+    return { format: null, events: null, guests: [] };
+  }
+}
+
+/**
+ * The header of a match (date, opponent, venue...) must be well formed or the document is malformed. Its log is read
+ * on its own: one match with a bad row must not hide the whole calendar from the families (FG-11).
+ */
 function toMatch(raw: unknown, index: number): FamilyMatchData {
   const row = record(raw);
   if (typeof row.is_home !== "boolean") throw new Error(MALFORMED);
@@ -124,9 +137,7 @@ function toMatch(raw: unknown, index: number): FamilyMatchData {
     isHome: row.is_home,
     round: roundOrNull(row.round),
     competition: textOrNull(row.competition),
-    format: parseFormat(row.format),
-    events: list(row.events).map(toEvent),
-    guests: list(row.guests).map(toGuest),
+    ...toLog(row),
   };
 }
 

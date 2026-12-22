@@ -58,10 +58,12 @@ export interface FamilyGuest {
 /**
  * A match with what the source returns for it: the frozen format and the SCORE-ONLY events (clock, goals and the
  * voids that reach them; never a lineup, substitution or manual minute), so playing time cannot be derived.
+ * `format` and `events` are null together when the log, the format or the guests of this one match could not be read:
+ * the match is then shown without a result and feeds no goals (FG-11), and the rest of the calendar is unaffected.
  */
 export interface FamilyMatchData extends FamilyMatch {
-  readonly format: MatchFormat;
-  readonly events: readonly RecordedEvent[];
+  readonly format: MatchFormat | null;
+  readonly events: readonly RecordedEvent[] | null;
   readonly guests: readonly FamilyGuest[];
 }
 

@@ -163,58 +163,17 @@ describe("read", () => {
     }
   });
 
-  it("throws when a key of the new contract is missing", async () => {
+  it("throws when a top-level key of the contract is missing", async () => {
     const without = (document: Record<string, unknown>, key: string) =>
       Object.fromEntries(Object.entries(document).filter(([name]) => name !== key));
-    const matchWithout = (key: string) => ({ ...rpcResult, matches: [without(rpcResult.matches[1] as Record<string, unknown>, key)] });
-    for (const data of [
-      without(rpcResult, "players"),
-      without(rpcResult, "archived_scorers"),
-      matchWithout("format"),
-      matchWithout("events"),
-      matchWithout("guests"),
-    ]) {
+    for (const data of [without(rpcResult, "players"), without(rpcResult, "archived_scorers")]) {
       const { source: calendar } = source(() => ({ data, error: null }));
       await expect(calendar.read(HASH)).rejects.toThrow("Malformed family calendar");
     }
   });
 
-  it("throws when the match format does not validate", async () => {
-    for (const format of [{ ...FORMAT, periods: 0 }, { playersOnField: 7 }, null, "7", [], { ...FORMAT, playersOnField: 6 }]) {
-      const { source: calendar } = source(() => ({ data: withMatch({ format }), error: null }));
-      await expect(calendar.read(HASH)).rejects.toThrow("Malformed family calendar");
-    }
-  });
-
-  it("throws on an event type outside the whitelist, however well formed", async () => {
-    for (const type of ["lineup-set", "substitution", "late-substitution", "bench-player-added", "player-moved", "mystery"]) {
-      const events = [{ sequence: 1, event: { id: "x", at: 1, type } }];
-      const { source: calendar } = source(() => ({ data: withMatch({ events }), error: null }));
-      await expect(calendar.read(HASH)).rejects.toThrow("Malformed family calendar");
-    }
-  });
-
-  it("throws on a malformed event row", async () => {
-    for (const events of [
-      "no",
-      [{ event: { id: "x", at: 1, type: "period-started" } }],
-      [{ sequence: 1.5, event: { id: "x", at: 1, type: "period-started" } }],
-      [{ sequence: 1, event: { at: 1, type: "period-started" } }],
-      [{ sequence: 1, event: { id: "x", at: "1", type: "period-started" } }],
-      [{ sequence: 1, event: { id: "x", at: 1, type: "void" } }],
-      [{ sequence: 1, event: { id: "x", at: 1, type: "goal-scored", scorer: 5 } }],
-      [{ sequence: 1, event: { id: "x", at: 1, type: "goal-scored", minute: { period: 1 } } }],
-      [{ sequence: 1, event: { id: "x", at: 1, type: "goal-scored", opponentOwnGoal: "yes" } }],
-    ]) {
-      const { source: calendar } = source(() => ({ data: withMatch({ events }), error: null }));
-      await expect(calendar.read(HASH)).rejects.toThrow("Malformed family calendar");
-    }
-  });
-
-  it("throws on a malformed guest, player or archived scorer", async () => {
+  it("throws on a malformed player or archived scorer", async () => {
     for (const data of [
-      withMatch({ guests: [{ id: "g", name: 5 }] }),
-      withMatch({ guests: [{ name: "Leo" }] }),
       { ...rpcResult, players: [{ id: "p", name: "Ana", numbers: "7" }] },
       { ...rpcResult, players: [{ id: "p", name: "Ana", numbers: [7.5] }] },
       { ...rpcResult, players: [{ name: "Ana", numbers: [] }] },
@@ -223,6 +182,77 @@ describe("read", () => {
       const { source: calendar } = source(() => ({ data, error: null }));
       await expect(calendar.read(HASH)).rejects.toThrow("Malformed family calendar");
     }
+  });
+
+  // Per-match tolerance (FG-11): a match whose log, format or guests cannot be read is returned as unreadable and the
+  // rest of the document is still served. Realistic data cannot reach this through the append RPC, so it is forced here.
+  const UNREADABLE = { format: null, events: null, guests: [] };
+  const without = (match: Record<string, unknown>, key: string) =>
+    Object.fromEntries(Object.entries(match).filter(([name]) => name !== key));
+
+  async function readMatches(matches: unknown[]) {
+    const { source: calendar } = source(() => ({ data: { ...rpcResult, matches }, error: null }));
+    return (await calendar.read(HASH))?.matches ?? [];
+  }
+
+  it("marks a match unreadable when its format does not validate, keeping its header", async () => {
+    for (const format of [{ ...FORMAT, periods: 0 }, { playersOnField: 7 }, null, "7", [], { ...FORMAT, playersOnField: 6 }]) {
+      const [match] = await readMatches([{ ...(rpcResult.matches[1] as object), format }]);
+      expect(match).toMatchObject({ opponent: "Early FC", isHome: false, round: 7, ...UNREADABLE });
+    }
+  });
+
+  it("marks a match unreadable on an event type outside the whitelist, however well formed", async () => {
+    for (const type of ["lineup-set", "substitution", "late-substitution", "bench-player-added", "player-moved", "mystery"]) {
+      const events = [{ sequence: 1, event: { id: "x", at: 1, type } }];
+      const [match] = await readMatches([{ ...(rpcResult.matches[1] as object), events }]);
+      expect(match).toMatchObject(UNREADABLE);
+    }
+  });
+
+  it("marks a match unreadable on a malformed event row, such as a fractional instant", async () => {
+    for (const events of [
+      "no",
+      [{ event: { id: "x", at: 1, type: "period-started" } }],
+      [{ sequence: 1.5, event: { id: "x", at: 1, type: "period-started" } }],
+      [{ sequence: 1, event: { at: 1, type: "period-started" } }],
+      [{ sequence: 1, event: { id: "x", at: "1", type: "period-started" } }],
+      [{ sequence: 1, event: { id: "x", at: 1.5, type: "period-started" } }],
+      [{ sequence: 1, event: { id: "x", at: 1, type: "void" } }],
+      [{ sequence: 1, event: { id: "x", at: 1, type: "goal-scored", scorer: 5 } }],
+      [{ sequence: 1, event: { id: "x", at: 1, type: "goal-scored", minute: { period: 1 } } }],
+      [{ sequence: 1, event: { id: "x", at: 1, type: "goal-scored", opponentOwnGoal: "yes" } }],
+    ]) {
+      const [match] = await readMatches([{ ...(rpcResult.matches[1] as object), events }]);
+      expect(match).toMatchObject(UNREADABLE);
+    }
+  });
+
+  it("marks a match unreadable when a guest is malformed or a log key is missing", async () => {
+    const base = rpcResult.matches[1] as Record<string, unknown>;
+    for (const match of [
+      { ...base, guests: [{ id: "g", name: 5 }] },
+      { ...base, guests: [{ name: "Leo" }] },
+      without(base, "format"),
+      without(base, "events"),
+      without(base, "guests"),
+    ]) {
+      const [read] = await readMatches([match]);
+      expect(read).toMatchObject(UNREADABLE);
+    }
+  });
+
+  it("keeps the other matches and the squad when one match is unreadable", async () => {
+    const good = rpcResult.matches[1] as object;
+    const { source: calendar } = source(() => ({
+      data: { ...rpcResult, matches: [{ ...good, events: [{ sequence: 1, event: { id: "x", at: 0.5, type: "period-started" } }] }, good] },
+      error: null,
+    }));
+
+    const data = await calendar.read(HASH);
+
+    expect(data?.matches.map((match) => match.events === null)).toEqual([true, false]);
+    expect(data?.players).toHaveLength(2);
   });
 
   it("copies only the whitelisted keys of an event, whatever else the document carries", async () => {
