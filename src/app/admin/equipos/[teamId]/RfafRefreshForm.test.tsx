@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const actions = vi.hoisted(() => ({ refreshRfafTeamAction: vi.fn() }));
@@ -152,7 +152,7 @@ describe("RfafRefreshForm", () => {
   it("moves focus to the proposed changes after the preview, so keyboard users keep their place", async () => {
     await openPreview();
 
-    expect(screen.getByRole("region", { name: "Cambios propuestos" })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole("region", { name: "Cambios propuestos" })).toHaveFocus());
   });
 
   it("moves focus to the result after confirming, and «Volver a actualizar» returns to idle without a call", async () => {
@@ -161,7 +161,7 @@ describe("RfafRefreshForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirmar actualización" }));
 
     const summary = await screen.findByRole("region", { name: "Resultado de la actualización" });
-    expect(summary).toHaveFocus();
+    await waitFor(() => expect(summary).toHaveFocus());
 
     fireEvent.click(screen.getByRole("button", { name: "Volver a actualizar" }));
 
@@ -171,7 +171,8 @@ describe("RfafRefreshForm", () => {
 
     actions.refreshRfafTeamAction.mockResolvedValueOnce(preview());
     fireEvent.click(screen.getByRole("button", { name: "Actualizar desde la RFAF" }));
-    expect(await screen.findByRole("region", { name: "Cambios propuestos" })).toHaveFocus();
+    const proposed = await screen.findByRole("region", { name: "Cambios propuestos" });
+    await waitFor(() => expect(proposed).toHaveFocus());
   });
 
   it("moves focus to the error after a failed request", async () => {
@@ -180,8 +181,8 @@ describe("RfafRefreshForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Actualizar desde la RFAF" }));
 
     const alert = await screen.findByRole("alert");
+    await waitFor(() => expect(document.activeElement).toContainElement(alert));
     expect(document.activeElement).not.toBe(document.body);
-    expect(document.activeElement).toContainElement(alert);
   });
 
   it("does not steal focus on the first render", () => {

@@ -41,6 +41,7 @@ test("an anonymous visitor of the admin area is sent to login", async ({ page })
 test("a coach is denied the admin area (S-CA-16)", async ({ page }) => {
   await signIn(page, COACH_WITH_TEAM);
   await expect(page).toHaveURL(/\/equipos$/);
+  await expect(page.getByRole("link", { name: "Administración" })).toHaveCount(0);
 
   for (const path of ["/admin/entrenadores", "/admin/equipos", "/admin/equipos/nuevo", "/admin/entrenadores/nuevo"]) {
     await page.goto(path);
@@ -117,6 +118,13 @@ test.describe.serial("a club admin manages coaches and teams", () => {
     await admin.getByRole("link", { name: new RegExp(COACH.displayName) }).click();
     await expect(admin.getByRole("heading", { level: 1, name: COACH.displayName })).toBeVisible();
     coachUrl = admin.url();
+  });
+
+  test("the admin reaches the admin area from the entry link on my teams (S8, S11)", async () => {
+    await admin.goto("/equipos");
+    await admin.getByRole("link", { name: "Administración" }).click();
+
+    await expect(admin).toHaveURL(/\/admin\/equipos$/);
   });
 
   test("assigns the coach to the team and the coach then sees only that team (S-CA-16)", async () => {

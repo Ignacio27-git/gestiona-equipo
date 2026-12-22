@@ -10,6 +10,12 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // The root path has no page of its own: it sends everybody into the app. `permanent: false` answers 307, so a
+  // landing page can replace it later without browsers having cached the move. The rule runs before the filesystem
+  // and the proxy, so `/` never touches Supabase; Next passes the query string through to the destination.
+  async redirects() {
+    return [{ source: "/", destination: "/equipos", permanent: false }];
+  },
   // The worker script must never be served from a cache (browsers re-check it on every launch) and may control the
   // whole origin; the offline page is revalidated so a deploy can replace it (D-48).
   async headers() {

@@ -26,11 +26,31 @@ async function signIn(page: Page, account: Pick<Account, "email" | "password">) 
   await page.getByRole("button", { name: "Entrar" }).click();
 }
 
-test("the home page stays public", async ({ page }) => {
+test("the home page sends an anonymous visitor to login through my teams", async ({ page }) => {
   await page.goto("/");
 
-  await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Gestiona Equipo" })).toBeVisible();
+  await expect(page).toHaveURL(/\/entrar\?next=%2Fequipos$/);
+  await expect(page.locator("html")).toHaveAttribute("lang", "es");
+});
+
+test("after the home redirect, signing in lands on my teams", async ({ page }) => {
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/entrar\?next=%2Fequipos$/);
+
+  await signIn(page, COACH_WITH_TEAM);
+
+  await expect(page).toHaveURL(/\/equipos$/);
+});
+
+test("a signed-in visitor of the home page lands on my teams", async ({ page }) => {
+  await page.goto("/entrar");
+  await signIn(page, COACH_WITH_TEAM);
+  await expect(page).toHaveURL(/\/equipos$/);
+
+  await page.goto("/");
+
+  await expect(page).toHaveURL(/\/equipos$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Mis equipos" })).toBeVisible();
 });
 
 test("an anonymous visitor of my teams is sent to login and returns after signing in", async ({ page }) => {

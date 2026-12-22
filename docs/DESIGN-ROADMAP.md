@@ -542,6 +542,12 @@ El degradado se revisó dos veces más el mismo día, a 360 y 414 px en claro y 
 
 **Limitación conocida, aceptada.** Con algunas posiciones de desplazamiento fraccionarias (por ejemplo, tras ordenar por «Goles» a 360 px) asoma una franja de 1 px del contenido desplazado justo a la izquierda de la columna fija del nombre. Es un efecto de subpíxel, apenas visible a tamaño normal.
 
+## Cierre de la Fase 5 · Entrada desde la raíz y acceso del administrador
+
+- **Raíz.** `/` ya no muestra la portada provisional: redirige (307, en `next.config.ts`) a «Mis equipos», y sin sesión se pasa por «Entrar».
+- **«Administración».** En «Mis equipos», el administrador del club ve un `LinkButton` con tono `outline` que lleva a `/admin/equipos`. Va al final, agrupado con «Salir» en un bloque de acciones de la cuenta (`gap-3`), y no junto a la lista: con el mismo alto y borde que las tarjetas de equipo, debajo de ellas parecía un equipo más. Los entrenadores no lo ven.
+- **Revisión visual con el MCP de Playwright (regla 14), 2026-12-22**, a 360 y 414 px en claro y oscuro y a 1280 px: redirección con y sin sesión, objetivo de 64 px, anillo de foco visible, sin desplazamiento horizontal y sin el enlace para un entrenador. Su único hallazgo, el parecido con las tarjetas de equipo, se corrigió en `309e57e` agrupando el enlace con «Salir».
+
 ---
 
 # Registro de desviaciones

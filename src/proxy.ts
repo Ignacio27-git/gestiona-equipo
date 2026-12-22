@@ -24,8 +24,9 @@ export async function proxy(request: NextRequest) {
   return session.apply(response);
 }
 
-// Only the routes that depend on a session run through here: the home page and the showcase stay public and
-// untouched, so the deployed smoke test never depends on Supabase being reachable.
+// Only the routes that depend on a session run through here: the showcase stays public and untouched, and the root
+// path is answered by the redirect in next.config.ts before the proxy, so the deployed smoke test never depends on
+// Supabase being reachable.
 export const config = {
   matcher: ["/entrar", "/equipos/:path*", "/admin/:path*"],
 };
