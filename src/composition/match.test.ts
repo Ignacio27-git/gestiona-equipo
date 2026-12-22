@@ -24,6 +24,7 @@ import {
   restoreMatchOf,
   saveMatchAs,
   takeOverRecordingAs,
+  teamSeasonStatsFor,
 } from "@/composition/match";
 import { FORMAT_PRESETS } from "@/domain/team";
 
@@ -163,6 +164,36 @@ describe("composition match wiring", () => {
       expect(await matchReportFor({ teamId: TEAM, matchId: MATCH })).toEqual({ ok: true, value: { kind: "not-ended" } });
       const tables = session.calls.map((call) => call.root[1]);
       expect(tables).toEqual(expect.arrayContaining(["match_events", "match_guests", "players"]));
+    });
+
+    it("refuses the season stats without a session before any data call", async () => {
+      const session = sessionAs(null, () => ({ data: null, error: null }));
+      createSessionClient.mockReturnValue(session.client);
+
+      expect(await teamSeasonStatsFor({ teamId: TEAM })).toEqual({ ok: false, error: { kind: "unauthenticated" } });
+      expect(session.calls).toHaveLength(0);
+    });
+
+    it("reads the season stats through the caller's session client only, never a secret key", async () => {
+      const session = sessionAs({ id: "coach" }, liveReply);
+      createSessionClient.mockReturnValue(session.client);
+
+      const result = await teamSeasonStatsFor({ teamId: TEAM, sort: { column: "goals", direction: "desc" } });
+
+      expect(result).toEqual({
+        ok: true,
+        value: {
+          team: { id: TEAM, name: "Benjamín" },
+          rows: [],
+          sort: { column: "goals", direction: "desc" },
+          countedMatches: 0,
+          skippedMatches: 0,
+        },
+      });
+      const tables = session.calls.map((call) => call.root[1]);
+      expect(tables).toEqual(expect.arrayContaining(["matches", "match_events", "match_guests", "players"]));
+      expect(createSessionClient).toHaveBeenCalledTimes(1);
+      expect(Object.keys(createSessionClient.mock.calls[0]?.[0] as object).sort()).toEqual(["publishableKey", "url"]);
     });
 
     it("records an event through the append RPC, never a table write", async () => {

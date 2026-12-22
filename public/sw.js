@@ -32,6 +32,10 @@
   function isUnder(pathname, prefix) {
     return pathname === prefix || pathname.startsWith(`${prefix}/`);
   }
+  function isFamilyLinkPage(pathname) {
+    const segments = pathname.split("/");
+    return segments[1] === "equipos" && segments[2] !== void 0 && segments[2] !== "" && segments[3] === "familias";
+  }
 
   // src/application/pwa/classify-request.ts
   var PASSTHROUGH = { kind: "passthrough" };
@@ -58,6 +62,7 @@
       return { kind: "shell" };
     }
     if (request.mode !== "navigate") return PASSTHROUGH;
+    if (isFamilyLinkPage(pathname)) return PASSTHROUGH;
     if (isUnder(pathname, "/equipos")) {
       const key = pageCacheKey(request.url);
       return key === null ? PASSTHROUGH : { kind: "page", key };
@@ -73,6 +78,7 @@
     if (pageCacheKey(facts.url) === null) return false;
     const parsed = new URL(facts.url);
     if (isUnder(parsed.pathname, "/entrar") || isUnder(parsed.pathname, "/admin")) return false;
+    if (isUnder(parsed.pathname, "/familias") || isFamilyLinkPage(parsed.pathname)) return false;
     return !parsed.searchParams.has("aviso") && !parsed.searchParams.has("error");
   }
 

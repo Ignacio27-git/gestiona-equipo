@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { teamDetailsFor, currentViewer, notFound, redirect } = vi.hoisted(() => ({
@@ -65,6 +65,29 @@ describe("team hub page", () => {
     const kits = screen.getByRole("list", { name: "Equipaciones" });
     expect(within(kits).getAllByRole("listitem")).toHaveLength(2);
     expect(teamDetailsFor).toHaveBeenCalledWith("t1");
+  });
+
+  it("links to the season stats right after the matches (S-TS-17)", async () => {
+    teamDetailsFor.mockResolvedValue({ ok: true, value: TEAM });
+
+    await renderPage();
+
+    expect(screen.getByRole("link", { name: "Estadísticas" })).toHaveAttribute("href", "/equipos/t1/estadisticas");
+    const labels = within(screen.getByRole("navigation", { name: "Gestión del equipo" }))
+      .getAllByRole("link")
+      .map((link) => link.textContent);
+    expect(labels.slice(0, 3)).toEqual(["Plantilla", "Partidos", "Estadísticas"]);
+  });
+
+  it("links to the family link page for coaches and admins alike (FL-9)", async () => {
+    teamDetailsFor.mockResolvedValue({ ok: true, value: TEAM });
+    await renderPage();
+    expect(screen.getByRole("link", { name: "Enlace para familias" })).toHaveAttribute("href", "/equipos/t1/familias");
+
+    cleanup();
+    currentViewer.mockResolvedValue({ userId: "a", isClubAdmin: true });
+    await renderPage();
+    expect(screen.getByRole("link", { name: "Enlace para familias" })).toHaveAttribute("href", "/equipos/t1/familias");
   });
 
   it("offers the format page to the club admin only (TFS-2)", async () => {

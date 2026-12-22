@@ -19,6 +19,7 @@ export type { GoalEntry, GoalSide, Score } from "./goals";
 export type { SlotLayout, TacticIgnoredReason } from "./slots";
 export { fairShareSeconds, floorMinutes, isOwed, orderByLeastPlayed, OWED_RULE } from "./minutes";
 export { projectMatch, type MatchProjection } from "./project";
+export { SCORE_EVENT_TYPES, scoreEvents } from "./score-events";
 export type { MatchWarning, MatchWarningCode } from "./warnings";
 export {
   COMPETITION_MAX_LENGTH,
@@ -30,3 +31,4 @@ export {
   type Match,
   type MatchId,
 } from "./match";
+export { aggregateSeason, type CountedMatch, type SeasonTally, type SeasonTotals } from "./season-stats";

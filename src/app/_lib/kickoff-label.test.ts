@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { kickoffLabel, TIME_TO_CONFIRM } from "@/app/equipos/[teamId]/partidos/_lib/kickoff-label";
+import { kickoffLabel, TIME_TO_CONFIRM } from "@/app/_lib/kickoff-label";
 
 describe("kickoffLabel", () => {
   it("shows the Madrid weekday, day, month and time of a timed match (winter, CET)", () => {

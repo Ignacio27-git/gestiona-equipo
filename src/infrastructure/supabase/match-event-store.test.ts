@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { MalformedEventLogError } from "@/application/match/event-store";
 import { RecordingClaimLostError } from "@/application/match/recording-claim";
 import type { MatchEvent } from "@/domain/match";
 import { fakeSupabase, type RecordedCall, type Reply } from "@/infrastructure/supabase/fake-client";
@@ -68,6 +69,13 @@ describe("createMatchEventStore.append", () => {
     const { events } = store(() => ({ data, error: null }));
 
     await expect(events.append(MATCH, start)).rejects.toThrow("Malformed event row");
+    await expect(events.append(MATCH, start)).rejects.toBeInstanceOf(MalformedEventLogError);
+  });
+
+  it("reports a fractional instant in a listed row as a malformed log, not as a generic failure", async () => {
+    const { events } = store(() => ({ data: [{ sequence: 1, event: { id: "e1", at: 1.5, type: "period-started" } }], error: null }));
+
+    await expect(events.list(MATCH)).rejects.toBeInstanceOf(MalformedEventLogError);
   });
 });
 

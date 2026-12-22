@@ -477,6 +477,71 @@ Defectos encontrados y corregidos (`fix(directo)`, `fix(sync)`, `fix(pwa)`):
 4. El aviso de huérfanos de `/entrar` decía «Se eliminan … 1 evento»: ahora va en singular.
 5. El aviso de subida pendiente decía «Se subirán» con un evento: ahora «Se subirá».
 
+## Interfaz del paso 5.1 · Enlace de familias
+
+Página del entrenador `/equipos/[teamId]/familias`, botón en la página del equipo y página pública `/familias/[token]` (cambio SDD `family-link`, un PR de fase con `size:exception`). Decisión: D-51. Aquí solo se anota lo visual.
+
+**Sin componentes nuevos en `src/app/_components/`.** Reutiliza `ActionButton`, `LinkButton` y `FormMessage`. `FamilyLinkPanel` y `FamilyCalendar` viven junto a sus páginas. `kickoffLabel` pasa a `src/app/_lib/` para que la fecha y la hora se lean igual en el calendario del entrenador y en el de familias. Sin tokens nuevos.
+
+- **Botón del equipo.** «Enlace para familias» (`LinkButton` con contorno) en la navegación de la página del equipo, después de «Plantilla» y «Partidos» y antes de «Formato y reglas».
+- **Página del entrenador.** Título «Enlace para familias» (`type-headline`), el nombre del equipo debajo (`text-ink-2`) y «Volver» al final.
+  - **Sin enlace.** «Este equipo aún no tiene enlace.» y la explicación de lo que verán las familias (fecha, hora, rival, local o visitante, jornada y competición, desde el móvil y sin usuario ni contraseña), con «Crear enlace» como acción principal. Tras desactivar: «Este equipo no tiene enlace activo.» con el aviso «Enlace desactivado. Las familias que lo tenían ya no pueden verlo.».
+  - **Enlace recién creado o regenerado.** Bloque «Enlace nuevo» con borde `ink`: campo de solo lectura «Enlace para compartir» (56 px, se selecciona entero al recibir el foco), «Cópialo ahora: por seguridad no se volverá a mostrar. Si lo pierdes, tendrás que regenerarlo.», «Copiar enlace» (principal) y, al copiar, «Enlace copiado.». Recargar la página lo hace desaparecer.
+  - **Enlace activo.** «Enlace activo» (`type-title`), «Creado el …» y, si procede, «· Regenerado el …», la nota de que el enlace no se vuelve a mostrar y dos acciones con contorno: «Regenerar» y «Desactivar enlace».
+  - **Confirmaciones.** En el propio panel, sin modal y sin cambiar la URL, con el patrón de aviso (`border-l-4 border-magnet` sobre `bg-board-2`): «¿Regenerar el enlace? El anterior dejará de funcionar de inmediato y tendrás que compartir el nuevo.» o «¿Desactivar el enlace? Las familias que lo tengan dejarán de ver el calendario de inmediato.», con «Sí, regenerar» o «Sí, desactivar» (`magnet`) y «Cancelar» (contorno) en dos columnas.
+- **Página pública.** Sin nada de la app ni de la sesión, columna de 560 px como máximo: nombre del equipo (`type-headline`), «Calendario de partidos» y las secciones «Próximos» y «Jugados» (`type-title`). Cada partido es una tarjeta con borde `ink`: fecha y hora (o «Hora por confirmar»), el rival en `type-team` y una fila de etiquetas con «Local» o «Visitante», «Jornada N» y la competición. Estados vacíos: «No hay partidos próximos.» y «Todavía no se ha jugado ningún partido.». Sin equipación ni campo. En el 5.1 tampoco mostraba jugadores ni resultados; desde el paso 5.2 muestra el resultado de los partidos terminados y los goles de la temporada (ver «Interfaz del paso 5.2»).
+- **404.** «Enlace no disponible» y «Este enlace no existe o ya no está activo. Pide uno nuevo al entrenador del equipo.», centrado y sin decir por qué; es el mismo para un enlace mal formado, desconocido, regenerado o desactivado.
+- **Reglas aplicadas.** Una sola acción principal por bloque; los textos largos (nombre del equipo, rival y competición) parten palabras en lugar de desbordar; objetivos de al menos 44 px.
+
+**Comprobaciones automáticas.** Pruebas de componente de `FamilyLinkPanel` (enlace solo desde el estado de la acción, confirmaciones, aviso de copiado reiniciado con un enlace nuevo) y de `FamilyCalendar`, pruebas de las dos páginas y el e2e `family-link` (con un contexto de navegador sin cookies).
+
+**Revisión visual con el MCP de Playwright (regla 14): hecha el 2026-12-21** con `pnpm start` contra la pila local y un equipo desechable. Ocho estados (botón del equipo; página del entrenador sin enlace; enlace recién creado con «Copiar enlace»; confirmación de regenerar; confirmación de desactivar; página pública con próximos y jugados, incluida «Hora por confirmar»; página pública vacía; 404 «Enlace no disponible») a 360 y 414 px, en tema claro y oscuro: 32 capturas. Sin desplazamiento horizontal, con objetivos de 44 px y contraste AA medidos. La página pública no muestra jugadores, resultados, equipación ni partidos archivados, y sin cookies responde 200 sin crear ninguna.
+
+Defectos encontrados y corregidos (`138afa3`, con prueba en rojo y luego en verde):
+
+1. «Enlace copiado.» seguía visible tras regenerar y se refería al enlace que ya no funciona: el bloque del enlace va ahora con el token como clave y empieza sin el aviso.
+2. Tras desactivar, el panel decía «Este equipo aún no tiene enlace», como si nunca hubiera tenido uno: ahora dice «Este equipo no tiene enlace activo.».
+3. La explicación de «Crear enlace» no enumeraba todo lo que se muestra: ahora nombra fecha, hora, rival, local o visitante, jornada y competición.
+
+## Interfaz del paso 5.2 · Estadísticas del equipo
+
+Página del entrenador `/equipos/[teamId]/estadisticas`, botón en la página del equipo y resultados y goles en la página pública `/familias/[token]` (cambio SDD `team-stats`, en el mismo PR de fase con `size:exception`). Decisiones: D-16 y D-52. Aquí solo se anota lo visual.
+
+**Sin componentes nuevos en `src/app/_components/`.** Reutiliza `LinkButton` y `FormMessage`. `SeasonStatsTable` y `ScrollRegion` viven junto a la página de estadísticas, y el marcador (`ResultBoard`, `ScoreRow`) y la lista de goles van dentro de `FamilyCalendar`. Sin tokens nuevos: el marcador usa `type-team` para los nombres, `type-headline` para los goles y bordes `line`; la tabla, `ink`, `line`, `line-strong`, `board` y `ink-2`.
+
+- **Botón del equipo.** «Estadísticas» (`LinkButton` principal) en la navegación de la página del equipo, después de «Plantilla» y «Partidos» y antes de «Enlace para familias».
+- **Página del entrenador.** Título «Estadísticas» (`type-headline`), el nombre del equipo y «Partidos terminados: N» debajo (`text-ink-2`), y «Volver al equipo» al final (también en la página de error).
+  - **Tabla.** Columnas «Nombre», «Partidos», «Minutos», «Media», «Goles» y «Números», en ese orden: los dorsales van los últimos y, sin dorsal, muestran «—»; la media sin partidos también es «—». Cifras alineadas a la derecha con `tabular-nums`; los goles en negrita. Cabecera con borde inferior `ink` de 2 px y filas separadas por `line`.
+  - **Cabeceras ordenables.** Todas menos «Números» son botones de al menos 44 px de un único formulario: la columna ordenada va subrayada con ▲ o ▼ y su `th` lleva `aria-sort`. Funciona sin JavaScript (cada toque recarga la tabla con el orden en la URL).
+  - **Columna del nombre fija.** El nombre (`th scope="row"`) se queda a la izquierda al desplazar la tabla, con fondo `board` y un borde derecho `line-strong` que lo separa de las cifras. Los invitados llevan debajo la etiqueta «Invitado» y los archivados «Archivado» (`type-label`, `text-ink-2`).
+  - **Desplazamiento horizontal.** La tabla va en una región con nombre («Estadísticas de la temporada») que se puede enfocar y se desplaza en horizontal en un móvil estrecho; el anillo de foco de los botones queda dentro de la región. Tras ordenar, la cabecera ordenada se trae a la vista junto a la columna fija, sin animación. Mientras quedan columnas a la derecha, un degradado de 40 px hacia `board` en el borde derecho lo indica; desaparece al llegar al final y no se anima con `prefers-reduced-motion`.
+  - **Estado vacío.** Sin partidos terminados, solo el mensaje «Todavía no hay partidos terminados. Las estadísticas aparecen cuando termina el primero.», sin tabla.
+  - **Partidos que no se han podido contar.** Aviso (`FormMessage`) bajo la cabecera: «1 partido no se ha podido contar.» o «N partidos no se han podido contar.».
+- **Página pública.**
+  - **Resultado.** En «Jugados», un partido terminado muestra un marcador de dos filas con borde `line` y separador: el local arriba y el visitante abajo, cada fila con el nombre del equipo a la izquierda (`type-team`, parte palabras) y sus goles a la derecha (`type-headline`). El dibujo se oculta a los lectores de pantalla y lo sustituye una frase, «Resultado: Local n, Visitante m», en el mismo orden. Con marcador, la línea del rival se oculta (ya está en el marcador). Un partido pasado sin resultado conocido muestra «Resultado pendiente» (`type-label`, `text-ink-2`).
+  - **Goles de la temporada.** Sección propia (`type-title`) después de «Jugados». Una tarjeta por jugador con borde `ink`: nombre, la etiqueta «Invitado» si lo es y «Dorsal 7» o «Dorsales 7 / 10» (para que el dorsal no se lea como goles), con los goles a la derecha en `type-headline` y «gol» o «goles» solo para lectores de pantalla. Los archivados no llevan marca. Sin goles registrados: «Todavía no hay goles registrados.».
+  - **Nunca se muestran** minutos, partidos jugados, alineación, campo, equipación, identificadores internos ni ningún acceso al informe de minutos.
+- **Reglas aplicadas.** Objetivos de al menos 44 px; los nombres largos parten palabras; texto siempre, nunca solo color o icono (▲ y ▼ van con `aria-sort`).
+
+**Comprobaciones automáticas.** Pruebas de componente de `SeasonStatsTable` (columnas, «—», marcas, valores de los botones, `aria-sort`, región, estados vacíos y orden de columnas), `ScrollRegion` (cabecera ordenada a la vista y degradado) y `FamilyCalendar` (orientación del marcador, pendiente, lista de goles, «Dorsal» y «Dorsales», nada de minutos), pruebas de las dos páginas y los e2e `team-stats` (con la maquetación a 360 px y la cabecera ordenada a la vista) y `family-link`.
+
+**Revisión visual con el MCP de Playwright (regla 14): hecha dos veces el 2026-12-22** con datos de la pila local. La primera revisó la tabla del entrenador (con datos, con orden, vacía y con un partido que no se puede contar) y la página de familias (marcador, «Resultado pendiente» y goles de la temporada) en un móvil estrecho. Defectos encontrados y corregidos (`b89b29e` y `6c7f5a0`, con prueba en rojo y luego en verde):
+
+1. Un solo partido con un registro ilegible tumbaba la página entera, tanto la del entrenador como la de familias: ahora se salta ese partido, con aviso al entrenador y «Resultado pendiente» para las familias. La página de error de estadísticas no tenía salida: ahora lleva «Volver al equipo».
+2. «Números» pasa a ser la última columna, con «—» cuando no hay dorsal, para que las cifras queden junto al nombre.
+3. Al ordenar por una columna que quedaba fuera de la pantalla, la recarga volvía al principio de la región y la columna ordenada no se veía: ahora se trae a la vista.
+4. El anillo de foco de las cabeceras se dibuja hacia dentro, para que quede dentro de la región que se desplaza.
+5. La columna fija del nombre gana un borde derecho `line-strong` (con `border-separate` en la tabla) que la separa de las cifras al desplazar.
+6. Sin partidos terminados se veía una tabla de ceros junto al mensaje: ahora solo el mensaje.
+7. El resultado de familias pasa de una línea de texto a un marcador de dos filas, local arriba, con una frase para lectores de pantalla.
+8. Los dorsales de la lista de goles se podían confundir con los goles: ahora van con «Dorsal» o «Dorsales».
+
+La segunda pasada confirmó todas las correcciones y encontró un hallazgo leve: a 414 px nada indicaba que la tabla se desplaza en horizontal, porque los móviles ocultan la barra. Se corrigió en `832e6ff` con el degradado del borde derecho.
+
+El degradado se revisó dos veces más el mismo día, a 360 y 414 px en claro y oscuro y a 1280 px. La primera vez cumplía como pista (visible mientras quedan columnas a la derecha, oculto al final del desplazamiento, también con posiciones fraccionarias, y ausente cuando la tabla cabe), pero al ordenar tapaba la columna recién ordenada y dejaba su flecha y sus cifras casi ilegibles. Se corrigió en `ce65118`: al traer a la vista la cabecera ordenada se reserva el ancho medido del degradado siempre que haya columnas detrás de ella. La última pasada midió, en cada orden y en los dos temas, que ni la flecha ni las cifras de la columna ordenada quedan bajo el degradado visible.
+
+**Limitación conocida, aceptada.** Con algunas posiciones de desplazamiento fraccionarias (por ejemplo, tras ordenar por «Goles» a 360 px) asoma una franja de 1 px del contenido desplazado justo a la izquierda de la columna fija del nombre. Es un efecto de subpíxel, apenas visible a tamaño normal.
+
 ---
 
 # Registro de desviaciones
@@ -536,3 +601,5 @@ Defectos encontrados y corregidos (`fix(directo)`, `fix(sync)`, `fix(pwa)`):
 | 2026-12-18 | 4.1 | La revisión visual se hizo con Chromium de Playwright y lectura de las imágenes generadas, no con el MCP de Playwright (no disponible para el agente de implementación). Los márgenes de zona segura no son emulables en escritorio: queda la prueba manual en dispositivo. | Herramienta no disponible; el orquestador puede repetir el pase visual. |
 | 2026-12-18 | 4.1 | El muestrario pasa de `min-h-dvh` a `flex-1` para no desbordar con el `body` ya relleno de las zonas seguras. | Evita un doble desplazamiento; sin cambio visible. |
 | 2026-12-21 | 4.3 | Componentes de pantalla nuevos fuera de la lista de D.2: `ClaimGate`, `TakeoverDialog`, `SyncChip` y `OrphanedEvents` en la consola, más `PurgeOnMount` (avisos), `LogoutButton` (aviso) y `PendingUploadNotice`. El diálogo de relevo es una sección en línea, no un modal. La revisión con el MCP de Playwright se hizo después del cierre y corrigió cinco defectos (sección del paso 4.3). | Los pedía la sincronización (D-50). Reutilizan el patrón de aviso existente (`border-l-4` sobre `bg-board-2`) y los tokens de la consola, sin tokens nuevos; en línea, el diálogo no tapa el marcador ni los minutos. |
+| 2026-12-21 | 5.1 | Pantallas nuevas sin componentes nuevos en `src/app/_components/`: `FamilyLinkPanel` (página del entrenador) y `FamilyCalendar` (página pública) viven junto a sus páginas, y `kickoffLabel` pasa a `src/app/_lib/`. Las confirmaciones de regenerar y desactivar van en el propio panel, no en un modal ni en la URL. La revisión con el MCP de Playwright corrigió tres defectos de texto y estado (sección del paso 5.1). | La confirmación en la URL desmontaría el panel y perdería el enlace recién mostrado (D-51). Reutilizan `ActionButton`, `LinkButton`, `FormMessage` y el patrón de aviso existente, sin tokens nuevos. |
+| 2026-12-22 | 5.2 | Pantallas nuevas sin componentes nuevos en `src/app/_components/`: `SeasonStatsTable` y `ScrollRegion` viven junto a la página de estadísticas, y el marcador y la lista de goles dentro de `FamilyCalendar`. Además del diseño: la marca «Archivado» en la tabla del entrenador, «Números» como última columna, el estado vacío sin tabla, el marcador de dos filas en lugar de una línea de texto, las etiquetas «Dorsal» y «Dorsales» y el degradado del borde derecho. | Salieron de las dos revisiones con el MCP de Playwright (sección del paso 5.2) y de la petición del usuario de no mostrar una tabla de ceros. Reutilizan `LinkButton`, `FormMessage` y los tokens existentes, sin tokens nuevos. |

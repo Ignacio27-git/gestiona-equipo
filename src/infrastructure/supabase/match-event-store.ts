@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { MatchEventStore } from "@/application/match/event-store";
+import { MalformedEventLogError, type MatchEventStore } from "@/application/match/event-store";
 import { RecordingClaimLostError, type RecordingFence } from "@/application/match/recording-claim";
 import { sameEventContent, type MatchEvent, type RecordedEvent } from "@/domain/match";
 import { err, ok } from "@/domain/shared/result";
@@ -18,7 +18,7 @@ function toRecorded(row: unknown): RecordedEvent {
     !Number.isSafeInteger(fields.at) ||
     typeof fields.type !== "string"
   ) {
-    throw new Error("Malformed event row");
+    throw new MalformedEventLogError();
   }
   return { ...(fields as unknown as MatchEvent), sequence: sequence as number };
 }

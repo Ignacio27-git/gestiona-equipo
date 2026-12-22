@@ -3,12 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const client = vi.hoisted(() => ({ registerServiceWorker: vi.fn() }));
 vi.mock("@/app/_pwa/sw-client", () => client);
-vi.mock("next/navigation", () => ({ usePathname: () => "/equipos" }));
+const nav = vi.hoisted(() => ({ pathname: "/equipos" }));
+vi.mock("next/navigation", () => ({ usePathname: () => nav.pathname }));
 
 import { PwaRegistrar } from "@/app/_pwa/PwaRegistrar";
 
 beforeEach(() => {
   client.registerServiceWorker.mockReset().mockResolvedValue(undefined);
+  nav.pathname = "/equipos";
   sessionStorage.clear();
 });
 
@@ -25,6 +27,21 @@ describe("PwaRegistrar", () => {
 
   it("registers the worker in production", () => {
     vi.stubEnv("NODE_ENV", "production");
+    render(<PwaRegistrar />);
+    expect(client.registerServiceWorker).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not register on the public family pages, even in production", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    nav.pathname = "/familias/abc";
+    const { container } = render(<PwaRegistrar />);
+    expect(client.registerServiceWorker).not.toHaveBeenCalled();
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("does not treat a path that only starts with familias as a family page", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    nav.pathname = "/familiasx";
     render(<PwaRegistrar />);
     expect(client.registerServiceWorker).toHaveBeenCalledTimes(1);
   });

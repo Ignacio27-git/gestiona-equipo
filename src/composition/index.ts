@@ -80,7 +80,17 @@ export {
   restoreMatchOf,
   saveMatchAs,
   takeOverRecordingAs,
+  teamSeasonStatsFor,
 } from "./match";
+export {
+  createFamilyLinkAs,
+  deactivateFamilyLinkAs,
+  familyCalendarFor,
+  familyLinkStatusFor,
+  regenerateFamilyLinkAs,
+} from "./family";
+export type { FamilyCalendarView } from "@/application/family/family-calendar";
+export type { FamilyLinkFailure, FamilyLinkResult, FamilyLinkStatus, IssuedFamilyLink } from "@/application/family/ports";
 export type { LiveMatchData } from "@/application/match/live-match";
 export type { LiveFailure, LiveResult } from "@/application/match/live-ports";
 export type { PushBatchResult } from "@/application/match/push-events";
@@ -88,5 +98,6 @@ export type { ClaimResponse } from "@/application/match/recording-claim";
 export type { MinutesReport, MinutesReportResult } from "@/application/match/minutes-report";
 export type { CalendarView } from "@/application/match/list-calendar";
 export type { MatchView } from "@/application/match/get-match";
+export type { TeamSeasonStatsView } from "@/application/stats/team-season-stats";
 export type { Squad, NumberClash, SavedPlayer } from "@/application/team/squad";
 export type { TeamDetails, TeamFailure, TeamResult } from "@/application/team/ports";

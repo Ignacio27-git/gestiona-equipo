@@ -1,5 +1,5 @@
 import { pageCacheKey } from "@/application/pwa/page-cache-key";
-import { isUnder } from "@/application/pwa/paths";
+import { isFamilyLinkPage, isUnder } from "@/application/pwa/paths";
 
 /** Plain facts about a request: no DOM, no `Request` object, no clock. Header names are lowercase. */
 export interface RequestFacts {
@@ -49,6 +49,7 @@ export function classifyRequest(request: RequestFacts): Route {
   }
 
   if (request.mode !== "navigate") return PASSTHROUGH;
+  if (isFamilyLinkPage(pathname)) return PASSTHROUGH;
   if (isUnder(pathname, "/equipos")) {
     const key = pageCacheKey(request.url);
     return key === null ? PASSTHROUGH : { kind: "page", key };

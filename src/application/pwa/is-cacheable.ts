@@ -1,5 +1,5 @@
 import { pageCacheKey } from "@/application/pwa/page-cache-key";
-import { isUnder } from "@/application/pwa/paths";
+import { isFamilyLinkPage, isUnder } from "@/application/pwa/paths";
 
 /** Plain facts about a response and the request that produced it (no `Response` objects, D-04 style). */
 export interface ResponseFacts {
@@ -23,5 +23,6 @@ export function isCacheable(facts: ResponseFacts): boolean {
   if (pageCacheKey(facts.url) === null) return false;
   const parsed = new URL(facts.url);
   if (isUnder(parsed.pathname, "/entrar") || isUnder(parsed.pathname, "/admin")) return false;
+  if (isUnder(parsed.pathname, "/familias") || isFamilyLinkPage(parsed.pathname)) return false;
   return !parsed.searchParams.has("aviso") && !parsed.searchParams.has("error");
 }

@@ -20,6 +20,7 @@ import { loadLiveMatch, recordLiveEvent } from "@/application/match/live-match";
 import type { MatchDeps } from "@/application/match/ports";
 import { restoreMatch } from "@/application/match/restore-match";
 import { saveMatch } from "@/application/match/save-match";
+import { getTeamSeasonStats } from "@/application/stats/team-season-stats";
 import { ok } from "@/domain/shared/result";
 import { createMatchEventStore } from "@/infrastructure/supabase/match-event-store";
 import { createMatchGuestStore } from "@/infrastructure/supabase/match-guest-store";
@@ -109,6 +110,15 @@ export async function liveMatchFor(input: Parameters<typeof loadLiveMatch>[2]) {
 export async function matchReportFor(input: Parameters<typeof getMatchReport>[2]) {
   const { viewer, deps } = await liveRequest();
   return getMatchReport(deps, viewer, input);
+}
+
+/**
+ * The season table of one team: every finished match projected from its events under the caller's session (RLS
+ * decides what is visible; no secret key). The clock is the system clock, which only matters for a match in play.
+ */
+export async function teamSeasonStatsFor(input: Parameters<typeof getTeamSeasonStats>[2]) {
+  const { viewer, deps } = await liveRequest();
+  return getTeamSeasonStats(deps, viewer, input);
 }
 
 /** Appends one event of a live match and returns the fresh log; `fence` is the device's claim token, when it has one. */

@@ -1,6 +1,6 @@
 -- S-TA-2, S-TA-12, TA-5: anon has no access, and the RLS helpers are hardened.
 begin;
-select plan(20);
+select plan(22);
 
 -- Fixtures (run as the migration owner, which bypasses RLS).
 -- coachA: member of T1. coachB: member of T2. adminX: admin only. adminC: admin and member of T1.
@@ -76,6 +76,17 @@ select is(
 select is(
   (select has_schema_privilege('authenticated', 'app_rls', 'usage')),
   true, 'authenticated has usage on app_rls');
+
+-- family-link (S-FL-12): anon holds no table privilege anywhere in public, and family_calendar is the single
+-- deliberate public function it can execute.
+select is(
+  (select count(*)::int from information_schema.role_table_grants
+    where table_schema = 'public' and grantee in ('anon', 'PUBLIC')),
+  0, 'anon and PUBLIC hold no table grants in public (team_family_links included)');
+select is(
+  (select array(select p.proname::text from pg_proc p
+    where p.pronamespace = 'public'::regnamespace and has_function_privilege('anon', p.oid, 'execute') order by 1)),
+  array['family_calendar'], 'family_calendar is the only public function anon can execute');
 
 select * from finish();
 rollback;

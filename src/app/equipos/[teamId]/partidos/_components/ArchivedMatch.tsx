@@ -1,6 +1,6 @@
 import { ActionButton } from "@/app/_components/action-button/ActionButton";
 import { restoreMatchAction } from "@/app/equipos/[teamId]/partidos/actions";
-import { kickoffLabel } from "@/app/equipos/[teamId]/partidos/_lib/kickoff-label";
+import { kickoffLabel } from "@/app/_lib/kickoff-label";
 import { formatLabel } from "@/application/access/format-options";
 import type { Match } from "@/domain/match";
 
