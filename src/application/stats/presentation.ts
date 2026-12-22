@@ -38,7 +38,7 @@ const CODE_BY_COLUMN: Readonly<Record<StatsSortColumn, string>> = {
 };
 
 /** What a first tap does: the name runs A to Z, a number runs from most to least. */
-function firstTapDirection(column: StatsSortColumn): SortDirection {
+export function firstTapDirection(column: StatsSortColumn): SortDirection {
   return column === "name" ? "asc" : "desc";
 }
 
