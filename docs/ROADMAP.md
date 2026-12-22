@@ -1390,6 +1390,49 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - Especificaciones principales actualizadas al archivar (Engram): `sdd/specs/rfaf-import-diagnostics` (nueva), `sdd/specs/rfaf-team-onboarding` (RTO-8 modificado; S-RTO-19b y S-RTO-19c añadidos) y `sdd/specs/rfaf-team-import` (RI-10 modificado; S2 sustituido y S4 añadido). Las correcciones pedidas al archivar quedan aplicadas (RID-5 con `locationHost`, RID-6 con el título conservado y `[team]`).
 - Cambio SDD `rfaf-production-diagnostics` archivado el 2026-12-22 (Engram: `sdd/rfaf-production-diagnostics/archive-report`). Paso marcado como hecho. Documentos actualizados en este cierre: `docs/ROADMAP.md`.
 
+## [ ] 3.5 · Repetir la petición cuando la RFAF responde vacío
+
+**Rama:** `feature-3-rfaf-importer-closeout-2`
+
+**Objetivo.** Arreglar, si la hipótesis es cierta, el fallo de producción hallado en el 3.4: la
+RFAF responde HTTP 200 con el cuerpo vacío y una cookie de sesión. El cliente repite esa misma
+petición una sola vez, ya con la cookie, a ritmo normal y dentro del tope de peticiones (D-54).
+La hipótesis (la primera petición solo calienta la sesión) no está probada; si es falsa, la traza
+del 3.4 mostrará dos respuestas vacías seguidas.
+
+**Cambio SDD.** `rfaf-session-retry`
+
+**Entregables.**
+- El cliente de la RFAF repite una vez por llamada a `get()` una respuesta 200 vacía (0 bytes) que trae `Set-Cookie`, a la misma URL final y con la cookie en la petición. Pasa por el mismo camino que el resto: 3 s de separación, tope de 15 peticiones y recuento incluidos.
+- 403, 429, captcha, 5xx y errores de red siguen sin reintentarse nunca; una respuesta no vacía o sin cookie tampoco se repite.
+- El evento `hop` de la repetición lleva `repeat: true` (solo ahí; el campo no existe en el resto) y la línea `rfaf-import` cuenta la repetición en `requests`.
+- Decisión D-54 y enmienda de D-06 en `docs/DECISIONS.md`; `docs/ARCHITECTURE.md` actualizado.
+
+**Depende de.** 3.4.
+
+**Revisar.**
+- Desplegar la rama, ejecutar la importación en producción (Vercel) y leer la línea `rfaf-import` en los Runtime Logs **dentro de la hora siguiente** (el plan Hobby solo los conserva una hora).
+- Comprobar que la importación funciona, o que la línea muestra dos saltos vacíos y el segundo lleva `repeat: true` (evidencia para la siguiente decisión).
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new rfaf-session-retry
+Paso 3.5 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md,
+D-06 y D-53 de docs/DECISIONS.md y las Notas del paso 3.4 (hallazgo de producción).
+Objetivo: cuando la RFAF responde HTTP 200 con el cuerpo vacío y una cookie de sesión, el
+cliente repite esa petición una sola vez por llamada a `get()`, a la URL final, con la cookie,
+por el mismo camino de separación y tope. 403, 429, captcha, 5xx y errores de red nunca se
+reintentan. El salto de la repetición lleva `repeat: true` en la traza.
+Entregables: cambio en el cliente y en la traza de `src/infrastructure/rfaf`, pruebas, D-54 y
+enmienda de D-06 en docs/DECISIONS.md, y docs/ARCHITECTURE.md. Dominio y aplicación no cambian.
+Rama: `feature-3-rfaf-importer-closeout-2`.
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+
 ---
 
 # Fase 4 — Sin conexión y PWA
@@ -1803,3 +1846,4 @@ completa, incluidos Revisar y Prompt de arranque.
 | 2026-12-22 | 3.4 | El registro nativo de intentos del paso se reinicia tras el aplicado: el aplicado pasó en verde con 1343 líneas cambiadas, por encima del tope de 1000 líneas. | Superar el tope de líneas cambiadas del intento nativo; el usuario aprobó el reinicio del registro. |
 | 2026-12-22 | Fase 3 | Segunda rama de cierre de la Fase 3, `feature-3-rfaf-importer-closeout-2`, creada desde `main` tras el PR #13, con un PR de cierre adicional para cerrar el paso 3.4. Esa rama llevará también más adelante el paso del arreglo del fallo de producción. Es una excepción a la regla de un PR `-closeout` como mucho. | La rama anterior ya se fusionó con el PR #13, así que el cierre del 3.4 necesita una rama nueva desde `main`. Aprobado por el usuario. |
 | 2026-12-22 | 3.4 | Vercel ejecutó la función en la región `cdg1` (París), aunque `vercel.json` declara `fra1` (Fráncfort). Sigue siendo la UE y no se cambia nada en este paso; pendiente de comprobar. | Observado en la línea de producción del 2026-12-22; la regla 11 exige alojamiento en la UE y sigue cumpliéndose. |
+| 2026-12-22 | 3.5 | Paso nuevo en una fase ya cerrada: el 3.5 «Repetir la petición cuando la RFAF responde vacío» se añade a la Fase 3 y viaja en el segundo PR `-closeout` (`feature-3-rfaf-importer-closeout-2`). | El hallazgo de producción del 3.4 (200 vacío con cookie) pide una excepción acotada a la regla de no reintentar (D-54); el PR de cierre ya está aprobado como excepción a la regla de un PR `-closeout`. |
