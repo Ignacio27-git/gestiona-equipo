@@ -21,7 +21,8 @@ export interface RfafTeamImporter extends TeamImporter {
 
 /**
  * RFAF adapter of the TeamImporter port (D-04, D-06, D-28). One import = the team page, then the
- * calendar page, through the guarded client (one host, 3 s apart, at most 15 requests, no retry).
+ * calendar page, through the guarded client (one host, 3 s apart, at most 15 requests, no retry except
+ * one session repeat of an empty 200 with a cookie, D-54).
  */
 export function createRfafTeamImporter(deps: RfafTeamImporterDeps): RfafTeamImporter {
   let latest: ReturnType<typeof createRfafClient> | null = null;

@@ -22,7 +22,8 @@ export const SEED_PAGES: readonly SeedPage[] = [
 
 /**
  * Fetches the seed pages in order through the guarded client (contact, honest UA, 3 s spacing,
- * request cap, single host, no retry). The session cookie, if any, comes from the first response.
+ * request cap, single host, no retry except one session repeat of an empty 200 with a cookie, D-54).
+ * The session cookie, if any, comes from the first response.
  */
 export async function captureSeedPages(
   deps: Omit<RfafClientDeps, "onResponse">,

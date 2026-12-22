@@ -63,6 +63,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 | D-51 | Enlace secreto de familias: token con hash, campos visibles y no indexación (paso 5.1) | Tomada | 2026-12-21 (enmendada 2026-12-22) |
 | D-52 | Estadísticas de la temporada (paso 5.2) | Tomada | 2026-12-22 |
 | D-53 | Traza de diagnóstico de la importación en los registros del servidor (paso 3.4) | Tomada | 2026-12-22 |
+| D-54 | Repetir una vez la petición cuando la RFAF responde vacío con cookie (paso 3.5) | Tomada | 2026-12-22 |
 
 ---
 
@@ -120,6 +121,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 - **Consecuencias.** El importador puede romperse si cambia la web de la RFAF; se prueba con fixtures guardados y nunca bloquea el resto de la app.
 - **Modificada por D-28 (2026-12-09).** Ya no se navega delegación → competición → grupo → equipo: el administrador importa cada equipo a partir de las URLs de la RFAF.
 - **Ampliación (2026-12-22, paso 3.4, D-53).** Cada importación escribe en los registros del servidor una sola línea de diagnóstico, estructural y sin nombres, para poder diagnosticar un fallo en producción. Las mitigaciones de arriba no cambian: sigue habiendo una petición a la vez, a ritmo bajo y con un User-Agent honesto.
+- **Enmienda (2026-12-22, paso 3.5, D-54).** «Sin reintentos» tiene una única excepción: una respuesta HTTP 200 con el cuerpo vacío y una cookie de sesión se pide otra vez, una sola vez por llamada al cliente, a la misma URL y con la cookie. Pasa por el mismo camino de separación y tope de peticiones. 403, 429, captcha, 5xx y errores de red siguen sin reintentarse nunca.
 
 ### D-07 · Acceso de las familias con enlace secreto
 
@@ -750,6 +752,17 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
   - **Reversión.** Revertir los commits del paso o, sin tocar código, pasar un `log` que no haga nada.
 - **Alternativas descartadas.** Registrar el cuerpo de la página o sus fragmentos (datos de menores y texto de terceros); mostrar el detalle en la interfaz del administrador (D-45: los detalles son inalcanzables desde la UI); un interruptor de entorno para activar la traza (no hay forma segura de alcanzarlo en producción y el formato debe ser el mismo en desarrollo); un servicio de registro externo (más proveedores con datos de menores); escribir desde el adaptador (rompe D-04).
 - **Consecuencias.** Tras desplegar, el administrador reproduce el fallo en producción y lee los Runtime Logs de Vercel en la hora siguiente: la línea identifica la secuencia de peticiones, sus estados y el analizador que falla. Cada importación correcta añade una línea `info` con el recuento. No hay migración ni cambios de interfaz. El arreglo del fallo real será otro cambio.
+
+### D-54 · Repetir una vez la petición cuando la RFAF responde vacío con cookie (paso 3.5)
+
+- **Contexto.** La traza de D-53 mostró en producción (región `cdg1`) que la primera petición a la página del equipo devuelve HTTP 200 con 0 bytes y `Set-Cookie`, sin redirección; en local, el mismo cliente recibe 302 a `/pnfg/NLogin`, otro 302 de vuelta y después la página. La causa no está confirmada: la hipótesis sin probar es que esa primera petición solo calienta la sesión (cambio `rfaf-session-retry`).
+- **Decisión.** Enmienda D-06 en un único punto. Cuando una respuesta tiene estado exactamente 200, un cuerpo de 0 bytes y al menos un `Set-Cookie` en esa misma respuesta, el cliente repite la petición **una sola vez por llamada a `get()`**, a la URL final (tras las redirecciones ya seguidas) y con la cookie recién guardada.
+  - **Mismo camino.** La repetición pasa por la misma petición que las demás: de una en una, 3 s de separación, tope de 15 peticiones y recuento (`requests`) incluidos. La que sería la 16.ª termina como `limit-exceeded`.
+  - **Lo que no cambia.** 403, 429, captcha, 5xx y errores de red siguen abortando sin reintentar; un 200 no vacío, un 204 o un vacío sin cookie propia no se repiten. Si la repetición también viene vacía no hay tercera petición y el adaptador informa del `unexpected-page` de siempre. La respuesta vacía no se entrega a `onResponse`.
+  - **Traza.** El `hop` de la repetición lleva `repeat: true`; en el resto de saltos el campo no existe. Es la única incorporación a la lista cerrada de D-53.
+  - **Reversión.** Revertir el commit del cliente; el campo de la traza es opcional.
+- **Alternativas descartadas.** Cambiar la región de Vercel; un proxy o IP distinta; cabeceras de navegador (D-06 exige un User-Agent honesto); reintentos genéricos o con espera creciente (más tráfico hacia la RFAF y contrarios a D-06).
+- **Consecuencias.** Hasta una petición más por página (4 por importación en el mejor caso con repetición, dentro del tope de 15). Sin migración ni cambios de interfaz. Si la hipótesis es falsa, la línea `rfaf-import` mostrará dos saltos vacíos, el segundo con `repeat: true`, y se decidirá otro arreglo.
 
 ---
 

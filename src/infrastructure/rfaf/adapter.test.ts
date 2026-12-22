@@ -303,3 +303,31 @@ describe("RID-2 parser failure trace events", () => {
     expect((await failureOf(bad.importer.importTeam(SOURCE))).reason).toBe("unexpected-page");
   });
 });
+
+describe("the session repeat of an empty 200 with a cookie (D-54), seen from the importer", () => {
+  const emptyWithCookie = () =>
+    new Response(new Uint8Array(0), { status: 200, headers: { "Set-Cookie": "SID=abc; Path=/" } });
+
+  test("an empty first answer for the team page is requested again, then the calendar follows", async () => {
+    let teamAnswers = 0;
+    const { importer, urls, sleeps } = setup((url) => {
+      if (url.pathname.endsWith("NFG_VisEquipos")) {
+        teamAnswers += 1;
+        return teamAnswers === 1 ? emptyWithCookie() : new Response(fixtureBytes("team.html"));
+      }
+      return new Response(fixtureBytes("calendar.html"));
+    });
+    const { squad } = await importer.importTeam(SOURCE);
+    expect(squad.players).toHaveLength(11);
+    expect(urls).toEqual([TEAM_URL, TEAM_URL, CALENDAR_URL]);
+    expect(sleeps).toEqual([3000, 3000]);
+    expect(importer.requestCount()).toBe(3);
+  });
+
+  test("two empty answers in a row end as unexpected-page after exactly two requests", async () => {
+    const { importer, urls } = setup(() => emptyWithCookie());
+    expect((await failureOf(importer.importTeam(SOURCE))).reason).toBe("unexpected-page");
+    expect(urls).toEqual([TEAM_URL, TEAM_URL]);
+    expect(importer.requestCount()).toBe(2);
+  });
+});

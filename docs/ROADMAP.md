@@ -1340,7 +1340,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - Documentos actualizados: `docs/ROADMAP.md` (esta nota, el prompt del 3.3 y el registro de desviaciones), `docs/DECISIONS.md` (D-47 nueva, D-28 y D-46 enmendadas, índice), `docs/ARCHITECTURE.md` y `docs/DESIGN-ROADMAP.md`.
 - Cierre (2026-12-18): cambio SDD `rfaf-refresh` archivado (Engram: `sdd/rfaf-refresh/archive-report`), con 39 de 39 tareas y sin forzar el estado nativo. Veredicto de verificación: PASS WITH WARNINGS, sin críticos, 19 de 19 requisitos y 67 de 67 escenarios. Especificaciones principales: `sdd/specs/rfaf-refresh` (nueva) y `sdd/specs/rfaf-team-import` (creada ahora, porque el 3.2 no la había escrito). Avisos aceptados como notas: la concurrencia real del aplicado solo se cubre en parte (`FOR UPDATE` comprobado en el código de la función y una segunda ejecución en serie, sin dos confirmaciones simultáneas) y falta la tabla de evidencias TDD por tarea en el progreso del aplicado. La pasada visual que el informe de archivo daba por pendiente se hizo después (ver la nota de la revisión visual). Quedan pendientes del cierre de la Fase 3 las comprobaciones de «Revisar», `RFAF_CONTACT` en Vercel y la migración `20261219090000_rfaf_refresh.sql` en la base remota.
 
-## [ ] 3.4 · Diagnóstico de la importación en producción
+## [x] 3.4 · Diagnóstico de la importación en producción
 
 **Objetivo.** Saber por qué falla en producción la importación desde la RFAF (hallazgo de las
 pruebas manuales del 2026-12-22). Este paso solo **diagnostica**: añade una traza estructural y
@@ -1380,10 +1380,61 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 ```
 
 **Notas:**
-- 2026-12-22 · Implementado en `feature-3-rfaf-importer-closeout` (cambio SDD `rfaf-production-diagnostics`, dentro del PR `-closeout` de la Fase 3, con cinco unidades de trabajo; el paso sigue sin marcar hasta archivar). Construido: ayudantes de saneado y tipos de evento (`src/infrastructure/rfaf/trace.ts`), eventos `hop` y `transport` en el cliente, eventos `parse` en el adaptador (con el tipo `RfafTraceEvent` como única exportación nueva de `index.ts`) y búfer por importación con el sumidero `log` en `src/composition/rfaf.ts`. Ver D-53.
+- 2026-12-22 · Implementado en `feature-3-rfaf-importer-closeout` (cambio SDD `rfaf-production-diagnostics`, dentro del PR `-closeout` de la Fase 3, con cinco unidades de trabajo; el paso se marcó al archivar, ver abajo). Construido: ayudantes de saneado y tipos de evento (`src/infrastructure/rfaf/trace.ts`), eventos `hop` y `transport` en el cliente, eventos `parse` en el adaptador (con el tipo `RfafTraceEvent` como única exportación nueva de `index.ts`) y búfer por importación con el sumidero `log` en `src/composition/rfaf.ts`. Ver D-53.
 - Decisiones del usuario tras el diseño: el título de la página se conserva en los eventos `parse` (espacios colapsados, 80 caracteres como máximo y los nombres de equipo conocidos sustituidos por `[team]`); una redirección fuera de `www.rfaf.es` registra solo el nombre del host (`locationHost`), no su ruta.
 - Correcciones que hay que aplicar a la especificación al archivar: RID-5 (el destino de una redirección a otro host es `locationHost`, no el marcador `external`) y RID-6 (el título se conserva en los eventos `parse` y se redacta con `[team]`, en lugar de omitirse). Los eventos `hop` y `transport` llevan además su índice `hop` (0 en la primera petición de la importación).
 - Revisar (a mano, tras desplegar): ver «Revisar». Nada en `rfaf.es` se prueba desde las pruebas automáticas.
+- Verificación (2026-12-22): veredicto PASS WITH WARNINGS, 0 críticos y 0 bloqueantes; 13 de 13 requisitos y 58 de 58 escenarios. `pnpm lint` sin errores (dos avisos previos en `tests/integration/rfaf-refresh.test.ts`), `pnpm typecheck` correcto y `pnpm test` en verde (354 archivos, 4842 pruebas); pruebas de integración del importador 6 de 6 con Docker. Avisos aceptados: el título de la plantilla no se redacta en la fase de plantilla, porque el nombre del equipo aún no se conoce (residuo en D-53); la excepción de tamaño (1343 líneas) está en el registro de desviaciones.
+- Comprobación manual de «Revisar» (RID-7 S7), hecha el 2026-12-22 a las 20:00 (UTC): en los Runtime Logs de Vercel se leyó la línea `rfaf-import` de un fallo de producción, desplegado desde `main` tras el PR #13. No contenía nombres, cookies ni valores de consulta.
+- Hallazgo de producción (2026-12-22): desde Vercel, la primera petición a la página del equipo devuelve HTTP 200 con el cuerpo vacío, sin `content-type`, con cookie de sesión y sin redirección; el analizador de la plantilla falla con todos los marcadores a cero y sin título. En local, el mismo cliente recibe 302 a `/pnfg/NLogin`, luego 302 de vuelta y después la página. La función se ejecutó en la región `cdg1`, aunque `vercel.json` declara `fra1`. La causa no está confirmada: la hipótesis sin probar es un trato distinto a las IP de centros de datos, o un calentamiento de sesión que una segunda petición con la cookie superaría. El arreglo requiere una decisión sobre D-06 y se plantea en otro paso.
+- Especificaciones principales actualizadas al archivar (Engram): `sdd/specs/rfaf-import-diagnostics` (nueva), `sdd/specs/rfaf-team-onboarding` (RTO-8 modificado; S-RTO-19b y S-RTO-19c añadidos) y `sdd/specs/rfaf-team-import` (RI-10 modificado; S2 sustituido y S4 añadido). Las correcciones pedidas al archivar quedan aplicadas (RID-5 con `locationHost`, RID-6 con el título conservado y `[team]`).
+- Cambio SDD `rfaf-production-diagnostics` archivado el 2026-12-22 (Engram: `sdd/rfaf-production-diagnostics/archive-report`). Paso marcado como hecho. Documentos actualizados en este cierre: `docs/ROADMAP.md`.
+
+## [ ] 3.5 · Repetir la petición cuando la RFAF responde vacío
+
+**Rama:** `feature-3-rfaf-importer-closeout-2`
+
+**Objetivo.** Arreglar, si la hipótesis es cierta, el fallo de producción hallado en el 3.4: la
+RFAF responde HTTP 200 con el cuerpo vacío y una cookie de sesión. El cliente repite esa misma
+petición una sola vez, ya con la cookie, a ritmo normal y dentro del tope de peticiones (D-54).
+La hipótesis (la primera petición solo calienta la sesión) no está probada; si es falsa, la traza
+del 3.4 mostrará dos respuestas vacías seguidas.
+
+**Cambio SDD.** `rfaf-session-retry`
+
+**Entregables.**
+- El cliente de la RFAF repite una vez por llamada a `get()` una respuesta 200 vacía (0 bytes) que trae `Set-Cookie`, a la misma URL final y con la cookie en la petición. Pasa por el mismo camino que el resto: 3 s de separación, tope de 15 peticiones y recuento incluidos.
+- 403, 429, captcha, 5xx y errores de red siguen sin reintentarse nunca; una respuesta no vacía o sin cookie tampoco se repite.
+- El evento `hop` de la repetición lleva `repeat: true` (solo ahí; el campo no existe en el resto) y la línea `rfaf-import` cuenta la repetición en `requests`.
+- Decisión D-54 y enmienda de D-06 en `docs/DECISIONS.md`; `docs/ARCHITECTURE.md` actualizado.
+
+**Depende de.** 3.4.
+
+**Revisar.**
+- Desplegar la rama, ejecutar la importación en producción (Vercel) y leer la línea `rfaf-import` en los Runtime Logs **dentro de la hora siguiente** (el plan Hobby solo los conserva una hora).
+- Comprobar que la importación funciona, o que la línea muestra dos saltos vacíos y el segundo lleva `repeat: true` (evidencia para la siguiente decisión).
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new rfaf-session-retry
+Paso 3.5 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md,
+D-06 y D-53 de docs/DECISIONS.md y las Notas del paso 3.4 (hallazgo de producción).
+Objetivo: cuando la RFAF responde HTTP 200 con el cuerpo vacío y una cookie de sesión, el
+cliente repite esa petición una sola vez por llamada a `get()`, a la URL final, con la cookie,
+por el mismo camino de separación y tope. 403, 429, captcha, 5xx y errores de red nunca se
+reintentan. El salto de la repetición lleva `repeat: true` en la traza.
+Entregables: cambio en el cliente y en la traza de `src/infrastructure/rfaf`, pruebas, D-54 y
+enmienda de D-06 en docs/DECISIONS.md, y docs/ARCHITECTURE.md. Dominio y aplicación no cambian.
+Rama: `feature-3-rfaf-importer-closeout-2`.
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+- 2026-12-22 · Implementado en `feature-3-rfaf-importer-closeout-2` (cambio SDD `rfaf-session-retry`, cinco unidades de trabajo, un commit cada una). Construido: la repetición única en `run()` de `src/infrastructure/rfaf/client.ts`, el campo opcional `repeat?: true` del evento `hop` en `trace.ts` y pruebas del cliente, del adaptador y de la línea `rfaf-import`. Ver D-54. El paso sigue sin marcar hasta comprobar en producción.
+- Comprobaciones: `pnpm lint` sin errores (dos avisos previos en `tests/integration/rfaf-refresh.test.ts`), `pnpm typecheck` correcto y `pnpm test` en verde (354 archivos, 4874 pruebas). Nada en `rfaf.es` se prueba desde las pruebas automáticas.
+- Revisar (a mano, tras desplegar): ver «Revisar». La hipótesis de que la primera petición solo calienta la sesión sigue sin probarse.
 
 ---
 
@@ -1795,3 +1846,7 @@ completa, incluidos Revisar y Prompt de arranque.
 | 2026-12-22 | 3.4 | Paso nuevo en una fase ya cerrada: el 3.4 «Diagnóstico de la importación en producción» se añade a la Fase 3 y viaja en su PR `-closeout` (`feature-3-rfaf-importer-closeout`). | Las pruebas manuales del 2026-12-22 encontraron que la importación falla en producción y no hay forma de ver por qué; hace falta un diagnóstico antes de arreglarlo (D-53). |
 | 2026-12-22 | 3.4 | El cambio supera el umbral de 400 líneas y el presupuesto de 800 (unas 1250 líneas añadidas, unas 900 de pruebas, frente a la previsión de 450 a 600) y se entrega como un único PR `-closeout` con un commit por unidad de trabajo. | Excepción de tamaño (`size:exception`) autorizada de antemano por «Cómo trabajamos»; el código de producción son unas 330 líneas y el resto son pruebas y documentación. |
 | 2026-12-22 | 3.4 | Respecto al diseño, los eventos `hop` y `transport` llevan su índice `hop` y se añade una prueba de arquitectura (`rfaf-trace-boundaries.test.ts`). La especificación se corrige al archivar (RID-5 y RID-6, ver las Notas del paso). | La especificación pedía índices de petición y el diseño no los incluía; la prueba de arquitectura fija que el adaptador no escriba en la consola y que la traza no llegue al dominio ni a la aplicación. |
+| 2026-12-22 | 3.4 | El registro nativo de intentos del paso se reinicia tras el aplicado: el aplicado pasó en verde con 1343 líneas cambiadas, por encima del tope de 1000 líneas. | Superar el tope de líneas cambiadas del intento nativo; el usuario aprobó el reinicio del registro. |
+| 2026-12-22 | Fase 3 | Segunda rama de cierre de la Fase 3, `feature-3-rfaf-importer-closeout-2`, creada desde `main` tras el PR #13, con un PR de cierre adicional para cerrar el paso 3.4. Esa rama llevará también más adelante el paso del arreglo del fallo de producción. Es una excepción a la regla de un PR `-closeout` como mucho. | La rama anterior ya se fusionó con el PR #13, así que el cierre del 3.4 necesita una rama nueva desde `main`. Aprobado por el usuario. |
+| 2026-12-22 | 3.4 | Vercel ejecutó la función en la región `cdg1` (París), aunque `vercel.json` declara `fra1` (Fráncfort). Sigue siendo la UE y no se cambia nada en este paso; pendiente de comprobar. | Observado en la línea de producción del 2026-12-22; la regla 11 exige alojamiento en la UE y sigue cumpliéndose. |
+| 2026-12-22 | 3.5 | Paso nuevo en una fase ya cerrada: el 3.5 «Repetir la petición cuando la RFAF responde vacío» se añade a la Fase 3 y viaja en el segundo PR `-closeout` (`feature-3-rfaf-importer-closeout-2`). | El hallazgo de producción del 3.4 (200 vacío con cookie) pide una excepción acotada a la regla de no reintentar (D-54); el PR de cierre ya está aprobado como excepción a la regla de un PR `-closeout`. |
