@@ -479,3 +479,286 @@ describe("RID-1 trace events from every response", () => {
     expect(seen).toEqual([200]);
   });
 });
+
+describe("RP-6 one session repeat of an empty 200 (D-54)", () => {
+  /** A 200 with 0 bytes that issues a session cookie: the shape production answered with (step 3.4). */
+  const emptyWithCookie = (cookie = "SID=abc; Path=/") =>
+    new Response(new Uint8Array(0), { status: 200, headers: { "Set-Cookie": cookie } });
+  const page = (body = "<html>page</html>") => latin9Response(body);
+  const redirect = (location: string) => new Response(null, { status: 302, headers: { Location: location } });
+  const cookieOf = (call: { init: RequestInit } | undefined) =>
+    (call?.init.headers as Record<string, string> | undefined)?.Cookie;
+
+  function traceSetup(responses: Array<Response | Error | (() => Promise<Response>)> = []) {
+    const base = setup(responses);
+    const events: RfafTraceEvent[] = [];
+    const client = createRfafClient({ ...base.deps, onTrace: (event) => events.push(event) });
+    return { ...base, client, events };
+  }
+
+  test("S5 an empty 200 with a cookie is requested again once, with the cookie, after the usual spacing", async () => {
+    const { client, calls, sleeps } = setup([emptyWithCookie(), page()]);
+    const result = await client.get(`${BASE}/team?id=1`);
+    expect(result).toEqual({ url: `${BASE}/team?id=1`, body: "<html>page</html>" });
+    expect(calls.map((call) => call.url)).toEqual([`${BASE}/team?id=1`, `${BASE}/team?id=1`]);
+    expect(cookieOf(calls[0])).toBeUndefined();
+    expect(cookieOf(calls[1])).toBe("SID=abc");
+    expect(sleeps).toEqual([3000]);
+    expect(client.requestCount()).toBe(2);
+  });
+
+  test("S6 an empty 200 without a cookie is not repeated", async () => {
+    const { client, fetchFake } = setup([new Response(new Uint8Array(0), { status: 200 })]);
+    expect((await client.get(`${BASE}/a`)).body).toBe("");
+    expect(fetchFake).toHaveBeenCalledTimes(1);
+  });
+
+  test("S7 a non-empty 200 with a cookie is not repeated", async () => {
+    const withCookie = latin9Response("<html>x</html>");
+    withCookie.headers.append("Set-Cookie", "SID=abc");
+    const { client, fetchFake } = setup([withCookie]);
+    expect((await client.get(`${BASE}/a`)).body).toBe("<html>x</html>");
+    expect(fetchFake).toHaveBeenCalledTimes(1);
+  });
+
+  test("an empty 204 with a cookie is not repeated: only a 200 is", async () => {
+    const { client, fetchFake } = setup([new Response(null, { status: 204, headers: { "Set-Cookie": "SID=abc" } })]);
+    expect((await client.get(`${BASE}/a`)).body).toBe("");
+    expect(fetchFake).toHaveBeenCalledTimes(1);
+  });
+
+  test("a body of only whitespace is not empty and is not repeated", async () => {
+    const { client, fetchFake } = setup([latin9Response(" ", { headers: { "Set-Cookie": "SID=abc" } })]);
+    expect((await client.get(`${BASE}/a`)).body).toBe(" ");
+    expect(fetchFake).toHaveBeenCalledTimes(1);
+  });
+
+  test("an empty 200 whose cookie came on an earlier response only is not repeated", async () => {
+    const first = latin9Response("<html>first</html>");
+    first.headers.append("Set-Cookie", "SID=abc");
+    const { client, fetchFake } = setup([first, new Response(new Uint8Array(0), { status: 200 })]);
+    await client.get(`${BASE}/a`);
+    expect((await client.get(`${BASE}/b`)).body).toBe("");
+    expect(fetchFake).toHaveBeenCalledTimes(2);
+  });
+
+  test("S8 a repeat that is still empty makes no third request and returns an empty body", async () => {
+    const { client, fetchFake } = setup([emptyWithCookie(), emptyWithCookie("SID=def; Path=/")]);
+    expect((await client.get(`${BASE}/a`)).body).toBe("");
+    expect(fetchFake).toHaveBeenCalledTimes(2);
+    expect(client.requestCount()).toBe(2);
+  });
+
+  test("S8 a repeat that is empty without a cookie makes no third request either", async () => {
+    const { client, fetchFake } = setup([emptyWithCookie(), new Response(new Uint8Array(0), { status: 200 })]);
+    expect((await client.get(`${BASE}/a`)).body).toBe("");
+    expect(fetchFake).toHaveBeenCalledTimes(2);
+  });
+
+  test("S15 the budget is per get(): each call repeats once", async () => {
+    const { client, calls } = setup([emptyWithCookie(), page("one"), emptyWithCookie(), page("two")]);
+    expect((await client.get(`${BASE}/a`)).body).toBe("one");
+    expect((await client.get(`${BASE}/b`)).body).toBe("two");
+    expect(calls.map((call) => call.url)).toEqual([`${BASE}/a`, `${BASE}/a`, `${BASE}/b`, `${BASE}/b`]);
+  });
+
+  test("S9 after a redirect the final URL is repeated, not the original", async () => {
+    const { client, calls } = setup([redirect("/b"), emptyWithCookie(), page()]);
+    const result = await client.get(`${BASE}/a`);
+    expect(result).toEqual({ url: `${BASE}/b`, body: "<html>page</html>" });
+    expect(calls.map((call) => call.url)).toEqual([`${BASE}/a`, `${BASE}/b`, `${BASE}/b`]);
+  });
+
+  test("S12 a redirect after the repeat is followed and the page is returned", async () => {
+    const { client, calls } = setup([emptyWithCookie(), redirect("/c"), page()]);
+    const result = await client.get(`${BASE}/a`);
+    expect(result).toEqual({ url: `${BASE}/c`, body: "<html>page</html>" });
+    expect(calls.map((call) => call.url)).toEqual([`${BASE}/a`, `${BASE}/a`, `${BASE}/c`]);
+  });
+
+  test("S12 a second empty session response in the same get() is not repeated again", async () => {
+    const { client, fetchFake } = setup([emptyWithCookie(), redirect("/c"), emptyWithCookie("SID=def")]);
+    expect((await client.get(`${BASE}/a`)).body).toBe("");
+    expect(fetchFake).toHaveBeenCalledTimes(3);
+  });
+
+  test("S10 a 403 on the repeat is blocked and nothing more is sent", async () => {
+    const { client, fetchFake } = setup([emptyWithCookie(), new Response("no", { status: 403 })]);
+    expect(await reasonOf(client.get(`${BASE}/a`))).toBe("blocked");
+    expect(await reasonOf(client.get(`${BASE}/b`))).toBe("blocked");
+    expect(fetchFake).toHaveBeenCalledTimes(2);
+  });
+
+  test("a captcha on the repeat is blocked", async () => {
+    const { client, fetchFake } = setup([emptyWithCookie(), page('<div class="g-recaptcha"></div>')]);
+    expect(await reasonOf(client.get(`${BASE}/a`))).toBe("blocked");
+    expect(fetchFake).toHaveBeenCalledTimes(2);
+  });
+
+  test("S11 a 429 on the repeat is blocked and not retried", async () => {
+    const { client, fetchFake } = setup([emptyWithCookie(), new Response("slow", { status: 429 })]);
+    expect(await reasonOf(client.get(`${BASE}/a`))).toBe("blocked");
+    expect(fetchFake).toHaveBeenCalledTimes(2);
+  });
+
+  test.each([
+    ["a 503", new Response("down", { status: 503 })],
+    ["a rejected fetch", new TypeError("fetch failed")],
+  ])("S11 %s on the repeat is unavailable with exactly two requests", async (_name, failure) => {
+    const { client, fetchFake } = setup([emptyWithCookie(), failure]);
+    expect(await reasonOf(client.get(`${BASE}/a`))).toBe("unavailable");
+    expect(fetchFake).toHaveBeenCalledTimes(2);
+  });
+
+  test("S13 onResponse sees the repeat page only, never the empty first response", async () => {
+    const seen: Array<{ path: string; status: number; length: number }> = [];
+    const { deps } = setup([emptyWithCookie(), page("<html>page</html>")]);
+    const client = createRfafClient({
+      ...deps,
+      onResponse: (response) => seen.push({ path: response.path, status: response.status, length: response.bytes.length }),
+    });
+    await client.get(`${BASE}/a`);
+    expect(seen).toEqual([{ path: "/a", status: 200, length: "<html>page</html>".length }]);
+  });
+
+  test("S14 the cookie value reaches no error, result or console output", async () => {
+    const spies = (["log", "info", "warn", "error", "debug"] as const).map((method) =>
+      vi.spyOn(console, method).mockImplementation(() => {}),
+    );
+    const ok = setup([emptyWithCookie("SID=SECRET-123; Path=/"), page()]);
+    const result = await ok.client.get(`${BASE}/a`);
+    expect(JSON.stringify(result)).not.toContain("SECRET-123");
+    const failing = setup([emptyWithCookie("SID=SECRET-123; Path=/"), new Response("down", { status: 500 })]);
+    let message = "";
+    try {
+      await failing.client.get(`${BASE}/a`);
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).not.toBe("");
+    expect(message).not.toContain("SECRET-123");
+    for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+  });
+
+  test("RP-4 S3 an empty session response as the 15th request ends as limit-exceeded without a 16th fetch", async () => {
+    const prior = Array.from({ length: 14 }, () => page("x"));
+    const { client, fetchFake } = setup([...prior, emptyWithCookie()]);
+    for (let index = 0; index < 14; index += 1) await client.get(`${BASE}/p${index}`);
+    expect(await reasonOf(client.get(`${BASE}/last`))).toBe("limit-exceeded");
+    expect(fetchFake).toHaveBeenCalledTimes(15);
+    expect(client.requestCount()).toBe(15);
+  });
+
+  test("RP-4 S4 an empty session response as the 14th request still gets its repeat as the 15th", async () => {
+    const prior = Array.from({ length: 13 }, () => page("x"));
+    const { client, fetchFake } = setup([...prior, emptyWithCookie(), page("done")]);
+    for (let index = 0; index < 13; index += 1) await client.get(`${BASE}/p${index}`);
+    expect((await client.get(`${BASE}/last`)).body).toBe("done");
+    expect(fetchFake).toHaveBeenCalledTimes(15);
+    expect(client.requestCount()).toBe(15);
+  });
+
+  test("RP-12 S2 requestCount includes a redirect hop, the empty response and the repeat", async () => {
+    const { client } = setup([redirect("/b"), emptyWithCookie(), page()]);
+    await client.get(`${BASE}/a`);
+    expect(client.requestCount()).toBe(3);
+  });
+
+  describe("trace of the repeat (RID-1, RID-3)", () => {
+    test("RID-1 S9 two hops: the empty one without a repeat key, the second with repeat: true", async () => {
+      const { client, events } = traceSetup([emptyWithCookie(), page("<html>ok</html>")]);
+      await client.get(`${BASE}/team?id=1`);
+      expect(events).toEqual([
+        {
+          kind: "hop",
+          hop: 0,
+          path: "/team?id",
+          status: 200,
+          contentType: null,
+          bytes: 0,
+          setCookie: true,
+          location: null,
+        },
+        {
+          kind: "hop",
+          hop: 1,
+          path: "/team?id",
+          status: 200,
+          contentType: null,
+          bytes: "<html>ok</html>".length,
+          setCookie: false,
+          location: null,
+          repeat: true,
+        },
+      ]);
+      expect(events[0]).not.toHaveProperty("repeat");
+    });
+
+    test("RID-1 S10 an empty repeat reports both hops, the second with repeat: true", async () => {
+      const { client, events } = traceSetup([emptyWithCookie(), emptyWithCookie("SID=def")]);
+      await client.get(`${BASE}/a`);
+      expect(events).toMatchObject([
+        { kind: "hop", hop: 0, bytes: 0, setCookie: true },
+        { kind: "hop", hop: 1, bytes: 0, setCookie: true, repeat: true },
+      ]);
+      expect(events[0]).not.toHaveProperty("repeat");
+    });
+
+    test("RID-1 S11 a 403 on the repeat is reported with repeat: true and the client still reports blocked", async () => {
+      const { client, events } = traceSetup([emptyWithCookie(), new Response("no", { status: 403 })]);
+      expect(await reasonOf(client.get(`${BASE}/a`))).toBe("blocked");
+      expect(events).toMatchObject([{ kind: "hop", hop: 0 }, { kind: "hop", hop: 1, status: 403, repeat: true }]);
+    });
+
+    test("RID-1 S12 an import without a repeat never carries a repeat key", async () => {
+      const { client, events } = traceSetup([redirect("/b"), page("<html>b</html>"), page("<html>c</html>")]);
+      await client.get(`${BASE}/a`);
+      await client.get(`${BASE}/c`);
+      expect(events).toHaveLength(3);
+      for (const event of events) expect(event).not.toHaveProperty("repeat");
+    });
+
+    test("RID-1 S13 a redirect chain with a repeat still has one hop event per response, and only the repeat is flagged", async () => {
+      const { client, events, calls } = traceSetup([redirect("/b"), emptyWithCookie(), redirect("/c"), page()]);
+      await client.get(`${BASE}/a`);
+      expect(events).toHaveLength(calls.length);
+      expect(events.map((e) => (e.kind === "hop" ? [e.hop, e.path, "repeat" in e] : e.kind))).toEqual([
+        [0, "/a", false],
+        [1, "/b", false],
+        [2, "/b", true],
+        [3, "/c", false],
+      ]);
+    });
+
+    test("RID-3 S6/S7/S8 every key is allowlisted, repeat is true and hop-only, and no cookie text appears", async () => {
+      const scenarios: Array<Array<Response | Error>> = [
+        [emptyWithCookie("sid=SECRET; Path=/"), page()],
+        [emptyWithCookie("sid=SECRET; Path=/"), emptyWithCookie("sid=SECRET2; Path=/")],
+        [emptyWithCookie("sid=SECRET; Path=/"), new Response("no", { status: 403 })],
+        [emptyWithCookie("sid=SECRET; Path=/"), new TypeError("fetch failed")],
+      ];
+      const allowed: Record<RfafTraceEvent["kind"], string[]> = {
+        hop: ["kind", "hop", "path", "status", "contentType", "bytes", "setCookie", "location", "locationHost", "repeat"],
+        transport: ["kind", "hop", "path", "error", "code"],
+        parse: ["kind", "parser", "reason", "title", "markers", "rounds", "matches"],
+      };
+      const events: RfafTraceEvent[] = [];
+      for (const responses of scenarios) {
+        const run = traceSetup(responses);
+        await run.client.get(`${BASE}/a`).catch(() => undefined);
+        events.push(...run.events);
+      }
+      expect(events.some((event) => event.kind === "hop" && event.repeat === true)).toBe(true);
+      expect(events.some((event) => event.kind === "transport")).toBe(true);
+      for (const event of events) {
+        for (const key of Object.keys(event)) expect(allowed[event.kind]).toContain(key);
+        if ("repeat" in event) {
+          expect(event.kind).toBe("hop");
+          expect(typeof (event as { repeat: unknown }).repeat).toBe("boolean");
+          expect((event as { repeat: unknown }).repeat).toBe(true);
+        }
+      }
+      expect(JSON.stringify(events)).not.toMatch(/sid|SECRET/i);
+    });
+  });
+});

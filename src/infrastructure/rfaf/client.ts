@@ -125,9 +125,15 @@ export function createRfafClient(deps: RfafClientDeps): RfafClient {
       throw fail("misconfigured", "RFAF_CONTACT is required");
     }
     let url = resolveAllowed(urlOrPath);
+    // One session repeat per get() (D-54): `repeated` is spent once taken, `pendingRepeat` marks the request it issues.
+    let repeated = false;
+    let pendingRepeat = false;
     for (;;) {
+      const isRepeat = pendingRepeat;
+      pendingRepeat = false;
       const response = await issue(url);
-      jar.capture(response.headers.getSetCookie());
+      const setCookie = response.headers.getSetCookie();
+      jar.capture(setCookie);
       const success = response.status >= 200 && response.status < 300;
       const bytes = success ? new Uint8Array(await response.arrayBuffer()) : null;
       const redirecting = REDIRECT_STATUSES.has(response.status);
@@ -139,8 +145,9 @@ export function createRfafClient(deps: RfafClientDeps): RfafClient {
         status: response.status,
         contentType: mediaType(response.headers.get("content-type")),
         bytes: bytes === null ? null : bytes.length,
-        setCookie: response.headers.getSetCookie().length > 0,
+        setCookie: setCookie.length > 0,
         ...(redirecting ? describeRedirect(response.headers.get("location"), url) : { location: null }),
+        ...(isRepeat ? { repeat: true as const } : {}),
       }));
       if (redirecting) {
         const location = response.headers.get("location");
@@ -153,6 +160,13 @@ export function createRfafClient(deps: RfafClientDeps): RfafClient {
       }
       if (bytes === null) {
         throw fail("unavailable", `RFAF answered HTTP ${response.status}`);
+      }
+      // An empty 200 that issued a session cookie is asked for again, once, at the same final URL and with that
+      // cookie. It goes through issue() like any request, so spacing and the cap apply, and it is never captured.
+      if (response.status === 200 && bytes.length === 0 && setCookie.length > 0 && !repeated) {
+        repeated = true;
+        pendingRepeat = true;
+        continue;
       }
       deps.onResponse?.({
         path: url.pathname + url.search,

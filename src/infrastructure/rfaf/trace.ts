@@ -10,6 +10,7 @@ import { cleanText, normalizeName } from "./text";
 // fixed vocabulary and a short redacted title. Never a body, a header value, a cookie, a query value,
 // a name or any text of the page beyond the title. The adapter stays sink-agnostic: it only calls the
 // `onTrace` it is given; the composition decides where (and whether) the events are written.
+// Step 3.5 (D-54) adds one boolean to the allowlist: `repeat: true` on the hop of the single session repeat.
 
 /** Structure of a page as numbers and booleans, so a failed parse can be explained without its text. */
 export interface PageMarkers {
@@ -37,6 +38,8 @@ export type RfafTraceEvent =
       location: string | null;
       /** Hostname only, when a redirect leaves the RFAF host. */
       locationHost?: string;
+      /** Only on the one request repeated after an empty 200 with a session cookie (D-54); absent everywhere else. */
+      repeat?: true;
     }
   | { kind: "transport"; hop: number; path: string; error: string; code: string | null }
   | {
