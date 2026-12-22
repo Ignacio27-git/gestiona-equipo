@@ -153,11 +153,12 @@ select throws_ok($$select * from public.matches$$, '42501', null, 'anon cannot r
 -- family_calendar (S-FC-9/10, S-FC-5) ---------------------------------------------------------
 select is(
   (select array(select jsonb_object_keys(public.family_calendar(repeat('b', 64))) order by 1)),
-  array['matches', 'team_name'], 'the result carries exactly the team name and the matches');
+  array['archived_scorers', 'matches', 'players', 'team_name'],
+  'the result carries exactly the team name, the matches, the players and the archived scorers (5.2 contract)');
 select is(
   (select array(select jsonb_object_keys(public.family_calendar(repeat('b', 64)) -> 'matches' -> 0) order by 1)),
-  array['competition', 'is_home', 'kickoff_at', 'match_date', 'opponent', 'round'],
-  'a match carries exactly the six whitelisted fields (no ids, no player or event data)');
+  array['competition', 'events', 'format', 'guests', 'is_home', 'kickoff_at', 'match_date', 'opponent', 'round'],
+  'a match carries exactly the whitelisted fields (no ids; events are score-only, pinned in 21_family_season)');
 select is(public.family_calendar(repeat('b', 64)) ->> 'team_name', 'Team 2', 'the team name is returned');
 select is(
   (select array(select m ->> 'opponent' from jsonb_array_elements(public.family_calendar(repeat('b', 64)) -> 'matches') m)),
@@ -165,7 +166,7 @@ select is(
   'matches of that team only, archived excluded, by day then timed before to-be-confirmed');
 select is(
   public.family_calendar(repeat('b', 64)) -> 'matches' -> 1,
-  '{"round":7,"is_home":false,"opponent":"Early FC","kickoff_at":"2026-12-28T09:00:00+00:00","match_date":"2026-12-28","competition":"4a Andaluza"}'::jsonb,
+  '{"round":7,"is_home":false,"opponent":"Early FC","kickoff_at":"2026-12-28T09:00:00+00:00","match_date":"2026-12-28","competition":"4a Andaluza","format":{"playersOnField":7},"events":[],"guests":[]}'::jsonb,
   'a match carries its values, a null kickoff stays null');
 select is(
   public.family_calendar(repeat('b', 64)) -> 'matches' -> 2 -> 'kickoff_at',
