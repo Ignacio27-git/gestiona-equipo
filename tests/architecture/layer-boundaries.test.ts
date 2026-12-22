@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { ESLint } from "eslint";
-import { describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vitest";
 
 const IMPORT_RULE = "@typescript-eslint/no-restricted-imports";
 const SYNTAX_RULE = "no-restricted-syntax";
@@ -16,6 +16,10 @@ type Case = {
 };
 
 const eslint = new ESLint();
+
+// The first lint cold-starts type-aware linting (tens of seconds under a full parallel run). Pay it once here, with
+// its own budget, so no single test inherits it and hits the 30 s test timeout.
+beforeAll(() => eslint.lintText("export {};", { filePath: "src/domain/warm-up.ts" }), 120_000);
 
 async function errors(filePath: string, code: string) {
   const [result] = await eslint.lintText(code, { filePath });
