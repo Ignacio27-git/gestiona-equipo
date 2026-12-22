@@ -9,3 +9,4 @@ export { createRfafTeamImporter } from "./adapter";
 export type { RfafTeamImporter, RfafTeamImporterDeps } from "./adapter";
 export { createFixtureFetch } from "./fixture-fetch";
 export { rfafSourceValidator } from "./source";
+export type { RfafTraceEvent } from "./trace";
