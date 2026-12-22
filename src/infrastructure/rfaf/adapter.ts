@@ -10,6 +10,7 @@ import { toFixtures } from "./map";
 import { parseCalendar } from "./parse-calendar";
 import { parseSquad } from "./parse-squad";
 import { validateSource } from "./source";
+import { traced } from "./trace";
 
 export type RfafTeamImporterDeps = RfafClientDeps;
 
@@ -30,12 +31,21 @@ export function createRfafTeamImporter(deps: RfafTeamImporterDeps): RfafTeamImpo
       // A new client per import: empty cookie jar and a fresh request budget (RP-7, RP-4).
       const client = createRfafClient(deps);
       latest = client;
-      const team = parseSquad((await client.get(valid.teamUrl)).body);
-      const calendar = parseCalendar((await client.get(valid.calendarUrl)).body);
-      return {
-        squad: { teamRef: valid.teamRef, teamName: team.teamName, players: team.players },
-        fixtures: toFixtures(calendar, team.teamName),
-      };
+      // A failing parser reports its structure (never its text) through onTrace, then rethrows the same error.
+      const teamBody = (await client.get(valid.teamUrl)).body;
+      const team = traced(deps.onTrace, "squad", teamBody, [], () => parseSquad(teamBody));
+      const calendarBody = (await client.get(valid.calendarUrl)).body;
+      const redact = [team.teamName];
+      const calendar = traced(deps.onTrace, "calendar", calendarBody, redact, () => parseCalendar(calendarBody));
+      const fixtures = traced(
+        deps.onTrace,
+        "fixtures",
+        calendarBody,
+        redact,
+        () => toFixtures(calendar, team.teamName),
+        () => ({ rounds: calendar.length, matches: calendar.reduce((total, round) => total + round.matches.length, 0) }),
+      );
+      return { squad: { teamRef: valid.teamRef, teamName: team.teamName, players: team.players }, fixtures };
     },
     requestCount: () => latest?.requestCount() ?? 0,
   };

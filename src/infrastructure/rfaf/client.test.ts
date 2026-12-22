@@ -7,6 +7,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { ImporterError } from "@/application/importer/team-importer";
 
 import { createRfafClient, type FetchLike } from "./client";
+import type { RfafTraceEvent } from "./trace";
 
 const BASE = "https://www.rfaf.es";
 const CONTACT = "club@example.test";
@@ -331,5 +332,150 @@ describe("RP-8 decoding and the onResponse hook", () => {
         bytes: Uint8Array.from([0xd1, 0x41]),
       },
     ]);
+  });
+});
+
+describe("RID-1 trace events from every response", () => {
+  function traceSetup(responses: Array<Response | Error | (() => Promise<Response>)> = []) {
+    const base = setup(responses);
+    const events: RfafTraceEvent[] = [];
+    const client = createRfafClient({ ...base.deps, onTrace: (event) => events.push(event) });
+    return { ...base, client, events };
+  }
+
+  const redirect = (location: string, headers: Record<string, string> = {}) =>
+    new Response(null, { status: 302, headers: { Location: location, ...headers } });
+
+  test("S1 a 200 page reports status, media type, byte size and the cookie flag, and no redirect", async () => {
+    const { client, events } = traceSetup([
+      latin9Response("<html>ok</html>", { headers: { "Content-Type": "text/html; charset=iso-8859-15" } }),
+    ]);
+    await client.get(`${BASE}/team?id=1`);
+    expect(events).toEqual([
+      {
+        kind: "hop",
+        hop: 0,
+        path: "/team?id",
+        status: 200,
+        contentType: "text/html",
+        bytes: "<html>ok</html>".length,
+        setCookie: false,
+        location: null,
+      },
+    ]);
+  });
+
+  test("S2/S8 a same-host redirect is reported before it is followed, and hops stay consecutive across pages", async () => {
+    const { client, events, calls } = traceSetup([
+      redirect("/login?returnUrl=%2Fprivate%3Ftoken%3DX"),
+      latin9Response("<html>a</html>"),
+      latin9Response("<html>b</html>"),
+    ]);
+    await client.get(`${BASE}/a`);
+    await client.get(`${BASE}/b?x=1`);
+    expect(calls).toHaveLength(3);
+    expect(events.map((e) => (e.kind === "hop" ? [e.hop, e.status, e.path, e.location] : e.kind))).toEqual([
+      [0, 302, "/a", "/login?returnUrl"],
+      [1, 200, "/login?returnUrl", null],
+      [2, 200, "/b?x", null],
+    ]);
+    expect(events[0]).toMatchObject({ bytes: null });
+    expect(JSON.stringify(events)).not.toMatch(/token|private|=X/);
+  });
+
+  test("S3 a 403 is reported and the client still reports blocked", async () => {
+    const { client, events } = traceSetup([new Response("no", { status: 403 })]);
+    expect(await reasonOf(client.get(`${BASE}/a`))).toBe("blocked");
+    expect(events).toMatchObject([{ kind: "hop", hop: 0, status: 403, bytes: null, location: null }]);
+  });
+
+  test("S4 a 429 is reported and the client still reports blocked", async () => {
+    const { client, events } = traceSetup([new Response("slow", { status: 429 })]);
+    expect(await reasonOf(client.get(`${BASE}/a`))).toBe("blocked");
+    expect(events).toMatchObject([{ kind: "hop", status: 429 }]);
+  });
+
+  test.each([500, 503])("S5 a %i is reported and the client still reports unavailable", async (status) => {
+    const { client, events } = traceSetup([new Response("down", { status })]);
+    expect(await reasonOf(client.get(`${BASE}/a`))).toBe("unavailable");
+    expect(events).toMatchObject([{ kind: "hop", status }]);
+  });
+
+  test("an off-host redirect is reported with its hostname only, then rejected as before", async () => {
+    const { client, events, calls } = traceSetup([redirect("https://waf.example.net/challenge/deep?token=SECRET")]);
+    expect(await reasonOf(client.get(`${BASE}/a`))).toBe("misconfigured");
+    expect(calls).toHaveLength(1);
+    expect(events).toEqual([
+      {
+        kind: "hop",
+        hop: 0,
+        path: "/a",
+        status: 302,
+        contentType: null,
+        bytes: null,
+        setCookie: false,
+        location: null,
+        locationHost: "waf.example.net",
+      },
+    ]);
+    expect(JSON.stringify(events)).not.toMatch(/challenge|SECRET|token/);
+  });
+
+  test("a redirect without a target is reported with a null location", async () => {
+    const { client, events } = traceSetup([new Response(null, { status: 302 })]);
+    expect(await reasonOf(client.get(`${BASE}/a`))).toBe("unavailable");
+    expect(events).toMatchObject([{ kind: "hop", status: 302, location: null }]);
+  });
+
+  test("S7 the cookie flag is a boolean and no cookie name or value reaches an event", async () => {
+    const { client, events } = traceSetup([
+      redirect("/b", { "Set-Cookie": "sid=SECRET; Path=/" }),
+      latin9Response("<html>ok</html>"),
+    ]);
+    await client.get(`${BASE}/a`);
+    expect(events.map((e) => (e.kind === "hop" ? e.setCookie : null))).toEqual([true, false]);
+    expect(JSON.stringify(events)).not.toMatch(/sid|SECRET/);
+  });
+
+  test("S6 a rejected fetch reports a transport event with the error name and code, never its message", async () => {
+    const reset = new TypeError("fetch failed: secret message", { cause: { code: "ECONNRESET" } });
+    const { client, events } = traceSetup([reset]);
+    expect(await reasonOf(client.get(`${BASE}/a?id=SECRET`))).toBe("unavailable");
+    expect(events).toEqual([{ kind: "transport", hop: 0, path: "/a?id", error: "TypeError", code: "ECONNRESET" }]);
+    expect(JSON.stringify(events)).not.toMatch(/secret/i);
+  });
+
+  test("S6 an abort is reported by its name, with a null code", async () => {
+    const { client, events } = traceSetup([new DOMException("timed out after 10000 ms", "AbortError")]);
+    expect(await reasonOf(client.get(`${BASE}/a`))).toBe("unavailable");
+    expect(events).toEqual([{ kind: "transport", hop: 0, path: "/a", error: "AbortError", code: null }]);
+  });
+
+  test("no event carries the User-Agent or the contact", async () => {
+    const { client, events } = traceSetup([redirect("/b"), new Response("down", { status: 503 })]);
+    await reasonOf(client.get(`${BASE}/a`));
+    expect(JSON.stringify(events)).not.toContain(CONTACT);
+    expect(JSON.stringify(events)).not.toMatch(/automated-client|gestiona-equipo/);
+  });
+
+  test("RID-9 a throwing onTrace changes neither the page nor the error", async () => {
+    const { deps } = setup([redirect("/b"), latin9Response("<html>ok</html>"), new Response("no", { status: 403 })]);
+    const client = createRfafClient({
+      ...deps,
+      onTrace: () => {
+        throw new Error("sink exploded");
+      },
+    });
+    expect((await client.get(`${BASE}/a`)).body).toBe("<html>ok</html>");
+    expect(await reasonOf(client.get(`${BASE}/c`))).toBe("blocked");
+    expect(client.requestCount()).toBe(3);
+  });
+
+  test("without onTrace the behavior is the one it always had, and onResponse still sees 2xx pages only", async () => {
+    const seen: number[] = [];
+    const { deps } = setup([redirect("/b"), latin9Response("<html>ok</html>")]);
+    const client = createRfafClient({ ...deps, onResponse: (page) => seen.push(page.status) });
+    expect((await client.get(`${BASE}/a`)).url).toBe(`${BASE}/b`);
+    expect(seen).toEqual([200]);
   });
 });

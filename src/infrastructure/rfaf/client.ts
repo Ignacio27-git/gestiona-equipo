@@ -3,6 +3,7 @@ import { ImporterError, type ImporterFailure } from "@/application/importer/team
 import { createCookieJar } from "./cookie-jar";
 import { decodeLatin9 } from "./decode";
 import { ALLOWED_HOST, MAX_REQUESTS, MIN_INTERVAL_MS, buildUserAgent } from "./request-policy";
+import { describeRedirect, safePath, safeToken, type RfafTraceEvent } from "./trace";
 
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -20,6 +21,8 @@ export interface RfafClientDeps {
   now(): number;
   contact: string | undefined;
   onResponse?(response: CapturedResponse): void;
+  /** Diagnostic trace (step 3.4): one sanitized event per response or transport failure; never changes the outcome. */
+  onTrace?(event: RfafTraceEvent): void;
   /** Overridable captcha detector; the default matches the usual widgets. */
   isCaptcha?(body: string): boolean;
 }
@@ -60,6 +63,12 @@ function resolveAllowed(urlOrPath: string, base?: string): URL {
   return url;
 }
 
+/** Media type only (`text/html`): parameters such as the charset are dropped, odd values become null. */
+function mediaType(header: string | null): string | null {
+  const media = header?.split(";")[0]?.trim().toLowerCase();
+  return media !== undefined && media.length <= 60 && /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/.test(media) ? media : null;
+}
+
 export function createRfafClient(deps: RfafClientDeps): RfafClient {
   const jar = createCookieJar();
   const isCaptcha = deps.isCaptcha ?? ((body: string) => DEFAULT_CAPTCHA.test(body));
@@ -67,6 +76,16 @@ export function createRfafClient(deps: RfafClientDeps): RfafClient {
   let lastStart: number | null = null;
   let tail: Promise<unknown> = Promise.resolve();
   let aborted: ImporterError | null = null;
+
+  /** Builds and emits one trace event; a failure while building or delivering it is swallowed (RID-9). */
+  function trace(build: () => RfafTraceEvent): void {
+    if (deps.onTrace === undefined) return;
+    try {
+      deps.onTrace(build());
+    } catch {
+      // Diagnostics never change the outcome of a request.
+    }
+  }
 
   async function issue(url: URL): Promise<Response> {
     if (issued >= MAX_REQUESTS) {
@@ -86,7 +105,17 @@ export function createRfafClient(deps: RfafClientDeps): RfafClient {
     if (cookie !== null) headers.Cookie = cookie;
     try {
       return await deps.fetch(url.href, { headers, redirect: "manual" });
-    } catch {
+    } catch (error) {
+      trace(() => {
+        const cause = (error as { cause?: { code?: unknown } } | null)?.cause;
+        return {
+          kind: "transport",
+          hop: issued - 1,
+          path: safePath(url),
+          error: safeToken((error as { name?: unknown } | null)?.name) ?? "unknown",
+          code: safeToken(cause?.code),
+        };
+      });
       throw fail("unavailable", "RFAF could not be reached");
     }
   }
@@ -99,7 +128,21 @@ export function createRfafClient(deps: RfafClientDeps): RfafClient {
     for (;;) {
       const response = await issue(url);
       jar.capture(response.headers.getSetCookie());
-      if (REDIRECT_STATUSES.has(response.status)) {
+      const success = response.status >= 200 && response.status < 300;
+      const bytes = success ? new Uint8Array(await response.arrayBuffer()) : null;
+      const redirecting = REDIRECT_STATUSES.has(response.status);
+      // Every response is reported before it decides the outcome, so redirects and refusals are never invisible.
+      trace(() => ({
+        kind: "hop",
+        hop: issued - 1,
+        path: safePath(url),
+        status: response.status,
+        contentType: mediaType(response.headers.get("content-type")),
+        bytes: bytes === null ? null : bytes.length,
+        setCookie: response.headers.getSetCookie().length > 0,
+        ...(redirecting ? describeRedirect(response.headers.get("location"), url) : { location: null }),
+      }));
+      if (redirecting) {
         const location = response.headers.get("location");
         if (location === null) throw fail("unavailable", "RFAF sent a redirect without a target");
         url = resolveAllowed(location, url.href);
@@ -108,10 +151,9 @@ export function createRfafClient(deps: RfafClientDeps): RfafClient {
       if (response.status === 403 || response.status === 429) {
         throw fail("blocked", `RFAF refused the request (HTTP ${response.status})`);
       }
-      if (response.status < 200 || response.status >= 300) {
+      if (bytes === null) {
         throw fail("unavailable", `RFAF answered HTTP ${response.status}`);
       }
-      const bytes = new Uint8Array(await response.arrayBuffer());
       deps.onResponse?.({
         path: url.pathname + url.search,
         status: response.status,

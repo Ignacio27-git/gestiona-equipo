@@ -62,6 +62,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 | D-50 | Reserva del dispositivo registrador y sincronización de eventos (paso 4.3) | Tomada | 2026-12-21 |
 | D-51 | Enlace secreto de familias: token con hash, campos visibles y no indexación (paso 5.1) | Tomada | 2026-12-21 (enmendada 2026-12-22) |
 | D-52 | Estadísticas de la temporada (paso 5.2) | Tomada | 2026-12-22 |
+| D-53 | Traza de diagnóstico de la importación en los registros del servidor (paso 3.4) | Tomada | 2026-12-22 |
 
 ---
 
@@ -118,6 +119,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 - **Alternativas descartadas.** Copiar y pegar o bookmarklet (demasiado difícil para entrenadores no técnicos); solo entrada manual.
 - **Consecuencias.** El importador puede romperse si cambia la web de la RFAF; se prueba con fixtures guardados y nunca bloquea el resto de la app.
 - **Modificada por D-28 (2026-12-09).** Ya no se navega delegación → competición → grupo → equipo: el administrador importa cada equipo a partir de las URLs de la RFAF.
+- **Ampliación (2026-12-22, paso 3.4, D-53).** Cada importación escribe en los registros del servidor una sola línea de diagnóstico, estructural y sin nombres, para poder diagnosticar un fallo en producción. Las mitigaciones de arriba no cambian: sigue habiendo una petición a la vez, a ritmo bajo y con un User-Agent honesto.
 
 ### D-07 · Acceso de las familias con enlace secreto
 
@@ -599,6 +601,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
   - **Dirección de dependencias.** El importador depende de `access`; `access` nunca depende del importador (regla de ESLint y prueba de arquitectura). Los tipos de fallo del importador viven en `application/importer`.
 - **Alternativas descartadas.** Columnas en `teams` (rompe D-04 y ensancha `TeamSummary`); conceder UPDATE desde ya; un interruptor de entorno que sirva fixtures (alcanzable en producción); `route.ts` (más código sin ventaja); un temporizador dentro del adaptador; caché de la vista previa.
 - **Consecuencias.** Los equipos creados antes de este paso no tienen fila en `team_sources`; el 3.2 decide cómo se les pide el enlace. Las pruebas e2e del importador solo cubren caminos sin red (servidor propio con `RFAF_CONTACT` vacío); la importación real se comprueba a mano.
+- **Enmienda (2026-12-22, paso 3.4, D-53).** «No se registran en logs» se mantiene para nombres de jugadores y de equipos, y se matiza solo para el diagnóstico estructural de D-53: una línea por importación con códigos de estado, rutas sin valores, tamaños, recuentos y un título acotado.
 
 ### D-46 · Importar plantilla y calendario desde la RFAF (paso 3.2)
 
@@ -631,6 +634,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
   - **Datos de menores (D-17 sigue abierta).** Los nombres solo viajan en la respuesta de la vista previa; no se guardan fuera de lo que se inserta, no se registran en logs, no van en campos ocultos ni en URLs.
 - **Alternativas descartadas.** Un RPC nuevo `apply_team_refresh` (dos reglas de fusión que mantener); un RPC `security definer` para escribir `source_ref` (rompe el patrón invoker de D-25); referencias con hash; decidir el modo de la página por filas con `source_ref` (un equipo del 3.1 no tiene ninguna y la importación no exige `team_sources`); vincular antes de avisar del conflicto; reescribir enlaces o añadir UPDATE a `team_sources`; actualizar nombres o fechas de filas vinculadas.
 - **Consecuencias.** Un refresco cuesta 8 peticiones HTTP. Un jugador que la RFAF renombra aparece como alta más un aviso de «ya no aparece», nunca como sobrescritura. Un partido vinculado cuyo partido de la RFAF pierde la fecha aparece como «ya no aparece» porque el importador descarta los partidos sin fecha. La migración `20261219090000_rfaf_refresh.sql` es aditiva y se revierte con una compensatoria que restaura el cuerpo de 3.2, elimina `team_source_state`, el disparador, los índices y las columnas; en el cierre de la Fase 3 hay que aplicarla en la base remota.
+- **Enmienda (2026-12-22, paso 3.4, D-53).** La cláusula «no se registran en logs» de los datos de menores se mantiene para los nombres y se matiza solo para el diagnóstico estructural de D-53, que también cubre la consulta del refresco.
 
 ### D-48 · PWA instalable y caché del service worker (paso 4.1)
 
@@ -731,6 +735,21 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
   - **Despliegue.** La migración `20261222090000_family_season.sql` es de expansión (`create or replace` del RPC, sin cambios en las tablas, con los mismos permisos); se revierte con una compensatoria hacia delante que restaura el cuerpo del 5.1 (D-25). Hay que aplicarla en la base remota en el despliegue de la Fase 5.
 - **Alternativas descartadas.** Minutos en el enlace (D-16); filtrar los partidos terminados en SQL (duplicaría la regla del dominio); devolver el registro completo de eventos al enlace (permitiría deducir minutos); traducir los uuid a ordinales; contar partidos sin terminar o archivados; filtrar la temporada por fecha o competición; guardar las estadísticas (D-11).
 - **Consecuencias.** Las estadísticas se derivan en cada petición de los eventos (D-11), sin nada guardado. Riesgos aceptados: quien llame al RPC a mano puede ver los goles de un partido en curso, nunca minutos; el documento anónimo lleva uuid y el formato en `jsonb`; los eventos que un dispositivo aún no ha subido (D-50) no cuentan hasta que se sincronizan; la página del entrenador hace dos consultas por partido (registro e invitados); el service worker puede guardar la página de estadísticas como el resto de páginas del entrenador (D-48). Añadir un tipo de evento al enlace exige cambiar el RPC, `SCORE_EVENT_TYPES` y pgTAP. Datos de menores (regla 11; D-17 sigue abierta): el enlace publica nombres, dorsales y goles de menores, nunca minutos.
+
+### D-53 · Traza de diagnóstico de la importación en los registros del servidor (paso 3.4)
+
+- **Contexto.** En las pruebas manuales del 2026-12-22 la importación desde la RFAF falla en producción y no se ve por qué: el cliente solo informa de un motivo genérico y nada queda en los registros. Los registros de Vercel (plan Hobby) se conservan una hora. Este paso solo **diagnostica**: no arregla el fallo de producción, que se decidirá con lo que muestre la traza (cambio `rfaf-production-diagnostics`).
+- **Decisión.** Enmienda D-06, D-45 y D-47 y matiza RTO-8 (especificación `rfaf-team-onboarding`) y RI-10 (especificación `rfaf-team-import`): la prohibición de registrar nombres de jugadores y equipos sigue siendo absoluta, pero una importación puede escribir **una línea JSON estructural y sin nombres** en los registros del servidor.
+  - **Qué se escribe.** Una sola línea por importación, con el prefijo `rfaf-import ` y un objeto JSON con `v: 1`. Un fallo (`console.error`) lleva `outcome`, `reason` (el motivo del importador, o `error:<nombre>` para otro error; el mensaje nunca se registra), `requests`, `elapsedMs` y `events`. Un éxito (`console.info`) lleva solo `outcome` y `requests`.
+  - **Eventos (lista cerrada).** `hop` (índice, ruta, estado, tipo de contenido sin parámetros, bytes, si hubo `Set-Cookie` y, en una redirección, el destino), `transport` (nombre del error y código de la causa, como identificadores cortos, nunca el mensaje) y `parse` (analizador que falló, motivo, título acotado y marcadores numéricos de la estructura de la página). Nunca cuerpos, valores de cabeceras, cookies, valores de consulta, nombres de jugadores, equipos o rivales, texto de partidos, el User-Agent ni `RFAF_CONTACT`.
+  - **Rutas y redirecciones.** Se registra la ruta y los **nombres** de los parámetros de consulta, ordenados y sin valores. Una redirección al mismo host guarda su ruta con los mismos criterios; una que sale de `www.rfaf.es` guarda **solo el nombre del host** (`locationHost`, sin ruta ni consulta; no es un dato personal y permite reconocer un cortafuegos intermedio).
+  - **Título.** Se conserva en los eventos `parse`, con los espacios colapsados, como mucho 80 caracteres y los nombres de equipo conocidos sustituidos por `[team]` (sin distinguir mayúsculas ni tildes). **Riesgo residual aceptado:** el título puede llevar otro texto que no sea un nombre de equipo conocido.
+  - **Límites.** Como mucho 50 eventos y 16 KB por línea (muy por debajo de los 256 KB por línea de Vercel); lo que no cabe se descarta y se cuenta en `droppedEvents`.
+  - **Capas.** El adaptador (`src/infrastructure/rfaf/`) construye y sanea los eventos (`trace.ts`) y los entrega por una dependencia opcional `onTrace`; no escribe nunca en la consola (prueba de arquitectura). Solo la composición (`src/composition/rfaf.ts`) acumula los eventos de cada importación en un búfer propio, da formato a la línea y la escribe por el sumidero `log` (por defecto `console.error` y `console.info`). Dominio y aplicación no cambian y `importFailureOf` y los mensajes de la interfaz tampoco.
+  - **Un fallo del diagnóstico no cambia la importación.** Cualquier error al emitir, serializar o escribir se descarta y el resultado o el `ImporterError` original no cambian.
+  - **Reversión.** Revertir los commits del paso o, sin tocar código, pasar un `log` que no haga nada.
+- **Alternativas descartadas.** Registrar el cuerpo de la página o sus fragmentos (datos de menores y texto de terceros); mostrar el detalle en la interfaz del administrador (D-45: los detalles son inalcanzables desde la UI); un interruptor de entorno para activar la traza (no hay forma segura de alcanzarlo en producción y el formato debe ser el mismo en desarrollo); un servicio de registro externo (más proveedores con datos de menores); escribir desde el adaptador (rompe D-04).
+- **Consecuencias.** Tras desplegar, el administrador reproduce el fallo en producción y lee los Runtime Logs de Vercel en la hora siguiente: la línea identifica la secuencia de peticiones, sus estados y el analizador que falla. Cada importación correcta añade una línea `info` con el recuento. No hay migración ni cambios de interfaz. El arreglo del fallo real será otro cambio.
 
 ---
 

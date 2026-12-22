@@ -39,10 +39,13 @@ function rfafStub() {
 }
 
 function wiring(fetchStub: FetchLike, extra: Partial<Parameters<typeof createRfafImporter>[0]> = {}) {
-  return { fetch: fetchStub, sleep: async () => undefined, now: () => 0, contact: () => "club@example.test", ...extra };
+  return { fetch: fetchStub, sleep: async () => undefined, now: () => 0, contact: () => "club@example.test", log: () => undefined, ...extra };
 }
 
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
 
 describe("RFAF composition wiring", () => {
   it("previews the squad and fixtures with exactly one import over the two pages (S-RTO-7)", async () => {
@@ -162,5 +165,228 @@ describe("RFAF composition wiring", () => {
     const envReads = [...source.matchAll(/process\.env\.(\w+)/g)].map((m) => m[1]);
     expect(envReads).toEqual(["RFAF_CONTACT"]);
     expect(source).not.toMatch(/NEXT_PUBLIC_/);
+  });
+});
+
+const OTHER_TEAM_URL = "https://www.rfaf.es/pnfg/NPcd/NFG_VisEquipos?cod_primaria=1000119&Codigo_Equipo=99";
+const SOURCE = { calendarUrl: CALENDAR_URL, teamUrl: TEAM_URL };
+const SENTINEL = "sentinel-contact@leak.test";
+
+type LogCall = readonly ["info" | "error", string];
+
+function recorder() {
+  const calls: LogCall[] = [];
+  return { calls, log: (level: "info" | "error", line: string) => void calls.push([level, line]) };
+}
+
+const bodyOf = (line: string) => JSON.parse(line.slice("rfaf-import ".length)) as Record<string, unknown>;
+
+function preview(importer: ReturnType<typeof createRfafImporter>) {
+  return previewTeamImport({ validator: rfafSourceValidator, importer }, ADMIN, SOURCE);
+}
+
+describe("one rfaf-import log line per import (D-53, RID-7 to RID-10)", () => {
+  /** Team page: redirect to a login-like page that carries names, a cookie and a query value. */
+  function loginStub() {
+    return vi.fn<FetchLike>(async (url) => {
+      const parsed = new URL(url);
+      if (parsed.pathname.endsWith("NFG_VisEquipos") && !parsed.search.includes("again")) {
+        return new Response(null, {
+          status: 302,
+          headers: { Location: "/login?returnUrl=%2Fprivate%3Ftoken%3DSECRETVALUE", "Set-Cookie": "sid=SECRETCOOKIE; Path=/" },
+        });
+      }
+      return new Response(
+        '<html><head><title>Acceso - Player 01 </title></head><body><form><input type="password"></form></body></html>',
+      );
+    });
+  }
+
+  it("S1 a failed preview logs exactly one error line with the hops and the failing parser, and nothing else", async () => {
+    const { calls, log } = recorder();
+    const importer = createRfafImporter(wiring(loginStub(), { log, contact: () => SENTINEL }));
+
+    const result = await preview(importer);
+
+    expect(result).toEqual({ ok: false, error: { kind: "import", reason: "unexpected-page" } });
+    expect(calls).toHaveLength(1);
+    const [level, line] = calls[0] as LogCall;
+    expect(level).toBe("error");
+    expect(line.startsWith("rfaf-import {")).toBe(true);
+    expect(line).not.toContain("\n");
+    expect(bodyOf(line)).toEqual({
+      v: 1,
+      outcome: "failed",
+      reason: "unexpected-page",
+      requests: 2,
+      elapsedMs: 0,
+      events: [
+        { kind: "hop", hop: 0, path: "/pnfg/NPcd/NFG_VisEquipos?Codigo_Equipo&cod_primaria", status: 302, contentType: null, bytes: null, setCookie: true, location: "/login?returnUrl" },
+        { kind: "hop", hop: 1, path: "/login?returnUrl", status: 200, contentType: "text/plain", bytes: expect.any(Number), setCookie: false, location: null },
+        {
+          kind: "parse",
+          parser: "squad",
+          reason: "unexpected-page",
+          title: "Acceso - Player 01",
+          markers: { tables: 0, forms: 1, passwordInputs: 1, teamNameSpan: false, playersTable: false, jornadaTables: 0 },
+        },
+      ],
+    });
+  });
+
+  it("RID-3 no name, query value, cookie, User-Agent or contact reaches the line, on a failure with real names", async () => {
+    const { calls, log } = recorder();
+    const stub = vi.fn<FetchLike>(async (url) =>
+      new URL(url).pathname.endsWith("NFG_VisEquipos")
+        ? new Response(fixture("team.html"), { headers: { "Set-Cookie": "sid=SECRETCOOKIE" } })
+        : new Response('<html><head><title>Calendario C.D. MEDINA LAUXA "B"</title></head><body></body></html>'),
+    );
+    const importer = createRfafImporter(wiring(stub, { log, contact: () => SENTINEL }));
+
+    expect((await preview(importer)).ok).toBe(false);
+
+    expect(calls).toHaveLength(1);
+    const line = (calls[0] as LogCall)[1];
+    expect(bodyOf(line).events).toEqual(expect.arrayContaining([expect.objectContaining({ parser: "calendar", title: "Calendario [team]" })]));
+    for (const leak of ["Player 01", "MEDINA", "45111796", "1000119", "1000120", "48466362", "SECRETCOOKIE", "sid", "SENTINEL", SENTINEL, "automated-client", "gestiona-equipo"]) {
+      expect(line.toLowerCase()).not.toContain(leak.toLowerCase());
+    }
+  });
+
+  it("RID-7 S2 a redirect followed by a 403 lists both hops and the blocked reason", async () => {
+    const { calls, log } = recorder();
+    let n = 0;
+    const stub = vi.fn<FetchLike>(async () =>
+      ++n === 1 ? new Response(null, { status: 302, headers: { Location: TEAM_URL } }) : new Response("no", { status: 403 }),
+    );
+    const result = await preview(createRfafImporter(wiring(stub, { log })));
+
+    expect(result).toEqual({ ok: false, error: { kind: "import", reason: "blocked" } });
+    const body = bodyOf((calls[0] as LogCall)[1]);
+    expect(body).toMatchObject({ outcome: "failed", reason: "blocked", requests: 2 });
+    expect((body.events as Array<{ status: number }>).map((e) => e.status)).toEqual([302, 403]);
+  });
+
+  it("RID-7 S3 a failure with no response logs the transport event", async () => {
+    const { calls, log } = recorder();
+    const stub = vi.fn<FetchLike>(async () => {
+      throw new TypeError("fetch failed", { cause: { code: "ENOTFOUND" } });
+    });
+    await preview(createRfafImporter(wiring(stub, { log })));
+
+    expect(bodyOf((calls[0] as LogCall)[1])).toMatchObject({
+      reason: "unavailable",
+      requests: 1,
+      events: [{ kind: "transport", hop: 0, error: "TypeError", code: "ENOTFOUND" }],
+    });
+  });
+
+  it("RID-7 S6 an error that is not an ImporterError logs error:<name> without its message and still propagates", async () => {
+    const { calls, log } = recorder();
+    const { fetchStub } = rfafStub();
+    const boom = new RangeError("secret message from the clock");
+    const importer = createRfafImporter(
+      wiring(fetchStub, {
+        log,
+        sleep: async () => {
+          throw boom;
+        },
+      }),
+    );
+
+    await expect(importer.importTeam(SOURCE)).rejects.toBe(boom);
+
+    expect(calls).toHaveLength(1);
+    expect(bodyOf((calls[0] as LogCall)[1])).toMatchObject({ outcome: "failed", reason: "error:RangeError", requests: 1 });
+    expect((calls[0] as LogCall)[1]).not.toContain("secret");
+  });
+
+  it("RID-8 a successful import logs one info line with only the version, the outcome and the request count", async () => {
+    const { calls, log } = recorder();
+    const { fetchStub } = rfafStub();
+
+    expect((await preview(createRfafImporter(wiring(fetchStub, { log })))).ok).toBe(true);
+
+    expect(calls).toEqual([["info", 'rfaf-import {"v":1,"outcome":"ok","requests":4}']]);
+  });
+
+  it("RID-10 S1 concurrent imports each log only their own events", async () => {
+    const { calls, log } = recorder();
+    const { fetchStub } = rfafStub();
+    const routed = vi.fn<FetchLike>(async (url, init) =>
+      url.includes("Codigo_Equipo=99") ? new Response("no", { status: 403 }) : fetchStub(url, init),
+    );
+    const importer = createRfafImporter(wiring(routed, { log }));
+
+    const [good, bad] = await Promise.allSettled([
+      importer.importTeam(SOURCE),
+      importer.importTeam({ calendarUrl: CALENDAR_URL, teamUrl: OTHER_TEAM_URL }),
+    ]);
+
+    expect(good.status).toBe("fulfilled");
+    expect(bad.status).toBe("rejected");
+    const byLevel = Object.fromEntries(calls.map(([level, line]) => [level, bodyOf(line)]));
+    expect(byLevel.info).toEqual({ v: 1, outcome: "ok", requests: 4 });
+    expect(byLevel.error).toMatchObject({ reason: "blocked", requests: 1, events: [{ kind: "hop", hop: 0, status: 403 }] });
+  });
+
+  it("RID-10 S2/S3 consecutive failures restart at hop 0, and two factories never share a buffer", async () => {
+    const first = recorder();
+    const second = recorder();
+    const refuse = vi.fn<FetchLike>(async () => new Response("no", { status: 403 }));
+    const one = createRfafImporter(wiring(refuse, { log: first.log }));
+    const two = createRfafImporter(wiring(refuse, { log: second.log }));
+
+    await preview(one);
+    await preview(one);
+    await preview(two);
+
+    expect(first.calls).toHaveLength(2);
+    expect(second.calls).toHaveLength(1);
+    for (const [, line] of [...first.calls, ...second.calls]) {
+      expect(bodyOf(line).events).toEqual([expect.objectContaining({ hop: 0, status: 403 })]);
+    }
+  });
+
+  it("RID-9 S2 a log sink that throws changes neither the failure nor the success", async () => {
+    const throwing = () => {
+      throw new Error("sink exploded");
+    };
+    const refuse = vi.fn<FetchLike>(async () => new Response("no", { status: 403 }));
+    expect(await preview(createRfafImporter(wiring(refuse, { log: throwing })))).toEqual({
+      ok: false,
+      error: { kind: "import", reason: "blocked" },
+    });
+    const { fetchStub } = rfafStub();
+    expect((await preview(createRfafImporter(wiring(fetchStub, { log: throwing })))).ok).toBe(true);
+  });
+
+  it("RID-11 S4 without a sink nothing is written and imports behave as before", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { fetchStub } = rfafStub();
+    expect((await preview(createRfafImporter(wiring(fetchStub, { log: undefined })))).ok).toBe(true);
+    const refuse = vi.fn<FetchLike>(async () => new Response("no", { status: 403 }));
+    expect((await preview(createRfafImporter(wiring(refuse, { log: undefined })))).ok).toBe(false);
+    expect(info).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it("the default sink writes failures with console.error and successes with console.info", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { fetchStub } = rfafStub();
+    const withoutLog = { fetch: fetchStub, sleep: async () => undefined, now: () => 0, contact: () => "club@example.test" };
+
+    await preview(createRfafImporter(withoutLog));
+    expect(info).toHaveBeenCalledTimes(1);
+    expect(info).toHaveBeenCalledWith('rfaf-import {"v":1,"outcome":"ok","requests":4}');
+    expect(error).not.toHaveBeenCalled();
+
+    const refuse = vi.fn<FetchLike>(async () => new Response("no", { status: 403 }));
+    await preview(createRfafImporter({ ...withoutLog, fetch: refuse }));
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(String(error.mock.calls[0]?.[0]).startsWith("rfaf-import {")).toBe(true);
+    expect(info).toHaveBeenCalledTimes(1);
   });
 });

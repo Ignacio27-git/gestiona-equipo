@@ -50,6 +50,7 @@ function deps(client: Awaited<ReturnType<typeof createClubAdmin>>["client"]): Te
       },
       now: () => clock,
       contact: () => "club@example.test",
+      log: () => undefined,
     }),
     teams: createTeamCatalog(client as unknown as TeamCatalogClient),
     sources: createTeamSourceStore(client),

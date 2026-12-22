@@ -8,6 +8,8 @@ import { ImporterError, type TeamImporter, type TeamImportSource } from "@/appli
 
 import { createRfafTeamImporter } from "./adapter";
 import type { FetchLike } from "./client";
+import { parseCalendar } from "./parse-calendar";
+import type { RfafTraceEvent } from "./trace";
 
 const CALENDAR_URL =
   "https://www.rfaf.es/pnfg/NPcd/NFG_VisCalendario_Vis?cod_primaria=1000120&codtemporada=22&codcompeticion=48466362&codgrupo=48466366&CodJornada=9";
@@ -16,7 +18,11 @@ const SOURCE: TeamImportSource = { calendarUrl: CALENDAR_URL, teamUrl: TEAM_URL 
 
 const fixtureBytes = (name: string) => new Uint8Array(readFileSync(join(__dirname, "__fixtures__", name)));
 
-function setup(route?: (url: URL) => Response | Promise<Response>, contact: string | null = "club@example.test") {
+function setup(
+  route?: (url: URL) => Response | Promise<Response>,
+  contact: string | null = "club@example.test",
+  onTrace?: (event: RfafTraceEvent) => void,
+) {
   let clock = 0;
   const urls: string[] = [];
   const sleeps: number[] = [];
@@ -36,6 +42,7 @@ function setup(route?: (url: URL) => Response | Promise<Response>, contact: stri
     },
     now: () => clock,
     contact: contact ?? undefined,
+    onTrace,
   });
   return { importer, fetchFake, urls, sleeps };
 }
@@ -159,5 +166,140 @@ describe("failures stop the import (RP-6, TI-6)", () => {
           ),
     );
     expect((await failureOf(importer.importTeam(SOURCE))).reason).toBe("unexpected-page");
+  });
+});
+
+describe("RID-2 parser failure trace events", () => {
+  const TEAM_PAGE = (title: string, span: string, table: string) =>
+    `<html><head><title>${title}</title></head><body>${span}${table}</body></html>`;
+  const SPAN = '<span class="la_roja_regular_titulo1">Equipo Prueba</span>';
+  const PLAYERS = "<table><tr><th>Jugadores</th></tr><tr><td>Jugador Secreto</td></tr></table>";
+  const html = (body: string) => new Response(body);
+  const parseEvents = (events: RfafTraceEvent[]) => events.filter((event) => event.kind === "parse");
+
+  function failing(route: (url: URL) => Response) {
+    const events: RfafTraceEvent[] = [];
+    const { importer } = setup(route, undefined, (event) => events.push(event));
+    return { events, importer };
+  }
+
+  test("S1 a squad page without the team name span emits one squad event and rethrows unexpected-page", async () => {
+    const { events, importer } = failing(() => html(TEAM_PAGE("Mantenimiento", "", PLAYERS)));
+    const error = await failureOf(importer.importTeam(SOURCE));
+    expect(error.reason).toBe("unexpected-page");
+    expect(parseEvents(events)).toEqual([
+      {
+        kind: "parse",
+        parser: "squad",
+        reason: "unexpected-page",
+        title: "Mantenimiento",
+        markers: { tables: 1, forms: 0, passwordInputs: 0, teamNameSpan: false, playersTable: true, jornadaTables: 0 },
+      },
+    ]);
+  });
+
+  test("S2 a squad page without the Jugadores table reports playersTable false", async () => {
+    const { events, importer } = failing(() => html(TEAM_PAGE("Equipo", SPAN, "<table><tr><th>Otros</th></tr></table>")));
+    expect((await failureOf(importer.importTeam(SOURCE))).reason).toBe("unexpected-page");
+    expect(parseEvents(events)).toMatchObject([
+      { parser: "squad", markers: { teamNameSpan: true, playersTable: false, tables: 1 } },
+    ]);
+  });
+
+  test("S3 a calendar without matchday tables emits a calendar event with jornadaTables 0", async () => {
+    const { events, importer } = failing((url) =>
+      url.pathname.endsWith("NFG_VisEquipos")
+        ? html(TEAM_PAGE("Equipo", SPAN, PLAYERS))
+        : html("<html><head><title>Calendario</title></head><body><table><tr><th>Otra cosa</th></tr></table></body></html>"),
+    );
+    expect((await failureOf(importer.importTeam(SOURCE))).reason).toBe("unexpected-page");
+    expect(parseEvents(events)).toEqual([
+      {
+        kind: "parse",
+        parser: "calendar",
+        reason: "unexpected-page",
+        title: "Calendario",
+        markers: { tables: 1, forms: 0, passwordInputs: 0, teamNameSpan: false, playersTable: false, jornadaTables: 0 },
+      },
+    ]);
+  });
+
+  test("S4 a team that is absent from the calendar emits a fixtures event with the round and match counts", async () => {
+    const calendar = readFileSync(join(__dirname, "__fixtures__", "calendar.html"), "latin1");
+    const rounds = parseCalendar(calendar);
+    const matches = rounds.reduce((total, round) => total + round.matches.length, 0);
+    const { events, importer } = failing((url) =>
+      url.pathname.endsWith("NFG_VisEquipos") ? html(TEAM_PAGE("Equipo", SPAN, PLAYERS)) : new Response(fixtureBytes("calendar.html")),
+    );
+    expect((await failureOf(importer.importTeam(SOURCE))).reason).toBe("unexpected-page");
+    const [event] = parseEvents(events);
+    expect(parseEvents(events)).toHaveLength(1);
+    expect(event).toMatchObject({ parser: "fixtures", rounds: rounds.length, matches });
+    expect(event).toMatchObject({ markers: { jornadaTables: rounds.length } });
+  });
+
+  test("S5 a login-like page shows a password input and no tables", async () => {
+    const { events, importer } = failing(() =>
+      html('<html><head><title>Acceso</title></head><body><form><input type="password" name="clave"></form></body></html>'),
+    );
+    expect((await failureOf(importer.importTeam(SOURCE))).reason).toBe("unexpected-page");
+    expect(parseEvents(events)).toMatchObject([
+      { parser: "squad", title: "Acceso", markers: { passwordInputs: 1, forms: 1, tables: 0 } },
+    ]);
+  });
+
+  test("a calendar title that carries the team name is redacted to [team]", async () => {
+    const { events, importer } = failing((url) =>
+      url.pathname.endsWith("NFG_VisEquipos")
+        ? html(TEAM_PAGE("Equipo", SPAN, PLAYERS))
+        : html("<html><head><title>Calendario de EQUIPO   prueba - RFAF</title></head><body></body></html>"),
+    );
+    await failureOf(importer.importTeam(SOURCE));
+    expect(parseEvents(events)).toMatchObject([{ parser: "calendar", title: "Calendario de [team] - RFAF" }]);
+  });
+
+  test("S6 a successful import emits hop events only, and no parse event", async () => {
+    const events: RfafTraceEvent[] = [];
+    const { importer } = setup(undefined, undefined, (event) => events.push(event));
+    await importer.importTeam(SOURCE);
+    expect(events.map((event) => event.kind)).toEqual(["hop", "hop"]);
+  });
+
+  test("RID-3 S1 no player, team or opponent name, and no seed id, appears in any event of a failed import", async () => {
+    const calendar = parseCalendar(readFileSync(join(__dirname, "__fixtures__", "calendar.html"), "latin1"));
+    const first = calendar[0]?.matches[0];
+    expect(first?.home).toBeTruthy();
+    const events: RfafTraceEvent[] = [];
+    const { importer } = setup(
+      (url) =>
+        url.pathname.endsWith("NFG_VisEquipos")
+          ? html(TEAM_PAGE("Equipo", SPAN, PLAYERS))
+          : new Response(fixtureBytes("calendar.html")),
+      undefined,
+      (event) => events.push(event),
+    );
+    await failureOf(importer.importTeam(SOURCE));
+    const serialized = JSON.stringify(events);
+    expect(events.length).toBeGreaterThan(2);
+    for (const leak of ["Jugador Secreto", "Equipo Prueba", first?.home, first?.away, "45111796", "1000119"]) {
+      expect(serialized).not.toContain(leak as string);
+    }
+  });
+
+  test("RID-9 S4 without onTrace the failure is the same error as before", async () => {
+    const { importer } = setup(() => html(TEAM_PAGE("Mantenimiento", "", PLAYERS)));
+    const error = await failureOf(importer.importTeam(SOURCE));
+    expect(error.reason).toBe("unexpected-page");
+    expect(error.message).toMatch(/use manual entry$/);
+  });
+
+  test("RID-9 a throwing onTrace leaves the import result and error untouched", async () => {
+    const throwing = () => {
+      throw new Error("sink exploded");
+    };
+    const ok = setup(undefined, undefined, throwing);
+    expect((await ok.importer.importTeam(SOURCE)).squad.players).toHaveLength(11);
+    const bad = setup(() => html(TEAM_PAGE("Mantenimiento", "", PLAYERS)), undefined, throwing);
+    expect((await failureOf(bad.importer.importTeam(SOURCE))).reason).toBe("unexpected-page");
   });
 });
