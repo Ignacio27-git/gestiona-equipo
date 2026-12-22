@@ -1,7 +1,9 @@
 import type { TeamFailure } from "@/application/team/ports";
 import type { TeamGuardDeps } from "@/application/team/guard";
-import type { LocalDate } from "@/domain/match";
+import type { LocalDate, RecordedEvent } from "@/domain/match";
+import type { PlayerId } from "@/domain/player";
 import type { Result } from "@/domain/shared/result";
+import type { MatchFormat } from "@/domain/team";
 
 /**
  * Issues family link tokens and hashes them. Node crypto lives in the adapter (D-04): the domain only checks
@@ -35,7 +37,7 @@ export interface FamilyLinkStore {
   remove(teamId: string): Promise<void>;
 }
 
-/** One match as families see it: no venue, kit, score or player data. `id` is only an ordering tie-break. */
+/** One match as families see it: no venue, kit or player data. `id` is only an ordering tie-break. */
 export interface FamilyMatch {
   readonly id: string;
   readonly date: LocalDate;
@@ -47,10 +49,37 @@ export interface FamilyMatch {
   readonly competition: string | null;
 }
 
+/** A guest registered in a match: enough to group the family goals list by name, nothing else. */
+export interface FamilyGuest {
+  readonly id: PlayerId;
+  readonly name: string;
+}
+
+/**
+ * A match with what the source returns for it: the frozen format and the SCORE-ONLY events (clock, goals and the
+ * voids that reach them; never a lineup, substitution or manual minute), so playing time cannot be derived.
+ */
+export interface FamilyMatchData extends FamilyMatch {
+  readonly format: MatchFormat;
+  readonly events: readonly RecordedEvent[];
+  readonly guests: readonly FamilyGuest[];
+}
+
+/** A player as the family goals list names them: full stored name and the numbers of the active kits. */
+export interface FamilySquadMember {
+  readonly id: PlayerId;
+  readonly name: string;
+  readonly numbers: readonly number[];
+}
+
 export interface FamilyCalendarData {
   readonly teamName: string;
   /** Non-archived matches of the team, in no guaranteed order. */
-  readonly matches: readonly FamilyMatch[];
+  readonly matches: readonly FamilyMatchData[];
+  /** The active squad in manual order. */
+  readonly players: readonly FamilySquadMember[];
+  /** Archived players who are the scorer of a returned goal event, and nobody else archived. */
+  readonly archivedScorers: readonly FamilySquadMember[];
 }
 
 /**

@@ -2,15 +2,16 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { FamilyCalendar } from "@/app/familias/[token]/_components/FamilyCalendar";
-import type { FamilyMatch } from "@/application/family/ports";
+import type { FamilyCalendarMatch } from "@/application/family/family-calendar";
 
-const match = (overrides: Partial<FamilyMatch> & { id: string }): FamilyMatch => ({
+const match = (overrides: Partial<FamilyCalendarMatch> & { id: string }): FamilyCalendarMatch => ({
   date: "2026-12-28",
   kickoffAt: Date.parse("2026-12-28T10:00:00Z"),
   opponent: "Rival CF",
   isHome: true,
   round: 7,
   competition: "4ª Andaluza",
+  result: null,
   ...overrides,
 });
 
@@ -24,6 +25,7 @@ describe("FamilyCalendar", () => {
           teamName: "Benjamín A",
           upcoming: [match({ id: "1" })],
           played: [match({ id: "2", date: "2026-12-10", kickoffAt: Date.parse("2026-12-10T10:00:00Z") })],
+          goals: [],
         }}
       />,
     );
@@ -40,6 +42,7 @@ describe("FamilyCalendar", () => {
           teamName: "T",
           upcoming: [match({ id: "1", opponent: "Primero" }), match({ id: "2", opponent: "Segundo", date: "2027-01-05" })],
           played: [match({ id: "3", opponent: "Reciente" }), match({ id: "4", opponent: "Antiguo" })],
+          goals: [],
         }}
       />,
     );
@@ -53,7 +56,7 @@ describe("FamilyCalendar", () => {
   });
 
   it("shows date, Madrid time, opponent, home indicator, round and competition (S-FC-4)", () => {
-    render(<FamilyCalendar view={{ teamName: "T", upcoming: [match({ id: "1" })], played: [] }} />);
+    render(<FamilyCalendar view={{ teamName: "T", upcoming: [match({ id: "1" })], played: [], goals: [] }} />);
 
     const row = within(section("Próximos")).getByRole("listitem");
     expect(row).toHaveTextContent("lun, 28 dic · 11:00");
@@ -70,6 +73,7 @@ describe("FamilyCalendar", () => {
           teamName: "T",
           upcoming: [match({ id: "1", kickoffAt: null, isHome: false, round: null, competition: null, opponent: "Otro FC" })],
           played: [],
+          goals: [],
         }}
       />,
     );
@@ -82,7 +86,7 @@ describe("FamilyCalendar", () => {
   });
 
   it("explains an empty section instead of showing an empty list (S-FC-13)", () => {
-    render(<FamilyCalendar view={{ teamName: "T", upcoming: [], played: [] }} />);
+    render(<FamilyCalendar view={{ teamName: "T", upcoming: [], played: [], goals: [] }} />);
 
     expect(within(section("Próximos")).getByText("No hay partidos próximos.")).toBeInTheDocument();
     expect(within(section("Jugados")).getByText("Todavía no se ha jugado ningún partido.")).toBeInTheDocument();
@@ -90,7 +94,7 @@ describe("FamilyCalendar", () => {
   });
 
   it("renders nothing beyond the whitelisted fields: no internal id, no score (S-FC-6)", () => {
-    const { container } = render(<FamilyCalendar view={{ teamName: "T", upcoming: [match({ id: "secret-id-123" })], played: [] }} />);
+    const { container } = render(<FamilyCalendar view={{ teamName: "T", upcoming: [match({ id: "secret-id-123" })], played: [], goals: [] }} />);
 
     expect(container.innerHTML).not.toContain("secret-id-123");
     expect(container.querySelector("a, button, input")).toBeNull();

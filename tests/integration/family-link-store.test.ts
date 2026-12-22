@@ -55,15 +55,36 @@ describe("family link over Supabase", () => {
     const calendar = await readAsAnon(hashOf(token));
     expect(calendar?.teamName).toContain("family-owner");
     expect(calendar?.matches.map((match) => match.opponent)).toEqual(["Rival Uno", "Rival Dos"]);
-    expect(calendar?.matches[0]).toEqual({ id: "000000", date: "2026-12-10", kickoffAt: Date.parse("2026-12-10T10:00:00Z"), opponent: "Rival Uno", isHome: true, round: 7, competition: "4a Andaluza" });
+    expect(calendar?.matches[0]).toEqual({
+      id: "000000",
+      date: "2026-12-10",
+      kickoffAt: Date.parse("2026-12-10T10:00:00Z"),
+      opponent: "Rival Uno",
+      isHome: true,
+      round: 7,
+      competition: "4a Andaluza",
+      format: FORMAT_PRESETS.F7,
+      events: [],
+      guests: [],
+    });
     expect(calendar?.matches[1]).toMatchObject({ kickoffAt: null, isHome: false, round: null, competition: null });
 
-    // The raw document carries exactly the whitelist, with no ids, scores, venue, kit or player data.
+    // The raw document carries exactly the whitelist: no match ids, venue or kit; events are score-only (5.2).
     const raw = await createAnonClient().rpc("family_calendar", { p_token_hash: hashOf(token) });
     const document = raw.data as { team_name: string; matches: Record<string, unknown>[] };
-    expect(Object.keys(document).sort()).toEqual(["matches", "team_name"]);
+    expect(Object.keys(document).sort()).toEqual(["archived_scorers", "matches", "players", "team_name"]);
     for (const match of document.matches) {
-      expect(Object.keys(match).sort()).toEqual(["competition", "is_home", "kickoff_at", "match_date", "opponent", "round"]);
+      expect(Object.keys(match).sort()).toEqual([
+        "competition",
+        "events",
+        "format",
+        "guests",
+        "is_home",
+        "kickoff_at",
+        "match_date",
+        "opponent",
+        "round",
+      ]);
     }
   });
 

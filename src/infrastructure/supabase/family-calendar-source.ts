@@ -1,6 +1,14 @@
 import "server-only";
 
-import type { FamilyCalendarData, FamilyCalendarSource, FamilyMatch } from "@/application/family/ports";
+import type {
+  FamilyCalendarData,
+  FamilyCalendarSource,
+  FamilyGuest,
+  FamilyMatchData,
+  FamilySquadMember,
+} from "@/application/family/ports";
+import type { RecordedEvent } from "@/domain/match";
+import { validateMatchFormat, type MatchFormat } from "@/domain/team";
 
 import type { AnonClient } from "./anon-client";
 
@@ -31,9 +39,82 @@ function roundOrNull(value: unknown): number | null {
 /** The database's own position is the id, zero-padded so that the domain's text tie-break keeps that order. */
 const ordinal = (index: number): string => String(index).padStart(6, "0");
 
-function toMatch(raw: unknown, index: number): FamilyMatch {
-  if (typeof raw !== "object" || raw === null) throw new Error(MALFORMED);
-  const row = raw as Record<string, unknown>;
+function record(value: unknown): Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error(MALFORMED);
+  return value as Record<string, unknown>;
+}
+
+function list(value: unknown): readonly unknown[] {
+  if (!Array.isArray(value)) throw new Error(MALFORMED);
+  return value;
+}
+
+function integer(value: unknown): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value)) throw new Error(MALFORMED);
+  return value;
+}
+
+function parseFormat(value: unknown): MatchFormat {
+  const raw = record(value);
+  // The domain validator reads fields off the object it is handed, which is checked to be an object above.
+  const checked = validateMatchFormat(raw as unknown as MatchFormat);
+  if (!checked.ok) throw new Error(MALFORMED);
+  return checked.value;
+}
+
+function parseMinute(value: unknown): { period: number; minute: number } {
+  const raw = record(value);
+  return { period: integer(raw.period), minute: integer(raw.minute) };
+}
+
+/**
+ * Rebuilds one event key by key from the whitelist of the RPC. Any other type, or a missing or mistyped key, is a
+ * malformed document: a lineup, substitution or unknown type must never reach the family page, not even by accident.
+ */
+function toEvent(raw: unknown): RecordedEvent {
+  const row = record(raw);
+  const event = record(row.event);
+  const base = { sequence: integer(row.sequence), id: text(event.id), at: integer(event.at) };
+  switch (event.type) {
+    case "period-started":
+    case "clock-paused":
+    case "clock-resumed":
+    case "period-ended":
+      return { ...base, type: event.type };
+    case "goal-scored":
+      return {
+        ...base,
+        type: "goal-scored",
+        ...(event.scorer === undefined ? {} : { scorer: text(event.scorer) }),
+        ...(event.opponentOwnGoal === undefined ? {} : { opponentOwnGoal: flag(event.opponentOwnGoal) }),
+        ...(event.minute === undefined ? {} : { minute: parseMinute(event.minute) }),
+      };
+    case "opponent-goal-scored":
+      return { ...base, type: "opponent-goal-scored", ...(event.minute === undefined ? {} : { minute: parseMinute(event.minute) }) };
+    case "void":
+      return { ...base, type: "void", targetId: text(event.targetId) };
+    default:
+      throw new Error(MALFORMED);
+  }
+}
+
+function flag(value: unknown): boolean {
+  if (typeof value !== "boolean") throw new Error(MALFORMED);
+  return value;
+}
+
+function toGuest(raw: unknown): FamilyGuest {
+  const row = record(raw);
+  return { id: text(row.id), name: text(row.name) };
+}
+
+function toMember(raw: unknown): FamilySquadMember {
+  const row = record(raw);
+  return { id: text(row.id), name: text(row.name), numbers: list(row.numbers).map(integer) };
+}
+
+function toMatch(raw: unknown, index: number): FamilyMatchData {
+  const row = record(raw);
   if (typeof row.is_home !== "boolean") throw new Error(MALFORMED);
   return {
     id: ordinal(index),
@@ -43,6 +124,9 @@ function toMatch(raw: unknown, index: number): FamilyMatch {
     isHome: row.is_home,
     round: roundOrNull(row.round),
     competition: textOrNull(row.competition),
+    format: parseFormat(row.format),
+    events: list(row.events).map(toEvent),
+    guests: list(row.guests).map(toGuest),
   };
 }
 
@@ -57,12 +141,12 @@ export function createFamilyCalendarSource(client: AnonClient): FamilyCalendarSo
       const { data, error } = await client.rpc("family_calendar", { p_token_hash: tokenHash });
       if (error) throw new Error("Could not load the family calendar");
       if (data === null || data === undefined) return null;
-      if (typeof data !== "object") throw new Error(MALFORMED);
-      const document = data as Record<string, unknown>;
-      if (!Array.isArray(document.matches)) throw new Error(MALFORMED);
+      const document = record(data);
       const calendar: FamilyCalendarData = {
         teamName: text(document.team_name),
-        matches: document.matches.map(toMatch),
+        matches: list(document.matches).map(toMatch),
+        players: list(document.players).map(toMember),
+        archivedScorers: list(document.archived_scorers).map(toMember),
       };
       return calendar;
     },

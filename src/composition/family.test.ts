@@ -102,14 +102,14 @@ describe("familyCalendarFor", () => {
 
   it("reads through the anon client with the hash and never touches cookies or the session client", async () => {
     const rpc = vi.fn(async () => ({
-      data: { team_name: "Benjamín", matches: [] },
+      data: { team_name: "Benjamín", matches: [], players: [], archived_scorers: [] },
       error: null,
     }));
     createAnonClient.mockReturnValue({ rpc });
 
     const view = await familyCalendarFor(TOKEN);
 
-    expect(view).toEqual({ teamName: "Benjamín", upcoming: [], played: [] });
+    expect(view).toEqual({ teamName: "Benjamín", upcoming: [], played: [], goals: [] });
     expect(rpc).toHaveBeenCalledWith("family_calendar", {
       p_token_hash: createHash("sha256").update(TOKEN).digest("hex"),
     });
