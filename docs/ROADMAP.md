@@ -1340,6 +1340,51 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - Documentos actualizados: `docs/ROADMAP.md` (esta nota, el prompt del 3.3 y el registro de desviaciones), `docs/DECISIONS.md` (D-47 nueva, D-28 y D-46 enmendadas, índice), `docs/ARCHITECTURE.md` y `docs/DESIGN-ROADMAP.md`.
 - Cierre (2026-12-18): cambio SDD `rfaf-refresh` archivado (Engram: `sdd/rfaf-refresh/archive-report`), con 39 de 39 tareas y sin forzar el estado nativo. Veredicto de verificación: PASS WITH WARNINGS, sin críticos, 19 de 19 requisitos y 67 de 67 escenarios. Especificaciones principales: `sdd/specs/rfaf-refresh` (nueva) y `sdd/specs/rfaf-team-import` (creada ahora, porque el 3.2 no la había escrito). Avisos aceptados como notas: la concurrencia real del aplicado solo se cubre en parte (`FOR UPDATE` comprobado en el código de la función y una segunda ejecución en serie, sin dos confirmaciones simultáneas) y falta la tabla de evidencias TDD por tarea en el progreso del aplicado. La pasada visual que el informe de archivo daba por pendiente se hizo después (ver la nota de la revisión visual). Quedan pendientes del cierre de la Fase 3 las comprobaciones de «Revisar», `RFAF_CONTACT` en Vercel y la migración `20261219090000_rfaf_refresh.sql` en la base remota.
 
+## [ ] 3.4 · Diagnóstico de la importación en producción
+
+**Objetivo.** Saber por qué falla en producción la importación desde la RFAF (hallazgo de las
+pruebas manuales del 2026-12-22). Este paso solo **diagnostica**: añade una traza estructural y
+sin nombres a los registros del servidor y no arregla el fallo (D-53).
+
+**Cambio SDD.** `rfaf-production-diagnostics`
+
+**Entregables.**
+- El cliente y el adaptador de la RFAF emiten eventos saneados (peticiones, estados, redirecciones, errores de transporte y fallos de análisis con marcadores numéricos de la página) por una dependencia opcional `onTrace`; no escriben nunca en la consola.
+- La composición escribe una sola línea JSON por importación (`rfaf-import ...`): el detalle completo si falla (`console.error`) y solo el recuento si funciona (`console.info`), acotada a 50 eventos y 16 KB.
+- Sin nombres de jugadores, equipos ni rivales, cuerpos, cookies, valores de consulta, User-Agent ni `RFAF_CONTACT`; un fallo del diagnóstico nunca cambia el resultado de la importación. Decisión D-53.
+
+**Depende de.** 3.3.
+
+**Revisar.**
+- Desplegar la rama, reproducir la importación en producción (Vercel) y leer los Runtime Logs **dentro de la hora siguiente** (el plan Hobby solo los conserva una hora).
+- Comprobar que la línea `rfaf-import` identifica la secuencia de peticiones, sus estados y el analizador que falla, y que no contiene nombres ni datos personales.
+- Con lo que muestre la línea, decidir el arreglo del fallo real en otro cambio.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new rfaf-production-diagnostics
+Paso 3.4 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md
+y D-53 de docs/DECISIONS.md (traza de diagnóstico ya decidida).
+Objetivo: diagnosticar por qué falla en producción la importación desde la RFAF (pruebas
+manuales del 2026-12-22) sin arreglarla todavía.
+Entregables: el cliente y el adaptador emiten eventos saneados por `onTrace` (peticiones,
+redirecciones, errores de transporte y fallos de análisis con marcadores numéricos); la
+composición escribe una sola línea JSON `rfaf-import ...` por importación (detalle si falla,
+recuento si funciona; máximo 50 eventos y 16 KB). Nunca nombres de jugadores, equipos ni
+rivales, cuerpos, cookies, valores de consulta, User-Agent ni RFAF_CONTACT; un fallo del
+diagnóstico no cambia el resultado de la importación. Dominio y aplicación no cambian.
+Rama: la del PR `-closeout` de la Fase 3 (`feature-3-rfaf-importer-closeout`).
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
+- 2026-12-22 · Implementado en `feature-3-rfaf-importer-closeout` (cambio SDD `rfaf-production-diagnostics`, dentro del PR `-closeout` de la Fase 3, con cinco unidades de trabajo; el paso sigue sin marcar hasta archivar). Construido: ayudantes de saneado y tipos de evento (`src/infrastructure/rfaf/trace.ts`), eventos `hop` y `transport` en el cliente, eventos `parse` en el adaptador (con el tipo `RfafTraceEvent` como única exportación nueva de `index.ts`) y búfer por importación con el sumidero `log` en `src/composition/rfaf.ts`. Ver D-53.
+- Decisiones del usuario tras el diseño: el título de la página se conserva en los eventos `parse` (espacios colapsados, 80 caracteres como máximo y los nombres de equipo conocidos sustituidos por `[team]`); una redirección fuera de `www.rfaf.es` registra solo el nombre del host (`locationHost`), no su ruta.
+- Correcciones que hay que aplicar a la especificación al archivar: RID-5 (el destino de una redirección a otro host es `locationHost`, no el marcador `external`) y RID-6 (el título se conserva en los eventos `parse` y se redacta con `[team]`, en lugar de omitirse). Los eventos `hop` y `transport` llevan además su índice `hop` (0 en la primera petición de la importación).
+- Revisar (a mano, tras desplegar): ver «Revisar». Nada en `rfaf.es` se prueba desde las pruebas automáticas.
+
 ---
 
 # Fase 4 — Sin conexión y PWA
@@ -1747,3 +1792,6 @@ completa, incluidos Revisar y Prompt de arranque.
 | 2026-12-22 | 5.2 | Las pruebas de integración (`team-stats.test.ts`) se escribieron sobre código ya implementado: su rojo fue solo por expectativas mal escritas, sin cambios de producción. El contrato nuevo de `family_calendar` obligó a actualizar aserciones previas de `family-link-store.test.ts`, de `FamilyCalendar.test.tsx` y de `composition/family.test.ts`. | Mismo criterio que en 3.3, 4.1, 4.2, 4.3 y 5.1 para las pruebas de verificación entre unidades ya cubiertas por pruebas unitarias en rojo. |
 | 2026-12-22 | 5.2 | Cambio de cierre `root-redirect` (rama `feature-5-families-stats-closeout`): la portada provisional desaparece (`src/app/page.tsx` y su prueba) y `/` redirige a `/equipos` con un 307 temporal desde `redirects()` de `next.config.ts` (la regla se ejecuta antes del Proxy, no toca Supabase y conserva la cadena de consulta; un anónimo acaba en `/entrar?next=%2Fequipos`). «Mis equipos» muestra un enlace «Administración» a `/admin/equipos` solo al administrador del club: `listMyTeams` devuelve `{ teams, isClubAdmin }` con el visor que ya se resolvía (cero consultas nuevas) y las rutas de administración siguen protegidas por sí mismas. La prueba de humo `@smoke` de la portada comprueba el 307 y su `Location` sin seguir la redirección, y la comprobación de `lang="es"` pasó a `auth.spec.ts`. | Decisión del usuario: la raíz debía llevar a la aplicación y el administrador no tenía forma de llegar a `/admin` sin escribir la dirección. 307 y no 308 para poder poner una portada más adelante. Resuelve el pendiente menor «la portada no enlaza a `/entrar`». |
 | 2026-12-22 | 5.2 | En el PR de cierre, las tres pruebas de arquitectura con ESLint (`layer-boundaries`, `local-store-boundaries` y `pwa-boundaries`) calientan ESLint una vez en un `beforeAll` con su propio margen de 120 s, en lugar de cargar el arranque en frío en su primer caso. | Con la suite completa en paralelo, ese primer caso pasaba a veces del límite de 30 s (desviación del 0.5) y daba fallos sin relación con el código. El límite general sigue en 30 s. |
+| 2026-12-22 | 3.4 | Paso nuevo en una fase ya cerrada: el 3.4 «Diagnóstico de la importación en producción» se añade a la Fase 3 y viaja en su PR `-closeout` (`feature-3-rfaf-importer-closeout`). | Las pruebas manuales del 2026-12-22 encontraron que la importación falla en producción y no hay forma de ver por qué; hace falta un diagnóstico antes de arreglarlo (D-53). |
+| 2026-12-22 | 3.4 | El cambio supera el umbral de 400 líneas y el presupuesto de 800 (unas 1250 líneas añadidas, unas 900 de pruebas, frente a la previsión de 450 a 600) y se entrega como un único PR `-closeout` con un commit por unidad de trabajo. | Excepción de tamaño (`size:exception`) autorizada de antemano por «Cómo trabajamos»; el código de producción son unas 330 líneas y el resto son pruebas y documentación. |
+| 2026-12-22 | 3.4 | Respecto al diseño, los eventos `hop` y `transport` llevan su índice `hop` y se añade una prueba de arquitectura (`rfaf-trace-boundaries.test.ts`). La especificación se corrige al archivar (RID-5 y RID-6, ver las Notas del paso). | La especificación pedía índices de petición y el diseño no los incluía; la prueba de arquitectura fija que el adaptador no escriba en la consola y que la traza no llegue al dominio ni a la aplicación. |
