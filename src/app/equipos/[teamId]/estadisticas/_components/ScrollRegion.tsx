@@ -10,6 +10,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
  */
 export function ScrollRegion({ label, sortKey, children }: { label: string; sortKey: string; children: ReactNode }) {
   const region = useRef<HTMLDivElement>(null);
+  const fade = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const element = region.current;
@@ -19,8 +20,10 @@ export function ScrollRegion({ label, sortKey, children }: { label: string; sort
     const covered = element.querySelector<HTMLElement>("th[data-sticky]")?.offsetWidth ?? 0;
     const left = sorted.offsetLeft;
     const right = left + sorted.offsetWidth;
+    // While columns follow the sorted one, the fade covers the right edge: keep the sorted header clear of it.
+    const reserved = right < element.scrollWidth - 1 ? (fade.current?.offsetWidth ?? 0) : 0;
     if (left < element.scrollLeft + covered) element.scrollLeft = Math.max(0, left - covered);
-    else if (right > element.scrollLeft + element.clientWidth) element.scrollLeft = right - element.clientWidth;
+    else if (right + reserved > element.scrollLeft + element.clientWidth) element.scrollLeft = right + reserved - element.clientWidth;
   }, [sortKey]);
 
   // Phones use overlay scrollbars, so a soft fade on the right edge hints that more columns are off screen.
@@ -46,10 +49,11 @@ export function ScrollRegion({ label, sortKey, children }: { label: string; sort
         {children}
       </div>
       <div
+        ref={fade}
         aria-hidden="true"
         data-scroll-fade=""
         data-visible={moreToRight}
-        className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-r from-transparent to-board opacity-0 transition-opacity data-[visible=true]:opacity-100 motion-reduce:transition-none"
+        className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-linear-to-r from-transparent to-board opacity-0 transition-opacity data-[visible=true]:opacity-100 motion-reduce:transition-none"
       />
     </div>
   );

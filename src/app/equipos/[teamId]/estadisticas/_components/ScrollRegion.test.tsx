@@ -4,15 +4,22 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ScrollRegion } from "@/app/equipos/[teamId]/estadisticas/_components/ScrollRegion";
 
 // jsdom has no layout: give the elements the geometry of a 360 px region over a wider table.
-function layout(positions: Record<string, { left: number; width: number }>, region = { clientWidth: 300, stickyWidth: 100 }) {
+function layout(
+  positions: Record<string, { left: number; width: number }>,
+  region: { clientWidth: number; stickyWidth: number; scrollWidth?: number; fadeWidth?: number } = { clientWidth: 300, stickyWidth: 100 },
+) {
   vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (this: HTMLElement) {
     return positions[this.getAttribute("data-col") ?? ""]?.left ?? 0;
   });
   vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+    if (this.hasAttribute("data-scroll-fade")) return region.fadeWidth ?? 0;
     return this.getAttribute("data-sticky") === null ? (positions[this.getAttribute("data-col") ?? ""]?.width ?? 0) : region.stickyWidth;
   });
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
     return this.getAttribute("role") === "region" ? region.clientWidth : 0;
+  });
+  vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (this: HTMLElement) {
+    return this.getAttribute("role") === "region" ? (region.scrollWidth ?? 0) : 0;
   });
 }
 
@@ -50,6 +57,36 @@ describe("ScrollRegion", () => {
 
   it("scrolls the sorted header into view when it is off to the right", () => {
     layout({ name: { left: 0, width: 100 }, matches: { left: 100, width: 90 }, goals: { left: 400, width: 80 } });
+    renderRegion("Goles");
+
+    expect(screen.getByRole("region").scrollLeft).toBe(480 - 300);
+  });
+
+  it("keeps the sorted header clear of the right-edge fade when more columns follow it", () => {
+    layout(
+      { name: { left: 0, width: 100 }, matches: { left: 100, width: 90 }, goals: { left: 400, width: 80 } },
+      { clientWidth: 300, stickyWidth: 100, scrollWidth: 600, fadeWidth: 40 },
+    );
+    renderRegion("Goles");
+
+    expect(screen.getByRole("region").scrollLeft).toBe(480 + 40 - 300);
+  });
+
+  it("scrolls a visible sorted header out from under the fade", () => {
+    layout(
+      { name: { left: 0, width: 100 }, matches: { left: 100, width: 90 }, goals: { left: 190, width: 90 } },
+      { clientWidth: 300, stickyWidth: 100, scrollWidth: 600, fadeWidth: 40 },
+    );
+    renderRegion("Goles");
+
+    expect(screen.getByRole("region").scrollLeft).toBe(280 + 40 - 300);
+  });
+
+  it("does not reserve room for the fade when the sorted header is the last column", () => {
+    layout(
+      { name: { left: 0, width: 100 }, matches: { left: 100, width: 90 }, goals: { left: 400, width: 80 } },
+      { clientWidth: 300, stickyWidth: 100, scrollWidth: 480, fadeWidth: 40 },
+    );
     renderRegion("Goles");
 
     expect(screen.getByRole("region").scrollLeft).toBe(480 - 300);
