@@ -301,6 +301,47 @@ describe("one rfaf-import log line per import (D-53, RID-7 to RID-10)", () => {
     expect((calls[0] as LogCall)[1]).not.toContain("secret");
   });
 
+  it("D-54 a failure after an empty 200 and its empty repeat counts both requests and flags only the second hop", async () => {
+    const { calls, log } = recorder();
+    const stub = vi.fn<FetchLike>(
+      async () => new Response(new Uint8Array(0), { status: 200, headers: { "Set-Cookie": "sid=SECRETCOOKIE; Path=/" } }),
+    );
+
+    const result = await preview(createRfafImporter(wiring(stub, { log })));
+
+    expect(result).toEqual({ ok: false, error: { kind: "import", reason: "unexpected-page" } });
+    expect(stub).toHaveBeenCalledTimes(2);
+    const body = bodyOf((calls[0] as LogCall)[1]);
+    expect(body).toMatchObject({ outcome: "failed", reason: "unexpected-page", requests: 2 });
+    const hops = (body.events as Array<Record<string, unknown>>).filter((event) => event.kind === "hop");
+    expect(hops).toEqual([
+      expect.objectContaining({ hop: 0, status: 200, bytes: 0, setCookie: true }),
+      expect.objectContaining({ hop: 1, status: 200, bytes: 0, setCookie: true, repeat: true }),
+    ]);
+    expect(hops[0]).not.toHaveProperty("repeat");
+    expect((calls[0] as LogCall)[1]).not.toMatch(/sid|SECRETCOOKIE/i);
+  });
+
+  it("RID-8 S3 a success that needed repeats counts them and keeps exactly the keys v, outcome and requests", async () => {
+    const { calls, log } = recorder();
+    const seen = new Map<string, number>();
+    const stub = vi.fn<FetchLike>(async (url) => {
+      const times = (seen.get(url) ?? 0) + 1;
+      seen.set(url, times);
+      if (times === 1) return new Response(new Uint8Array(0), { status: 200, headers: { "Set-Cookie": "sid=1; Path=/" } });
+      return new Response(fixture(new URL(url).pathname.endsWith("NFG_VisEquipos") ? "team.html" : "calendar.html"));
+    });
+
+    expect((await preview(createRfafImporter(wiring(stub, { log })))).ok).toBe(true);
+
+    expect(calls).toHaveLength(1);
+    const [level, line] = calls[0] as LogCall;
+    expect(level).toBe("info");
+    expect(bodyOf(line)).toEqual({ v: 1, outcome: "ok", requests: 4 });
+    expect(Object.keys(bodyOf(line))).toEqual(["v", "outcome", "requests"]);
+    expect(line).not.toContain("repeat");
+  });
+
   it("RID-8 a successful import logs one info line with only the version, the outcome and the request count", async () => {
     const { calls, log } = recorder();
     const { fetchStub } = rfafStub();
