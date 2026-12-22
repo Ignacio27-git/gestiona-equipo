@@ -60,6 +60,17 @@ describe("my teams page", () => {
     expect(screen.getByRole("link", { name: "Administración" })).toHaveAttribute("href", "/admin/equipos");
   });
 
+  it("groups the admin entry link with «Salir», away from the team list", async () => {
+    myTeams.mockResolvedValue({ ok: true, value: { teams: [], isClubAdmin: true } });
+
+    render(await MyTeamsPage());
+
+    const link = screen.getByRole("link", { name: "Administración" });
+    const group = link.closest("[data-account-actions]");
+    expect(group).not.toBeNull();
+    expect(group).toContainElement(screen.getByRole("button", { name: "Salir" }));
+  });
+
   it("does not render the admin entry link for a coach who is not admin (S9)", async () => {
     myTeams.mockResolvedValue({
       ok: true,

@@ -19,8 +19,11 @@ export default async function MyTeamsPage() {
     <main className="mx-auto flex w-full max-w-[560px] flex-1 flex-col gap-6 px-4 py-8">
       <h1 className="type-headline">Mis equipos</h1>
       <TeamList teams={result.value.teams} />
-      {result.value.isClubAdmin && <LinkButton href="/admin/equipos" tone="outline" label="Administración" />}
-      <LogoutButton action={logoutAction} />
+      {/* Account actions sit together at the bottom, apart from the team cards they would otherwise look like. */}
+      <div data-account-actions="" className="mt-auto grid gap-3">
+        {result.value.isClubAdmin && <LinkButton href="/admin/equipos" tone="outline" label="Administración" />}
+        <LogoutButton action={logoutAction} />
+      </div>
     </main>
   );
 }
