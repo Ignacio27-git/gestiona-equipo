@@ -1531,7 +1531,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 
 ---
 
-## [ ] 5.2 · Estadísticas del equipo
+## [x] 5.2 · Estadísticas del equipo
 
 **Objetivo.** Minutos y goles acumulados por jugador en la temporada.
 
@@ -1569,7 +1569,10 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - Pruebas (2026-12-22, árbol `ce65118`): `pnpm test` 4747 (las pruebas de arquitectura con ESLint pueden pasar del límite de 30 s en el primer caso por el arranque en frío de ESLint; con más margen pasan las 249); `pnpm lint` (sin errores; quedan los 2 avisos previos de `rfaf-refresh.test.ts`) y `pnpm typecheck` limpios; `pnpm test:db` 21 archivos y 550 aserciones en verde (sin cambios de SQL desde la unidad 1); `pnpm test:integration` 86 en verde; e2e `team-stats` y `family-link` en verde y la suite e2e completa, 190 en verde.
 - Tamaño del paso: 4.070 líneas añadidas y 81 borradas en 44 archivos fuera de la documentación (unas 2.880 son pruebas y pgTAP); ver el registro de desviaciones.
 - Revisión visual con el MCP de Playwright (regla 14), hecha dos veces el 2026-12-22: la tabla del entrenador (con datos, vacía, con partidos que no se han podido contar y con orden activo) y la página de familias (resultados, «Resultado pendiente» y goles de la temporada) en móvil. Todos los hallazgos de la primera se corrigieron en `b89b29e` y `6c7f5a0`, con prueba en rojo y luego en verde; la segunda pasada lo confirmó y encontró que a 414 px nada indicaba que la tabla se desplaza en horizontal, corregido en `832e6ff` con un degradado en el borde derecho. Dos pasadas más revisaron el degradado: tapaba la columna recién ordenada, corregido en `ce65118`, y la última lo confirmó. Queda aceptada una franja de 1 px de subpíxel junto a la columna fija. Detalle visual en `docs/DESIGN-ROADMAP.md`.
-- Pendiente: aplicar la migración `20261222090000_family_season.sql` en la base remota junto con el código en el despliegue de la Fase 5 (de expansión; se revierte con una compensatoria que restaura el cuerpo del 5.1, D-25). Quedan las comprobaciones de «Revisar» a mano (minutos de un jugador en dos partidos y el enlace en un móvil real), la verificación (`sdd-verify`) y el archivo del cambio.
+- Pendiente: aplicar la migración `20261222090000_family_season.sql` en la base remota junto con el código en el despliegue de la Fase 5 (de expansión; se revierte con una compensatoria que restaura el cuerpo del 5.1, D-25). Quedan las comprobaciones de «Revisar» a mano (minutos de un jugador en dos partidos y el enlace en un móvil real).
+- Verificación final (2026-12-22, `sdd-verify`: PASS con avisos, sin críticos; todos los requisitos y escenarios TS-1 a TS-14 y FG-1 a FG-12 cubiertos por pruebas en verde): `pnpm test` 4747 pruebas (las de arquitectura con ESLint pueden pasar del límite de 30 s en el primer caso por el arranque en frío; con más margen pasan), `pnpm lint` y `pnpm typecheck` sin errores, `pnpm test:db` 550 aserciones pgTAP en verde, `pnpm test:integration` 86 en verde y `pnpm test:e2e` 190 en verde.
+- Avisos: la especificación hablaba de un RPC nuevo y se amplió `family_calendar` (ya recogido en D-52); faltaban por marcar las tareas de revisión visual y documentación. Al archivar, la especificación principal se ajustó a lo construido: «Números» como última columna, estado vacío solo con el mensaje, orden solo en el bloque de la plantilla, `?orden=` no válido sin leer la cookie y marcador con los nombres de los equipos.
+- Cambio SDD `team-stats` archivado el 2026-12-22.
 - Documentos actualizados: `docs/ROADMAP.md` (esta nota y el registro de desviaciones), `docs/DECISIONS.md` (D-16 cerrada, D-52 nueva, D-22 cerrada, enmienda de D-51, ampliación de D-07 e índice), `docs/ARCHITECTURE.md` y `docs/DESIGN-ROADMAP.md`.
 
 ---
