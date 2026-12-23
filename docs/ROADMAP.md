@@ -1390,7 +1390,7 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 - Especificaciones principales actualizadas al archivar (Engram): `sdd/specs/rfaf-import-diagnostics` (nueva), `sdd/specs/rfaf-team-onboarding` (RTO-8 modificado; S-RTO-19b y S-RTO-19c añadidos) y `sdd/specs/rfaf-team-import` (RI-10 modificado; S2 sustituido y S4 añadido). Las correcciones pedidas al archivar quedan aplicadas (RID-5 con `locationHost`, RID-6 con el título conservado y `[team]`).
 - Cambio SDD `rfaf-production-diagnostics` archivado el 2026-12-22 (Engram: `sdd/rfaf-production-diagnostics/archive-report`). Paso marcado como hecho. Documentos actualizados en este cierre: `docs/ROADMAP.md`.
 
-## [ ] 3.5 · Repetir la petición cuando la RFAF responde vacío
+## [x] 3.5 · Repetir la petición cuando la RFAF responde vacío
 
 **Rama:** `feature-3-rfaf-importer-closeout-2`
 
@@ -1432,9 +1432,55 @@ Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.m
 ```
 
 **Notas:**
-- 2026-12-22 · Implementado en `feature-3-rfaf-importer-closeout-2` (cambio SDD `rfaf-session-retry`, cinco unidades de trabajo, un commit cada una). Construido: la repetición única en `run()` de `src/infrastructure/rfaf/client.ts`, el campo opcional `repeat?: true` del evento `hop` en `trace.ts` y pruebas del cliente, del adaptador y de la línea `rfaf-import`. Ver D-54. El paso sigue sin marcar hasta comprobar en producción.
+- 2026-12-22 · Implementado en `feature-3-rfaf-importer-closeout-2` (cambio SDD `rfaf-session-retry`, cinco unidades de trabajo, un commit cada una). Construido: la repetición única en `run()` de `src/infrastructure/rfaf/client.ts`, el campo opcional `repeat?: true` del evento `hop` en `trace.ts` y pruebas del cliente, del adaptador y de la línea `rfaf-import`. Ver D-54. El paso se marcó al archivar (2026-12-23), tras la comprobación en producción descrita abajo.
 - Comprobaciones: `pnpm lint` sin errores (dos avisos previos en `tests/integration/rfaf-refresh.test.ts`), `pnpm typecheck` correcto y `pnpm test` en verde (354 archivos, 4874 pruebas). Nada en `rfaf.es` se prueba desde las pruebas automáticas.
 - Revisar (a mano, tras desplegar): ver «Revisar». La hipótesis de que la primera petición solo calienta la sesión sigue sin probarse.
+- Verificación (2026-12-23, `sdd-verify` de `rfaf-session-retry`): veredicto PASS, 0 críticos y 0 bloqueantes; 6 de 6 requisitos y 25 de 25 escenarios (24 automáticos y 1 manual, SPEC-M1). `pnpm test` en verde (354 archivos, 4874 pruebas), `pnpm typecheck` correcto y `pnpm lint` sin errores (dos avisos previos en `tests/integration/rfaf-refresh.test.ts`).
+- Resultado en producción (2026-12-22, tras el PR #14): la traza muestra dos respuestas 200 vacías seguidas; la segunda lleva `repeat: true` y el resultado es `failed`. La importación sigue fallando, así que la repetición no basta y la hipótesis de que la primera petición solo calienta la sesión queda descartada.
+- Investigación (2026-12-23): la función de producción y la de vista previa se ejecutan en `fra1`, según la pestaña Resources del despliegue y el detalle de la petición («Received in Paris (cdg1) → Routed to Frankfurt (fra1)»). El `cdg1` del campo Execution del registro es el punto de entrada, no la región de la función; esto corrige la lectura del 3.4 (ver el registro de desviaciones). Con el mismo código, la misma región y el mismo User-Agent, producción recibe la página vacía y la vista previa recibe la página completa. Hipótesis principal, sin confirmar: la RFAF filtra las IP de salida de producción.
+- Siguiente paso: el 3.6 (más abajo) añade a la traza los nombres de las cabeceras y de las cookies de respuesta, más una lista cerrada de valores, para comparar producción y vista previa. Exigió enmendar D-53 (D-55).
+- Cambio SDD `rfaf-session-retry` archivado el 2026-12-23 (Engram: `sdd/rfaf-session-retry/archive-report`). Especificaciones principales: `sdd/specs/rfaf-request-policy` (nueva, RP-1..RP-12) y `sdd/specs/rfaf-import-diagnostics` (RID-1, RID-3, RID-7 y RID-8 modificados). Cierre en la rama `feature-3-rfaf-importer-closeout-3` (ver el registro de desviaciones). Documentos actualizados en este cierre: `docs/ROADMAP.md`.
+
+## [ ] 3.6 · Nombres de cookies y cabeceras de la RFAF en la traza
+
+**Rama:** `feature-3-rfaf-importer-closeout-3`
+
+**Objetivo.** Comparar, con la traza, lo que la RFAF responde a producción y a una vista previa
+con el mismo código, la misma región y el mismo User-Agent, para confirmar o descartar que filtre
+las IP de salida de producción. El paso solo **diagnostica**: no cambia ninguna petición (D-55).
+
+**Cambio SDD.** `rfaf-response-fingerprint`
+
+**Entregables.**
+- Cada evento `hop` de la traza lleva `headers` y `cookies` (solo nombres, saneados, sin repetidos, ordenados y como mucho 30) y, si la respuesta trae alguna, `headerValues` con la lista cerrada `server`, `via`, `x-powered-by`, `content-length`, `x-cache`, `x-served-by` y `cf-ray` (valores saneados o `"invalid"`).
+- Nunca valores de cookies, atributos de cookies, valores de otras cabeceras ni `RFAF_CONTACT`. Los eventos `transport` y `parse` no cambian.
+- Saneadores puros en `src/infrastructure/rfaf/trace.ts`, relleno en el cliente y pruebas; los límites de 50 eventos y 16 KB por línea se mantienen.
+- Decisión D-55 (enmienda de D-53) en `docs/DECISIONS.md`; `docs/ARCHITECTURE.md` actualizado.
+
+**Depende de.** 3.5.
+
+**Revisar.**
+- Desplegar la rama, importar el mismo equipo en producción y en una vista previa y leer las dos líneas `rfaf-import` en los Runtime Logs **dentro de la hora siguiente** (el plan Hobby solo los conserva una hora).
+- Comparar `headers`, `cookies` y `headerValues` de ambas y anotar aquí el veredicto (SPEC-M1): `confirmed` (difieren de un modo que apoya un filtro por IP), `refuted` (difieren de un modo que lo contradice) o `inconclusive` (se parecen o falta una línea). Comprobar que ninguna línea lleva valores de cookies ni otros datos prohibidos.
+
+**Prompt de arranque.**
+
+```text
+/gentle-sdd-new rfaf-response-fingerprint
+Paso 3.6 de docs/ROADMAP.md. Lee antes los documentos de «Antes de empezar» de CLAUDE.md,
+D-53, D-54 y D-55 de docs/DECISIONS.md y las Notas del paso 3.5 (resultado en producción e
+investigación).
+Objetivo: añadir al evento `hop` de la traza `headers` y `cookies` (nombres saneados, sin
+valores ni atributos) y `headerValues` (lista cerrada de siete cabeceras, valores saneados o
+"invalid"), para comparar producción y vista previa. No cambia ninguna petición.
+Entregables: saneadores en `src/infrastructure/rfaf/trace.ts`, relleno en el cliente, pruebas,
+D-55 en docs/DECISIONS.md y docs/ARCHITECTURE.md. Dominio y aplicación no cambian.
+Rama: `feature-3-rfaf-importer-closeout-3`.
+Pregunta antes de decidir cualquier cosa abierta.
+Al terminar, actualiza los documentos según el registro obligatorio de CLAUDE.md.
+```
+
+**Notas:**
 
 ---
 
@@ -1850,3 +1896,6 @@ completa, incluidos Revisar y Prompt de arranque.
 | 2026-12-22 | Fase 3 | Segunda rama de cierre de la Fase 3, `feature-3-rfaf-importer-closeout-2`, creada desde `main` tras el PR #13, con un PR de cierre adicional para cerrar el paso 3.4. Esa rama llevará también más adelante el paso del arreglo del fallo de producción. Es una excepción a la regla de un PR `-closeout` como mucho. | La rama anterior ya se fusionó con el PR #13, así que el cierre del 3.4 necesita una rama nueva desde `main`. Aprobado por el usuario. |
 | 2026-12-22 | 3.4 | Vercel ejecutó la función en la región `cdg1` (París), aunque `vercel.json` declara `fra1` (Fráncfort). Sigue siendo la UE y no se cambia nada en este paso; pendiente de comprobar. | Observado en la línea de producción del 2026-12-22; la regla 11 exige alojamiento en la UE y sigue cumpliéndose. |
 | 2026-12-22 | 3.5 | Paso nuevo en una fase ya cerrada: el 3.5 «Repetir la petición cuando la RFAF responde vacío» se añade a la Fase 3 y viaja en el segundo PR `-closeout` (`feature-3-rfaf-importer-closeout-2`). | El hallazgo de producción del 3.4 (200 vacío con cookie) pide una excepción acotada a la regla de no reintentar (D-54); el PR de cierre ya está aprobado como excepción a la regla de un PR `-closeout`. |
+| 2026-12-23 | 3.4 | Corrección de la fila del 2026-12-22 sobre la región `cdg1`: fue una lectura errónea. `cdg1` es la región del punto de entrada (ingress) que muestra el campo Execution del registro, no la región de la función; la pestaña Resources del despliegue y el detalle de la petición («Received in Paris (cdg1) → Routed to Frankfurt (fra1)») muestran que la función se ejecuta en `fra1`, como declara `vercel.json`. La fila original no se reescribe. | Revisión del 2026-12-23 de la traza de producción y del despliegue. La regla 11 (UE) se cumple en ambos casos. |
+| 2026-12-23 | Fase 3 | Tercera rama de cierre de la Fase 3, `feature-3-rfaf-importer-closeout-3`, creada desde `main` tras el PR #14, para cerrar el paso 3.5 (archivado el 2026-12-23) y llevar el paso de seguimiento 3.6 (no se añade en este cambio). Es una excepción a la regla de un PR `-closeout` como mucho. | La rama `-closeout-2` ya se fusionó con el PR #14, así que el cierre del 3.5 necesita una rama nueva desde `main`. Aprobado por el usuario. |
+| 2026-12-23 | 3.6 | Paso nuevo en una fase ya cerrada: el 3.6 «Nombres de cookies y cabeceras de la RFAF en la traza» se añade a la Fase 3 y viaja en la tercera rama de cierre (`feature-3-rfaf-importer-closeout-3`), cuya excepción ya consta en la fila anterior. | La investigación del 3.5 apunta a un filtro por IP de salida; hace falta comparar las respuestas de producción y de la vista previa, y la regla RID-3 prohibía los nombres de cookies (enmienda D-55). |

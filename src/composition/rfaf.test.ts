@@ -221,8 +221,8 @@ describe("one rfaf-import log line per import (D-53, RID-7 to RID-10)", () => {
       requests: 2,
       elapsedMs: 0,
       events: [
-        { kind: "hop", hop: 0, path: "/pnfg/NPcd/NFG_VisEquipos?Codigo_Equipo&cod_primaria", status: 302, contentType: null, bytes: null, setCookie: true, location: "/login?returnUrl" },
-        { kind: "hop", hop: 1, path: "/login?returnUrl", status: 200, contentType: "text/plain", bytes: expect.any(Number), setCookie: false, location: null },
+        { kind: "hop", hop: 0, path: "/pnfg/NPcd/NFG_VisEquipos?Codigo_Equipo&cod_primaria", status: 302, contentType: null, bytes: null, setCookie: true, location: "/login?returnUrl", headers: ["location", "set-cookie"], cookies: ["sid"] },
+        { kind: "hop", hop: 1, path: "/login?returnUrl", status: 200, contentType: "text/plain", bytes: expect.any(Number), setCookie: false, location: null, headers: ["content-type"], cookies: [] },
         {
           kind: "parse",
           parser: "squad",
@@ -248,7 +248,11 @@ describe("one rfaf-import log line per import (D-53, RID-7 to RID-10)", () => {
     expect(calls).toHaveLength(1);
     const line = (calls[0] as LogCall)[1];
     expect(bodyOf(line).events).toEqual(expect.arrayContaining([expect.objectContaining({ parser: "calendar", title: "Calendario [team]" })]));
-    for (const leak of ["Player 01", "MEDINA", "45111796", "1000119", "1000120", "48466362", "SECRETCOOKIE", "sid", "SENTINEL", SENTINEL, "automated-client", "gestiona-equipo"]) {
+    // D-55: the cookie NAME is allowed, but only inside `cookies`; its value and the contact never appear.
+    const hops = (bodyOf(line).events as Array<Record<string, unknown>>).filter((event) => event.kind === "hop");
+    expect(hops[0]).toMatchObject({ cookies: ["sid"] });
+    expect(JSON.stringify(hops.map((hop) => ({ ...hop, cookies: [] })))).not.toContain("sid");
+    for (const leak of ["Player 01", "MEDINA", "45111796", "1000119", "1000120", "48466362", "SECRETCOOKIE", "SENTINEL", SENTINEL, "automated-client", "gestiona-equipo"]) {
       expect(line.toLowerCase()).not.toContain(leak.toLowerCase());
     }
   });
@@ -319,7 +323,8 @@ describe("one rfaf-import log line per import (D-53, RID-7 to RID-10)", () => {
       expect.objectContaining({ hop: 1, status: 200, bytes: 0, setCookie: true, repeat: true }),
     ]);
     expect(hops[0]).not.toHaveProperty("repeat");
-    expect((calls[0] as LogCall)[1]).not.toMatch(/sid|SECRETCOOKIE/i);
+    expect(hops).toEqual([expect.objectContaining({ cookies: ["sid"] }), expect.objectContaining({ cookies: ["sid"] })]);
+    expect((calls[0] as LogCall)[1]).not.toMatch(/SECRETCOOKIE/i);
   });
 
   it("RID-8 S3 a success that needed repeats counts them and keeps exactly the keys v, outcome and requests", async () => {

@@ -35,7 +35,9 @@ function wiring(log: (level: "info" | "error", line: string) => void) {
   return { ...base, contact: () => "club@example.test", log };
 }
 
-const hop = (n: number, title = ""): RfafTraceEvent => ({
+type HopEvent = Extract<RfafTraceEvent, { kind: "hop" }>;
+
+const hop = (n: number, title = ""): HopEvent => ({
   kind: "hop",
   hop: n,
   path: `/p${title}`,
@@ -44,6 +46,24 @@ const hop = (n: number, title = ""): RfafTraceEvent => ({
   bytes: 10,
   setCookie: false,
   location: null,
+  headers: [],
+  cookies: [],
+});
+
+/** A hop at the maximum fingerprint size: 30 names of 40 characters in both lists and seven 60-character values. */
+const bigHop = (n: number): HopEvent => ({
+  ...hop(n),
+  headers: Array.from({ length: 30 }, (_, i) => `h${String(i).padStart(2, "0")}${"a".repeat(37)}`),
+  cookies: Array.from({ length: 30 }, (_, i) => `c${String(i).padStart(2, "0")}${"b".repeat(37)}`),
+  headerValues: {
+    server: "s".repeat(60),
+    via: "v".repeat(60),
+    "x-powered-by": "p".repeat(60),
+    "content-length": "1".repeat(60),
+    "x-cache": "x".repeat(60),
+    "x-served-by": "y".repeat(60),
+    "cf-ray": "r".repeat(60),
+  },
 });
 
 afterEach(() => {
@@ -124,5 +144,23 @@ describe("bounds and safety of the rfaf-import line (RID-7 S4/S5, RID-9 S3)", ()
     };
     await expect(createRfafImporter(wiring((_l, line) => void lines.push(line))).importTeam(SOURCE)).rejects.toBe(original);
     expect(lines).toEqual([]);
+  });
+
+  it("RID-3 S21 more than 50 hops at the maximum fingerprint size still make one valid line within the caps", async () => {
+    const lines: string[] = [];
+    script.run = async (deps) => {
+      for (let n = 0; n < 60; n += 1) deps.onTrace?.(bigHop(n));
+      throw new ImporterError("blocked", "x; use manual entry");
+    };
+    await expect(createRfafImporter(wiring((_l, line) => void lines.push(line))).importTeam(SOURCE)).rejects.toThrow();
+
+    expect(lines).toHaveLength(1);
+    const line = lines[0] as string;
+    expect(line.startsWith("rfaf-import ")).toBe(true);
+    expect(Buffer.byteLength(line)).toBeLessThanOrEqual(16 * 1024);
+    const body = JSON.parse(line.slice("rfaf-import ".length)) as { events: unknown[]; droppedEvents: number };
+    expect(body.events.length).toBeGreaterThan(0);
+    expect(body.events.length).toBeLessThanOrEqual(50);
+    expect(body.droppedEvents).toBe(60 - body.events.length);
   });
 });

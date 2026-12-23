@@ -64,6 +64,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
 | D-52 | Estadísticas de la temporada (paso 5.2) | Tomada | 2026-12-22 |
 | D-53 | Traza de diagnóstico de la importación en los registros del servidor (paso 3.4) | Tomada | 2026-12-22 |
 | D-54 | Repetir una vez la petición cuando la RFAF responde vacío con cookie (paso 3.5) | Tomada | 2026-12-22 |
+| D-55 | Nombres de cabeceras y cookies de la RFAF en la traza (paso 3.6) | Tomada | 2026-12-23 |
 
 ---
 
@@ -752,6 +753,7 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
   - **Reversión.** Revertir los commits del paso o, sin tocar código, pasar un `log` que no haga nada.
 - **Alternativas descartadas.** Registrar el cuerpo de la página o sus fragmentos (datos de menores y texto de terceros); mostrar el detalle en la interfaz del administrador (D-45: los detalles son inalcanzables desde la UI); un interruptor de entorno para activar la traza (no hay forma segura de alcanzarlo en producción y el formato debe ser el mismo en desarrollo); un servicio de registro externo (más proveedores con datos de menores); escribir desde el adaptador (rompe D-04).
 - **Consecuencias.** Tras desplegar, el administrador reproduce el fallo en producción y lee los Runtime Logs de Vercel en la hora siguiente: la línea identifica la secuencia de peticiones, sus estados y el analizador que falla. Cada importación correcta añade una línea `info` con el recuento. No hay migración ni cambios de interfaz. El arreglo del fallo real será otro cambio.
+- **Enmendada por D-55 (2026-12-23, paso 3.6).** El `hop` de la traza añade los nombres de las cabeceras y de las cookies de la respuesta y una lista cerrada de valores de cabecera. Siguen prohibidos los valores de cookies, sus atributos y los valores de cualquier otra cabecera.
 
 ### D-54 · Repetir una vez la petición cuando la RFAF responde vacío con cookie (paso 3.5)
 
@@ -763,6 +765,19 @@ Registro de las decisiones tomadas y de las que siguen abiertas. Fuente: sesión
   - **Reversión.** Revertir el commit del cliente; el campo de la traza es opcional.
 - **Alternativas descartadas.** Cambiar la región de Vercel; un proxy o IP distinta; cabeceras de navegador (D-06 exige un User-Agent honesto); reintentos genéricos o con espera creciente (más tráfico hacia la RFAF y contrarios a D-06).
 - **Consecuencias.** Hasta una petición más por página (4 por importación en el mejor caso con repetición, dentro del tope de 15). Sin migración ni cambios de interfaz. Si la hipótesis es falsa, la línea `rfaf-import` mostrará dos saltos vacíos, el segundo con `repeat: true`, y se decidirá otro arreglo.
+
+### D-55 · Nombres de cabeceras y cookies de la RFAF en la traza (paso 3.6)
+
+- **Contexto.** Producción y preview se ejecutan en la misma región (`fra1`), con el mismo código y el mismo User-Agent, y aun así producción recibe un 200 vacío de la RFAF. La hipótesis principal, sin probar, es un filtro por IP de salida. La traza actual (D-53, D-54) no permite comparar ambas respuestas: solo dice que hubo `Set-Cookie`, no cuáles ni qué cabeceras llegaron (cambio `rfaf-response-fingerprint`). Este paso solo **diagnostica**: no cambia ninguna petición.
+- **Decisión.** Enmienda D-53 y levanta la prohibición de registrar nombres de cookies de RID-3 (especificación `rfaf-import-diagnostics`). D-06 no cambia: no hay ninguna petición nueva ni distinta. Cada evento `hop` (y solo él) añade:
+  - **`headers` y `cookies`.** Nombres de las cabeceras de la respuesta y de las cookies de sus `Set-Cookie`, siempre presentes (`[]` si no hay). Cada nombre se recorta de espacios, se pasa a minúsculas y solo se conserva si cumple `^[a-z0-9_.-]{1,40}$`; el que no cumple se **descarta**, nunca se acorta ni se reescribe. Sin repetidos, ordenados y, como mucho, los 30 primeros de la lista ordenada. El nombre de una cookie es el texto anterior al primer `=` de lo que precede al primer `;`; una entrada sin `=` o con el nombre vacío no da nombre.
+  - **`headerValues`.** Objeto opcional con solo las claves `server`, `via`, `x-powered-by`, `content-length`, `x-cache`, `x-served-by` y `cf-ray`, cuando la respuesta las trae. Cada valor es una cadena (también `content-length`), sin espacios en los extremos y en minúsculas; se conserva si usa solo `[a-z0-9 ._/;:()-]`, tiene como mucho 60 caracteres y no contiene `=` ni `@`; si no, vale la cadena `"invalid"`. Si no hay ninguna de las siete cabeceras, la clave no existe (ni `{}` ni `null`).
+  - **Sigue prohibido.** Valores de cookies, atributos de cookies (`Path`, `Domain`, `Expires`, `Max-Age`, `Secure`, `HttpOnly`, `SameSite`), valores de cualquier cabecera fuera de la lista cerrada, el valor de `RFAF_CONTACT` y las cabeceras de la petición. Los eventos `transport` y `parse` no llevan ninguno de los tres campos.
+  - **Dónde.** Los saneadores (`safeNames`, `cookieNames`, `safeHeaderValues`) son funciones puras en `src/infrastructure/rfaf/trace.ts` y se aplican dentro del constructor del evento del cliente, de modo que un fallo al sanearlos se descarta como cualquier otro fallo de la traza y no cambia la importación (RID-9). La composición no cambia: siguen los límites de 50 eventos y 16 KB por línea.
+  - **Verificación manual (SPEC-M1).** Tras desplegar, importar el mismo equipo en producción y en un preview y comparar, en la hora que conservan los registros de Vercel (plan Hobby), las líneas `rfaf-import`. El veredicto se anota en el paso 3.6 del plan: `confirmed` (las respuestas difieren de un modo que apoya un filtro por IP), `refuted` (difieren de un modo que lo contradice) o `inconclusive` (se parecen o falta una línea).
+  - **Reversión.** Revertir los dos primeros commits del paso (saneadores y huella del `hop`).
+- **Alternativas descartadas.** Registrar los valores completos de las cabeceras (pueden llevar datos de sesión o identificadores); registrar las cabeceras de la petición (ya se conocen y llevan el contacto); un proxy o una IP de salida distinta para comparar (cambiaría las peticiones y D-06); acortar los nombres largos (un prefijo puede filtrar parte de un valor).
+- **Consecuencias.** Cada `hop` crece (hasta 30 nombres en cada lista y siete valores de hasta 60 caracteres), por lo que en el peor caso caben menos eventos en los 16 KB de la línea y el resto se cuenta en `droppedEvents`. Riesgo residual aceptado: un nombre de cookie o de cabecera puede, en teoría, llevar un identificador; el filtro de caracteres y de longitud lo limita, y los valores quedan fuera. Sin migración ni cambios de interfaz.
 
 ---
 
