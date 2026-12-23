@@ -7,7 +7,19 @@ import { describe, expect, test, vi } from "vitest";
 import { ImporterError } from "@/application/importer/team-importer";
 
 import { parseCalendar } from "./parse-calendar";
-import { describeRedirect, pageMarkers, safePath, safeToken, sanitizeTitle, traced, type RfafTraceEvent } from "./trace";
+import {
+  HEADER_VALUE_NAMES,
+  cookieNames,
+  describeRedirect,
+  pageMarkers,
+  safeHeaderValues,
+  safeNames,
+  safePath,
+  safeToken,
+  sanitizeTitle,
+  traced,
+  type RfafTraceEvent,
+} from "./trace";
 
 const fixture = (name: string) => readFileSync(join(__dirname, "__fixtures__", name), "latin1");
 
@@ -239,5 +251,110 @@ describe("RID-2 traced", () => {
       }),
     ).toThrow(boom);
     expect(sink).not.toHaveBeenCalled();
+  });
+});
+
+describe("RID-3 safeNames", () => {
+  test("S9 lowercases, trims, de-duplicates and sorts", () => {
+    expect(safeNames(["Content-Type", "SERVER", " x-powered-by ", "server", "Date"])).toEqual([
+      "content-type",
+      "date",
+      "server",
+      "x-powered-by",
+    ]);
+  });
+
+  test("S10 invalid names are dropped and never truncated", () => {
+    const long = "a".repeat(41);
+    const result = safeNames([long, "with space", "bad@name", "", "valid-name", "a".repeat(40)]);
+    expect(result).toEqual(["a".repeat(40), "valid-name"]);
+    expect(result).not.toContain("a".repeat(41));
+  });
+
+  test("S11 keeps the first 30 of the sorted list", () => {
+    const names = Array.from({ length: 45 }, (_, i) => `h${String(i).padStart(2, "0")}`);
+    const result = safeNames([...names].reverse());
+    expect(result).toHaveLength(30);
+    expect(result).toEqual(names.slice(0, 30));
+  });
+
+  test("accepts any iterable, such as Headers keys", () => {
+    expect(safeNames(new Headers({ "X-B": "1", "X-A": "2" }).keys())).toEqual(["x-a", "x-b"]);
+  });
+});
+
+describe("RID-3 cookieNames", () => {
+  test("S12 extracts names only", () => {
+    expect(cookieNames(["sid=SECRET; Path=/; HttpOnly", "a=b=c", "flag; Secure", "=orphan", "Theme=Dark;Max-Age=5"])).toEqual([
+      "a",
+      "sid",
+      "theme",
+    ]);
+  });
+
+  test("S13 S14 neither values nor attributes surface", () => {
+    const out = cookieNames([
+      "sid=SECRET123; Path=/private; Domain=internal.example; Expires=Wed, 21 Oct 2026 07:28:00 GMT; Max-Age=999; Secure; HttpOnly; SameSite=Strict",
+    ]);
+    expect(out).toEqual(["sid"]);
+    expect(JSON.stringify(out)).not.toMatch(/SECRET123|private|internal|999|strict|path|secure/i);
+  });
+
+  test("an empty list gives an empty list", () => {
+    expect(cookieNames([])).toEqual([]);
+  });
+});
+
+describe("RID-3 safeHeaderValues", () => {
+  const headersOf = (init: Record<string, string>) => new Headers(init);
+
+  test("S17 the seven closed keys are kept lowercase and trimmed, content-length as a string", () => {
+    const values = safeHeaderValues(
+      headersOf({
+        Server: "Vercel",
+        Via: "1.1 Google",
+        "X-Powered-By": "Next.js",
+        "Content-Length": "1234",
+        "X-Cache": "HIT",
+        "X-Served-By": "cache-fra-1",
+        "CF-Ray": "8a1b2c3d4e5f-FRA",
+      }),
+    );
+    expect(values).toEqual({
+      server: "vercel",
+      via: "1.1 google",
+      "x-powered-by": "next.js",
+      "content-length": "1234",
+      "x-cache": "hit",
+      "x-served-by": "cache-fra-1",
+      "cf-ray": "8a1b2c3d4e5f-fra",
+    });
+    expect(Object.keys(values ?? {}).sort()).toEqual([...HEADER_VALUE_NAMES].sort());
+  });
+
+  test("S18 non-conforming values become invalid and the original text never appears", () => {
+    const values = safeHeaderValues(
+      headersOf({ Server: "a=b", Via: "user@host", "X-Cache": "<script>", "X-Served-By": "x".repeat(61), "CF-Ray": "ok-value" }),
+    );
+    expect(values).toEqual({
+      server: "invalid",
+      via: "invalid",
+      "x-cache": "invalid",
+      "x-served-by": "invalid",
+      "cf-ray": "ok-value",
+    });
+    expect(JSON.stringify(values)).not.toMatch(/a=b|user|script|xxxx/);
+  });
+
+  test("a 60-character value is kept and an empty one is invalid", () => {
+    const values = safeHeaderValues({ get: (name) => ({ server: "s".repeat(60), via: "" })[name] ?? null });
+    expect(values).toEqual({ server: "s".repeat(60), via: "invalid" });
+  });
+
+  test("S19 headers outside the closed list are ignored and nothing present gives undefined", () => {
+    expect(safeHeaderValues(headersOf({ Server: "x", "Set-Cookie": "sid=1", "Content-Type": "text/html", Date: "now" }))).toEqual({
+      server: "x",
+    });
+    expect(safeHeaderValues(headersOf({ "Content-Type": "text/html", "X-Request-Id": "ABC-SECRET-1" }))).toBeUndefined();
   });
 });

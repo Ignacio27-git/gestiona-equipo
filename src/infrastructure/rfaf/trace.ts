@@ -11,6 +11,7 @@ import { cleanText, normalizeName } from "./text";
 // a name or any text of the page beyond the title. The adapter stays sink-agnostic: it only calls the
 // `onTrace` it is given; the composition decides where (and whether) the events are written.
 // Step 3.5 (D-54) adds one boolean to the allowlist: `repeat: true` on the hop of the single session repeat.
+// Step 3.6 (D-55) adds header names, cookie names and a closed allowlist of header values; never other values or cookie attributes.
 
 /** Structure of a page as numbers and booleans, so a failed parse can be explained without its text. */
 export interface PageMarkers {
@@ -60,12 +61,55 @@ const MAX_TITLE = 80;
 const MAX_HOSTNAME = 100;
 const TOKEN = /^[A-Za-z0-9_.-]{1,40}$/;
 const TEAM_PLACEHOLDER = "[team]";
+const NAME = /^[a-z0-9_.-]{1,40}$/;
+const HEADER_VALUE = /^[a-z0-9 ._/;:()-]+$/;
+export const MAX_NAMES = 30;
+export const MAX_HEADER_VALUE = 60;
+
+/** The only response headers whose (sanitized) value may appear in a hop event (D-55). */
+export const HEADER_VALUE_NAMES = ["server", "via", "x-powered-by", "content-length", "x-cache", "x-served-by", "cf-ray"] as const;
+export type RfafHeaderValueName = (typeof HEADER_VALUE_NAMES)[number];
 
 /** Pathname plus the sorted, de-duplicated query parameter NAMES. Values, host, userinfo and fragment never appear. */
 export function safePath(url: URL): string {
   const names = [...new Set(url.searchParams.keys())].sort();
   const query = names.length === 0 ? "" : `?${names.join("&")}`;
   return `${url.pathname.slice(0, MAX_PATHNAME)}${query}`.slice(0, MAX_PATH);
+}
+
+/** Lowercased, trimmed, valid, unique and sorted names; an invalid name is dropped (never cut) and only the first 30 stay. */
+export function safeNames(raw: Iterable<string>): string[] {
+  const names = new Set<string>();
+  for (const item of raw) {
+    const name = item.trim().toLowerCase();
+    if (NAME.test(name)) names.add(name);
+  }
+  return [...names].sort().slice(0, MAX_NAMES);
+}
+
+/** Cookie NAMES from Set-Cookie entries: the text before the first `;`, then before the first `=`. Values and attributes never appear. */
+export function cookieNames(setCookie: readonly string[]): string[] {
+  const names: string[] = [];
+  for (const entry of setCookie) {
+    const pair = entry.split(";")[0] as string;
+    const equals = pair.indexOf("=");
+    if (equals !== -1) names.push(pair.slice(0, equals));
+  }
+  return safeNames(names);
+}
+
+/** Values of the closed header list: lowercased, trimmed, and `invalid` unless they fit the safe charset and length. */
+export function safeHeaderValues(headers: Pick<Headers, "get">): Partial<Record<RfafHeaderValueName, string>> | undefined {
+  const values: Partial<Record<RfafHeaderValueName, string>> = {};
+  let found = false;
+  for (const name of HEADER_VALUE_NAMES) {
+    const raw = headers.get(name);
+    if (raw === null) continue;
+    found = true;
+    const value = raw.trim().toLowerCase();
+    values[name] = value.length <= MAX_HEADER_VALUE && HEADER_VALUE.test(value) && !value.includes("=") && !value.includes("@") ? value : "invalid";
+  }
+  return found ? values : undefined;
 }
 
 /** What a redirect `Location` may reveal: a same-host path with query names, or only the foreign hostname. */
