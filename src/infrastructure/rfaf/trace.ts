@@ -41,6 +41,12 @@ export type RfafTraceEvent =
       locationHost?: string;
       /** Only on the one request repeated after an empty 200 with a session cookie (D-54); absent everywhere else. */
       repeat?: true;
+      /** Names of the response headers (D-55): lowercase, sorted, at most 30. Never their values. */
+      headers: string[];
+      /** Names of the cookies set by the response (D-55). Never their values or attributes. */
+      cookies: string[];
+      /** Sanitized values of the closed header list; absent when none of those headers is present. */
+      headerValues?: Partial<Record<RfafHeaderValueName, string>>;
     }
   | { kind: "transport"; hop: number; path: string; error: string; code: string | null }
   | {

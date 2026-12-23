@@ -7,7 +7,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { ImporterError } from "@/application/importer/team-importer";
 
 import { createRfafClient, type FetchLike } from "./client";
-import type { RfafTraceEvent } from "./trace";
+import { HEADER_VALUE_NAMES, type RfafTraceEvent } from "./trace";
 
 const BASE = "https://www.rfaf.es";
 const CONTACT = "club@example.test";
@@ -361,6 +361,8 @@ describe("RID-1 trace events from every response", () => {
         bytes: "<html>ok</html>".length,
         setCookie: false,
         location: null,
+        headers: ["content-type"],
+        cookies: [],
       },
     ]);
   });
@@ -416,6 +418,8 @@ describe("RID-1 trace events from every response", () => {
         setCookie: false,
         location: null,
         locationHost: "waf.example.net",
+        headers: ["location"],
+        cookies: [],
       },
     ]);
     expect(JSON.stringify(events)).not.toMatch(/challenge|SECRET|token/);
@@ -427,14 +431,15 @@ describe("RID-1 trace events from every response", () => {
     expect(events).toMatchObject([{ kind: "hop", status: 302, location: null }]);
   });
 
-  test("S7 the cookie flag is a boolean and no cookie name or value reaches an event", async () => {
+  test("S7 the cookie flag is a boolean, the cookie name is listed and its value reaches no event", async () => {
     const { client, events } = traceSetup([
       redirect("/b", { "Set-Cookie": "sid=SECRET; Path=/" }),
       latin9Response("<html>ok</html>"),
     ]);
     await client.get(`${BASE}/a`);
     expect(events.map((e) => (e.kind === "hop" ? e.setCookie : null))).toEqual([true, false]);
-    expect(JSON.stringify(events)).not.toMatch(/sid|SECRET/);
+    expect(events.map((e) => (e.kind === "hop" ? e.cookies : null))).toEqual([["sid"], []]);
+    expect(JSON.stringify(events)).not.toContain("SECRET");
   });
 
   test("S6 a rejected fetch reports a transport event with the error name and code, never its message", async () => {
@@ -678,6 +683,8 @@ describe("RP-6 one session repeat of an empty 200 (D-54)", () => {
           bytes: 0,
           setCookie: true,
           location: null,
+          headers: ["set-cookie"],
+          cookies: ["sid"],
         },
         {
           kind: "hop",
@@ -688,6 +695,8 @@ describe("RP-6 one session repeat of an empty 200 (D-54)", () => {
           bytes: "<html>ok</html>".length,
           setCookie: false,
           location: null,
+          headers: [],
+          cookies: [],
           repeat: true,
         },
       ]);
@@ -738,7 +747,21 @@ describe("RP-6 one session repeat of an empty 200 (D-54)", () => {
         [emptyWithCookie("sid=SECRET; Path=/"), new TypeError("fetch failed")],
       ];
       const allowed: Record<RfafTraceEvent["kind"], string[]> = {
-        hop: ["kind", "hop", "path", "status", "contentType", "bytes", "setCookie", "location", "locationHost", "repeat"],
+        hop: [
+          "kind",
+          "hop",
+          "path",
+          "status",
+          "contentType",
+          "bytes",
+          "setCookie",
+          "location",
+          "locationHost",
+          "repeat",
+          "headers",
+          "cookies",
+          "headerValues",
+        ],
         transport: ["kind", "hop", "path", "error", "code"],
         parse: ["kind", "parser", "reason", "title", "markers", "rounds", "matches"],
       };
@@ -758,7 +781,184 @@ describe("RP-6 one session repeat of an empty 200 (D-54)", () => {
           expect((event as { repeat: unknown }).repeat).toBe(true);
         }
       }
-      expect(JSON.stringify(events)).not.toMatch(/sid|SECRET/i);
+      expect(JSON.stringify(events)).not.toMatch(/SECRET/i);
+      for (const event of events) if (event.kind === "hop") expect(event.cookies.every((name) => name === "sid")).toBe(true);
     });
+  });
+});
+
+describe("RID-1 RID-3 RID-9 response fingerprint (step 3.6, D-55)", () => {
+  const NAME = /^[a-z0-9_.-]{1,40}$/;
+
+  function traceSetup(responses: Array<Response | Error>) {
+    const base = setup(responses);
+    const events: RfafTraceEvent[] = [];
+    const client = createRfafClient({ ...base.deps, onTrace: (event) => events.push(event) });
+    return { ...base, client, events };
+  }
+
+  const withCookies = (init: ResponseInit, body: BodyInit | null, cookies: string[], headers: Record<string, string> = {}) => {
+    const all = new Headers(headers);
+    for (const cookie of cookies) all.append("Set-Cookie", cookie);
+    return new Response(body, { ...init, headers: all });
+  };
+  const hopsOf = (events: RfafTraceEvent[]) => events.filter((event) => event.kind === "hop");
+
+  test("RID-1 S14 a plain 200 carries sorted header names, the cookie name and the closed header values", async () => {
+    const { client, events } = traceSetup([
+      withCookies({ status: 200 }, "<html>ok</html>", ["sid=abc; Path=/"], {
+        "Content-Type": "text/html",
+        Server: "Vercel",
+        "Content-Length": "1234",
+      }),
+    ]);
+    await client.get(`${BASE}/a`);
+    expect(events).toEqual([
+      expect.objectContaining({
+        kind: "hop",
+        status: 200,
+        headers: ["content-length", "content-type", "server", "set-cookie"],
+        cookies: ["sid"],
+        headerValues: { server: "vercel", "content-length": "1234" },
+      }),
+    ]);
+  });
+
+  test("RID-1 S15 the empty session hop and the repeat hop each describe their own response", async () => {
+    const { client, events } = traceSetup([
+      withCookies({ status: 200 }, new Uint8Array(0), ["SID=abc"], { Server: "edge-a" }),
+      withCookies({ status: 200 }, "<html>ok</html>", [], { "Content-Type": "text/html", "X-Cache": "HIT" }),
+    ]);
+    await client.get(`${BASE}/a`);
+    expect(events).toEqual([
+      expect.objectContaining({ hop: 0, headers: ["server", "set-cookie"], cookies: ["sid"], headerValues: { server: "edge-a" } }),
+      expect.objectContaining({ hop: 1, repeat: true, headers: ["content-type", "x-cache"], cookies: [], headerValues: { "x-cache": "hit" } }),
+    ]);
+    expect(events[0]).not.toHaveProperty("repeat");
+  });
+
+  test.each([
+    [403, "blocked"],
+    [429, "blocked"],
+    [503, "unavailable"],
+  ])("RID-1 S16 a %i carries the fingerprint and the client still reports the same reason", async (status, reason) => {
+    const { client, events } = traceSetup([withCookies({ status }, "no", ["sid=1"], { Server: "Nginx", "X-Foo": "bar" })]);
+    expect(await reasonOf(client.get(`${BASE}/a`))).toBe(reason);
+    expect(events).toEqual([
+      expect.objectContaining({ status, headers: expect.arrayContaining(["server", "x-foo"]), cookies: ["sid"], headerValues: { server: "nginx" } }),
+    ]);
+  });
+
+  test("RID-1 S17 a redirect hop carries the fingerprint and is followed as before", async () => {
+    const { client, events, calls } = traceSetup([
+      withCookies({ status: 302 }, null, ["a=1"], { Location: "/login?returnUrl=%2Fprivate", Via: "1.1 Edge" }),
+      withCookies({ status: 200 }, "<html>ok</html>", [], { Server: "origin" }),
+    ]);
+    await client.get(`${BASE}/a`);
+    expect(calls.map((call) => call.url)).toEqual([`${BASE}/a`, `${BASE}/login?returnUrl=%2Fprivate`]);
+    expect(events).toEqual([
+      expect.objectContaining({ hop: 0, status: 302, location: "/login?returnUrl", headers: ["location", "set-cookie", "via"], cookies: ["a"], headerValues: { via: "1.1 edge" } }),
+      expect.objectContaining({ hop: 1, status: 200, headers: ["content-type", "server"], cookies: [], headerValues: { server: "origin" } }),
+    ]);
+  });
+
+  test("RID-1 S18 transport and parse events never carry the fingerprint keys", async () => {
+    const { client, events } = traceSetup([new TypeError("fetch failed", { cause: { code: "ECONNRESET" } })]);
+    await reasonOf(client.get(`${BASE}/a`));
+    expect(events).toHaveLength(1);
+    expect(events[0]?.kind).toBe("transport");
+    for (const key of ["headers", "cookies", "headerValues"]) expect(events[0]).not.toHaveProperty(key);
+    const parse: RfafTraceEvent = { kind: "parse", parser: "squad", reason: "unexpected-page", title: null, markers: { tables: 0, forms: 0, passwordInputs: 0, teamNameSpan: false, playersTable: false, jornadaTables: 0 } };
+    for (const key of ["headers", "cookies", "headerValues"]) expect(parse).not.toHaveProperty(key);
+  });
+
+  test("RID-1 S19 no Set-Cookie and no allowed value: cookies is [], headers is not, headerValues is absent", async () => {
+    const { client, events } = traceSetup([withCookies({ status: 200 }, "<html>ok</html>", [], { "Content-Type": "text/html", "X-Other": "1" })]);
+    await client.get(`${BASE}/a`);
+    const hop = hopsOf(events)[0] as Extract<RfafTraceEvent, { kind: "hop" }>;
+    expect(hop.cookies).toEqual([]);
+    expect(hop.headers).toEqual(["content-type", "x-other"]);
+    expect(hop).not.toHaveProperty("headerValues");
+  });
+
+  test("RID-1 S20 the same page, statuses and request counts as without a trace", async () => {
+    const make = () => [
+      withCookies({ status: 302 }, null, ["a=1"], { Location: "/b" }),
+      withCookies({ status: 200 }, new Uint8Array(0), ["SID=1"], { Server: "x" }),
+      withCookies({ status: 200 }, "<html>done</html>", [], { Server: "y" }),
+    ];
+    const plain = setup(make());
+    const traced = traceSetup(make());
+    expect(await traced.client.get(`${BASE}/a`)).toEqual(await plain.client.get(`${BASE}/a`));
+    expect(traced.client.requestCount()).toBe(plain.client.requestCount());
+    expect(traced.client.requestCount()).toBe(3);
+  });
+
+  test("RID-9 S5 a headers iterator or a value read that throws changes neither the page nor the error", async () => {
+    const explode = (response: Response, method: "keys" | "get") => {
+      const original = response.headers[method].bind(response.headers) as (name?: string) => unknown;
+      Object.defineProperty(response.headers, method, {
+        value: (name?: string) => {
+          if (method === "get" && (name === "content-type" || name === "location")) return original(name);
+          throw new Error("headers exploded");
+        },
+      });
+      return response;
+    };
+    const ok = traceSetup([explode(withCookies({ status: 200 }, "<html>ok</html>", ["sid=1"], { Server: "x" }), "keys")]);
+    expect((await ok.client.get(`${BASE}/a`)).body).toBe("<html>ok</html>");
+    expect(ok.client.requestCount()).toBe(1);
+    const values = traceSetup([explode(withCookies({ status: 200 }, "<html>ok</html>", [], { Server: "x" }), "get")]);
+    expect((await values.client.get(`${BASE}/a`)).body).toBe("<html>ok</html>");
+    const blocked = traceSetup([explode(new Response("no", { status: 403 }), "keys")]);
+    expect(await reasonOf(blocked.client.get(`${BASE}/a`))).toBe("blocked");
+    expect(blocked.client.requestCount()).toBe(1);
+  });
+
+  test("RID-3 S13 S14 S15 S16 no cookie value, attribute, unlisted header value or contact reaches the line", async () => {
+    const { client, events } = traceSetup([
+      withCookies(
+        { status: 503 },
+        "down",
+        ["sid=SECRET123; Path=/private; Domain=internal.example; Expires=Wed, 21 Oct 2026 07:28:00 GMT; Max-Age=999; Secure; HttpOnly; SameSite=Strict"],
+        {
+          "X-Secret": "TOPSECRET",
+          "X-Request-Id": "ABC-SECRET-1",
+          Authorization: "Bearer TOPSECRET",
+          Server: CONTACT,
+        },
+      ),
+    ]);
+    await reasonOf(client.get(`${BASE}/a`));
+    const hop = hopsOf(events)[0] as Extract<RfafTraceEvent, { kind: "hop" }>;
+    expect(hop.cookies).toEqual(["sid"]);
+    expect(hop.headerValues).toEqual({ server: "invalid" });
+    const line = JSON.stringify(events);
+    expect(line).not.toMatch(/SECRET123|\/private|internal\.example|2026|999|strict|TOPSECRET|ABC-SECRET|Bearer|club|example\.test|@/i);
+    expect(line).not.toMatch(/automated-client|gestiona-equipo/);
+  });
+
+  test("RID-3 S20 every emitted key and every name is allowlisted, and the fingerprint is hop-only", async () => {
+    const runs = [
+      traceSetup([withCookies({ status: 200 }, "<html>ok</html>", ["sid=1"], { Server: "a", "CF-Ray": "r-1", "Content-Length": "9", "X-Cache": "HIT", "X-Served-By": "c", Via: "v", "X-Powered-By": "n" })]),
+      traceSetup([withCookies({ status: 200 }, new Uint8Array(0), ["SID=1"]), withCookies({ status: 403 }, "no", [])]),
+      traceSetup([new TypeError("fetch failed")]),
+    ];
+    const events: RfafTraceEvent[] = [];
+    for (const run of runs) {
+      await run.client.get(`${BASE}/a`).catch(() => undefined);
+      events.push(...run.events);
+    }
+    expect(hopsOf(events).length).toBeGreaterThan(2);
+    for (const event of events) {
+      if (event.kind !== "hop") {
+        for (const key of ["headers", "cookies", "headerValues"]) expect(event).not.toHaveProperty(key);
+        continue;
+      }
+      for (const name of [...event.headers, ...event.cookies]) expect(name).toMatch(NAME);
+      for (const key of Object.keys(event.headerValues ?? {})) expect(HEADER_VALUE_NAMES as readonly string[]).toContain(key);
+    }
+    const full = hopsOf(events)[0] as Extract<RfafTraceEvent, { kind: "hop" }>;
+    expect(Object.keys(full.headerValues ?? {}).sort()).toEqual([...HEADER_VALUE_NAMES].sort());
   });
 });

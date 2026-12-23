@@ -3,7 +3,7 @@ import { ImporterError, type ImporterFailure } from "@/application/importer/team
 import { createCookieJar } from "./cookie-jar";
 import { decodeLatin9 } from "./decode";
 import { ALLOWED_HOST, MAX_REQUESTS, MIN_INTERVAL_MS, buildUserAgent } from "./request-policy";
-import { describeRedirect, safePath, safeToken, type RfafTraceEvent } from "./trace";
+import { cookieNames, describeRedirect, safeHeaderValues, safeNames, safePath, safeToken, type RfafTraceEvent } from "./trace";
 
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -67,6 +67,12 @@ function resolveAllowed(urlOrPath: string, base?: string): URL {
 function mediaType(header: string | null): string | null {
   const media = header?.split(";")[0]?.trim().toLowerCase();
   return media !== undefined && media.length <= 60 && /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/.test(media) ? media : null;
+}
+
+/** The `headerValues` field of a hop, or nothing at all when none of the closed-list headers is present (D-55). */
+function headerValuesOf(headers: Headers): { headerValues?: ReturnType<typeof safeHeaderValues> } {
+  const values = safeHeaderValues(headers);
+  return values === undefined ? {} : { headerValues: values };
 }
 
 export function createRfafClient(deps: RfafClientDeps): RfafClient {
@@ -148,6 +154,10 @@ export function createRfafClient(deps: RfafClientDeps): RfafClient {
         setCookie: setCookie.length > 0,
         ...(redirecting ? describeRedirect(response.headers.get("location"), url) : { location: null }),
         ...(isRepeat ? { repeat: true as const } : {}),
+        // The fingerprint is built inside the builder, so a sanitizer failure is swallowed like any trace failure (RID-9).
+        headers: safeNames(response.headers.keys()),
+        cookies: cookieNames(setCookie),
+        ...headerValuesOf(response.headers),
       }));
       if (redirecting) {
         const location = response.headers.get("location");
